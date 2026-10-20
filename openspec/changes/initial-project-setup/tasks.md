@@ -43,7 +43,7 @@
 - [x] 7.1 Implementar reportes de ofertas/usuarios, deduplicación por reportante y cola de revisión; verificar que diez usuarios distintos activan revisión y reportes repetidos no inflan el conteo.
 - [x] 7.2 Implementar acciones de moderación, motivos, notificaciones, suspensiones, apelaciones e historial auditable; verificar permisos, trazabilidad y acceso bloqueado para cuentas suspendidas.
 - [x] 7.3 Aplicar regla de reincidencia de cinco reportes posteriores a suspensión temporal y permitir apelación; verificar registro de causa y resultado.
-- [ ] 7.4 Implementar gestión administrativa de usuarios y categorías, además de vistas básicas para ofertas/reportes/usuarios; verificar rutas protegidas y cambios reflejados en consultas públicas.
+- [x] 7.4 Implementar gestión administrativa de usuarios y categorías, además de vistas básicas para ofertas/reportes/usuarios; verificar rutas protegidas y cambios reflejados en consultas públicas.
 
 ## 8. Integración del MVP
 

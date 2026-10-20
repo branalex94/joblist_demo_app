@@ -2,10 +2,12 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guards';
 import { DesignGuideComponent } from './design-guide/design-guide.component';
 import { authRoutes } from './features/auth/auth.routes';
+import { adminRoutes } from './features/admin/admin.routes';
 
 export const routes: Routes = [
   { path: '', component: DesignGuideComponent, title: 'Bolsa de trabajo | Puerto Asís' },
   ...authRoutes,
+  ...adminRoutes,
   { path: 'account', loadComponent: () => import('./features/auth/pages/account/account-page.component').then((m) => m.AccountPageComponent), canActivate: [authGuard], title: 'Mi perfil' },
   { path: 'company-verification', loadComponent: () => import('./features/auth/pages/company-verification/company-verification-page.component').then((m) => m.CompanyVerificationPageComponent), canActivate: [authGuard], title: 'Verificación de empresa' },
   { path: 'offers', loadComponent: () => import('./features/offers/pages/offers/offers-page.component').then((m) => m.OffersPageComponent), title: 'Oportunidades' },

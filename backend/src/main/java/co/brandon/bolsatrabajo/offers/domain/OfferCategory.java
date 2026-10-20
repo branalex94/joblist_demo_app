@@ -34,6 +34,7 @@ public class OfferCategory {
     }
 
     public void deactivate() { active = false; }
+    public void rename(String name) { this.name = name; }
     public Long getId() { return id; }
     public String getName() { return name; }
     public boolean isActive() { return active; }

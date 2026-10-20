@@ -86,6 +86,9 @@ public class ModerationService {
     @Transactional(readOnly=true)
     public List<ModerationActionResponse> actionHistory(){return actions.findAllByOrderByCreatedAtDesc().stream().map(a->new ModerationActionResponse(a.getId(),a.getActorId(),a.getTargetType(),a.getTargetId(),a.getAction(),a.getReason(),a.getCreatedAt())).toList();}
 
+    @Transactional(readOnly=true)
+    public List<ReportManagementResponse> reportQueue(){return reports.findAllByStatusOrderByCreatedAtAsc(ReportStatus.OPEN).stream().map(r->new ReportManagementResponse(r.getId(),r.getTargetType(),r.getTargetId(),r.getCategory(),r.getExplanation(),r.getStatus(),r.getCreatedAt())).toList();}
+
     @Transactional
     public ModerationAppealResponse resolveAppeal(String actor,long appealId,String decision,String reason) {
         String normalized=requiredReason(reason); ModerationAppeal appeal=appeals.findById(appealId).orElseThrow(()->notFound("Appeal not found"));

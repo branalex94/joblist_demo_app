@@ -10,4 +10,7 @@ import co.brandon.bolsatrabajo.offers.domain.OfferCategory;
 public interface OfferCategoryRepository extends JpaRepository<OfferCategory, Long> {
     List<OfferCategory> findAllByActiveTrueOrderByNameAsc();
     Optional<OfferCategory> findByIdAndActiveTrue(Long id);
+    List<OfferCategory> findAllByOrderByNameAsc();
+    boolean existsByNameIgnoreCase(String name);
+    boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
 }

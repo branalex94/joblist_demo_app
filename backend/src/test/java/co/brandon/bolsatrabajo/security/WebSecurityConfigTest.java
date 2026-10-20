@@ -56,6 +56,9 @@ class WebSecurityConfigTest {
                         .header("Authorization", "Bearer " + jwtService.createAccessToken("123")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Access denied"));
+        mockMvc.perform(get("/api/admin/categories")
+                        .header("Authorization", "Bearer " + jwtService.createAccessToken("123", List.of("USER"))))
+                .andExpect(status().isForbidden());
     }
 
     @Test

@@ -5,6 +5,8 @@ context: |
   Frontend de referencia para guía de estilos y componentes reutilizables: C:\Users\USER\Desktop\projects\angular\spring_api_restaurant_demo_web
   Convención Angular: mantener cada pantalla standalone en una carpeta propia con archivos TypeScript, HTML y SCSS externos; generar carpetas automáticamente para las pantallas nuevas.
   Backend: usar el identificador organizacional co.brandon y conservar bolsatrabajo como nombre del proyecto.
+  Angular project conventions:
+    - Utilizar de referencia para el proyecto frontend el archivo de contexto ubicado en fullstack_apps\bolsa_trabajo_app\docs\frontend_conventions.md
 
 rules: 
   design:

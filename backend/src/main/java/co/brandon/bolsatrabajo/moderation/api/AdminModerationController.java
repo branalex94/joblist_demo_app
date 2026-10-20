@@ -25,6 +25,8 @@ public class AdminModerationController {
     public void resolveReport(Authentication auth,@PathVariable long id,@Valid @RequestBody ModerationDecisionRequest request){moderation.resolveReport(auth.getName(),id,request.decision().toUpperCase(),request.reason());}
     @GetMapping("/appeals/queue")
     public List<ModerationAppealResponse> appeals(){return moderation.appealQueue();}
+    @GetMapping("/reports")
+    public List<ReportManagementResponse> reports(){return moderation.reportQueue();}
     @GetMapping("/actions")
     public List<ModerationActionResponse> actions(){return moderation.actionHistory();}
     @PatchMapping("/appeals/{id}/resolution")
