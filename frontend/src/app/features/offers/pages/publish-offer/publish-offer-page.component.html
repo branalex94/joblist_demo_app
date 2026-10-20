@@ -1,7 +1,7 @@
 
     <main class="shell"><header><a routerLink="/offers">← Volver a oportunidades</a></header><section class="heading"><p class="eyebrow">Comparte una oportunidad</p><h1>{{ editing() ? 'Editar oferta' : 'Publicar una oferta' }}</h1><p>La publicación quedará en revisión antes de aparecer en la búsqueda.</p></section>
       @if (loading()) { <app-loading-state message="Cargando formulario…" /> } @if (error()) { <app-error-state [message]="error()!" /> } @if (success()) { <p class="success">{{ success() }}</p> }
-      <app-card><form [formGroup]="form" (ngSubmit)="save()">
+      <app-card><form [formGroup]="form" (ngSubmit)="save()" [attr.aria-busy]="loading() || categoriesLoading() || saving()">
         <label>Tipo<select formControlName="type"><option value="JOB">Empleo</option><option value="SERVICE">Servicio</option></select></label>
         <label>Categoría<select formControlName="categoryId"><option value="">Selecciona una categoría</option>@for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }</select></label>
         <label>Cargo o título<input formControlName="title" maxlength="120" /></label>

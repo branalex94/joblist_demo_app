@@ -1,1 +1,40 @@
-<main class="shell"><header><a routerLink="/" class="brand">Bolsa de trabajo · Moderación</a><nav><a routerLink="/admin/offers">Ofertas</a><a routerLink="/admin/users">Usuarios</a><a routerLink="/admin/categories">Categorías</a></nav></header><h1>Reportes abiertos</h1><label>Motivo de resolución<textarea [value]="reason()" (input)="reason.set($any($event.target).value)" rows="2"></textarea></label>@if(message()){<p class="message">{{message()}}</p>}<section>@for(report of reports();track report.id){<article><div><small>{{report.targetType}} #{{report.targetId}} · {{report.category}}</small><p>{{report.explanation||'Sin explicación adicional'}}</p><small>{{report.createdAt|date:'medium'}}</small></div><div class="actions"><button (click)="resolve(report,'RESOLVE')">Resolver</button><button class="secondary" (click)="resolve(report,'DISMISS')">Descartar</button></div></article>}@empty{<p>No hay reportes abiertos.</p>}</section></main>
+<main class="shell">
+  <header>
+    <a routerLink="/" class="brand">Bolsa de trabajo · Moderación</a>
+    <nav>
+      <a routerLink="/admin/offers">Ofertas</a>
+      <a routerLink="/admin/users">Usuarios</a>
+      <a routerLink="/admin/categories">Categorías</a>
+    </nav>
+  </header>
+
+  <h1>Reportes abiertos</h1>
+  <label>Motivo de resolución
+    <textarea [value]="reason()" (input)="reason.set($any($event.target).value)" rows="2"
+      [disabled]="loading() || resolvingReportId() !== null"></textarea>
+  </label>
+  @if (message()) { <p class="message" role="status">{{ message() }}</p> }
+  @if (loading()) { <app-loading-state message="Cargando reportes…" /> }
+
+  <section [attr.aria-busy]="loading() || resolvingReportId() !== null">
+    @for (report of reports(); track report.id) {
+      <article>
+        <div>
+          <small>{{ report.targetType }} #{{ report.targetId }} · {{ report.category }}</small>
+          <p>{{ report.explanation || 'Sin explicación adicional' }}</p>
+          <small>{{ report.createdAt | date:'medium' }}</small>
+        </div>
+        <div class="actions">
+          <button [disabled]="loading() || resolvingReportId() !== null" (click)="resolve(report, 'RESOLVE')">
+            {{ resolvingReportId() === report.id ? 'Guardando…' : 'Resolver' }}
+          </button>
+          <button class="secondary" [disabled]="loading() || resolvingReportId() !== null" (click)="resolve(report, 'DISMISS')">
+            {{ resolvingReportId() === report.id ? 'Guardando…' : 'Descartar' }}
+          </button>
+        </div>
+      </article>
+    } @empty {
+      @if (!loading()) { <p>No hay reportes abiertos.</p> }
+    }
+  </section>
+</main>

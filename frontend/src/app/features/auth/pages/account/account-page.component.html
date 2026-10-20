@@ -9,8 +9,8 @@
           <app-card>
             <div class="card-heading"><div><h2>Datos personales</h2><p>Tu teléfono verificado no se puede cambiar desde aquí.</p></div><app-badge [variant]="current.phoneVerified ? 'success' : 'warning'">{{ current.phoneVerified ? 'Teléfono verificado' : 'Pendiente de verificación' }}</app-badge></div>
             @if (successMessage()) { <p class="success-message">{{ successMessage() }}</p> }
-            <form [formGroup]="form" (ngSubmit)="save()" novalidate>
-              <label for="fullName">Nombre completo</label><input id="fullName" autocomplete="name" formControlName="fullName" />
+            <form [formGroup]="form" (ngSubmit)="save()" novalidate [attr.aria-busy]="saving()">
+              <label for="fullName">Nombre completo</label><input id="fullName" autocomplete="name" formControlName="fullName" [disabled]="saving()" />
               @if (form.controls.fullName.touched && form.controls.fullName.invalid) { <span class="field-error">Escribe un nombre de 2 a 120 caracteres.</span> }
               <label for="phone">Teléfono</label><input id="phone" type="tel" [value]="current.phone" readonly />
               <label for="status">Estado de cuenta</label><input id="status" [value]="current.status" readonly />
@@ -26,4 +26,4 @@
         </div>
       }
     </main>
-  
+

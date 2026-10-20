@@ -19,12 +19,12 @@
 
           @if (currentAccount.phoneVerified && (!verification() || verification()?.status === 'REJECTED')) {
             @if (successMessage()) { <p class="success-message">{{ successMessage() }}</p> }
-            <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <form [formGroup]="form" (ngSubmit)="submit()" novalidate [attr.aria-busy]="submitting()">
               <label for="companyName">Nombre de la empresa</label>
-              <input id="companyName" formControlName="companyName" placeholder="Nombre registrado" />
+              <input id="companyName" formControlName="companyName" placeholder="Nombre registrado" [disabled]="submitting()" />
               @if (form.controls.companyName.touched && form.controls.companyName.invalid) { <span class="field-error">Ingresa un nombre de 2 a 160 caracteres.</span> }
               <label for="taxId">NIT</label>
-              <input id="taxId" formControlName="taxId" placeholder="900123456-7" />
+              <input id="taxId" formControlName="taxId" placeholder="900123456-7" [disabled]="submitting()" />
               @if (form.controls.taxId.touched && form.controls.taxId.invalid) { <span class="field-error">Ingresa un NIT válido.</span> }
               <app-button type="submit" [disabled]="form.invalid || submitting()">{{ verification() ? 'Enviar nuevamente' : 'Enviar solicitud' }}</app-button>
               @if (submitting()) { <app-loading-state message="Enviando solicitud…" /> }
@@ -35,4 +35,4 @@
         </app-card>
       }
     </main>
-  
+

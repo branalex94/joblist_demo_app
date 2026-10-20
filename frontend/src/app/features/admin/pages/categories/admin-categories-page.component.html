@@ -1,1 +1,45 @@
-<main class="shell"><header><a routerLink="/" class="brand">Bolsa de trabajo · Administración</a><nav><a routerLink="/admin/offers">Ofertas</a><a routerLink="/admin/reports">Reportes</a><a routerLink="/admin/users">Usuarios</a></nav></header><h1>Categorías de ofertas</h1><form (ngSubmit)="create()"><input name="name" [(ngModel)]="name" maxlength="80" required placeholder="Nueva categoría"/><button>Crear categoría</button></form>@if(message()){<p>{{message()}}</p>}<section>@for(category of categories();track category.id){<article><span>{{category.name}}</span><small>{{category.active?'Activa':'Inactiva'}}</small><div><button class="secondary" (click)="rename(category)">Renombrar</button>@if(category.active){<button class="danger" (click)="deactivate(category)">Desactivar</button>}</div></article>}@empty{<p>No hay categorías registradas.</p>}</section></main>
+<main class="shell">
+  <header>
+    <a routerLink="/" class="brand">Bolsa de trabajo · Administración</a>
+    <nav>
+      <a routerLink="/admin/offers">Ofertas</a>
+      <a routerLink="/admin/reports">Reportes</a>
+      <a routerLink="/admin/users">Usuarios</a>
+    </nav>
+  </header>
+
+  <h1>Categorías de ofertas</h1>
+  <form (ngSubmit)="create()" [attr.aria-busy]="creating()">
+    <input name="name" [(ngModel)]="name" maxlength="80" required placeholder="Nueva categoría"
+      [disabled]="loading() || creating() || updatingCategoryId() !== null" />
+    <button type="submit" [disabled]="loading() || creating() || !name.trim() || updatingCategoryId() !== null">
+      {{ creating() ? 'Creando…' : 'Crear categoría' }}
+    </button>
+  </form>
+  @if (message()) { <p role="status">{{ message() }}</p> }
+  @if (creating()) { <app-loading-state message="Creando categoría…" /> }
+  @if (loading()) { <app-loading-state message="Cargando categorías…" /> }
+
+  <section [attr.aria-busy]="loading() || updatingCategoryId() !== null">
+    @for (category of categories(); track category.id) {
+      <article>
+        <span>{{ category.name }}</span>
+        <small>{{ category.active ? 'Activa' : 'Inactiva' }}</small>
+        <div>
+          <button class="secondary" [disabled]="loading() || creating() || updatingCategoryId() !== null"
+            (click)="rename(category)">
+            {{ updatingCategoryId() === category.id ? 'Actualizando…' : 'Renombrar' }}
+          </button>
+          @if (category.active) {
+            <button class="danger" [disabled]="loading() || creating() || updatingCategoryId() !== null"
+              (click)="deactivate(category)">
+              {{ updatingCategoryId() === category.id ? 'Actualizando…' : 'Desactivar' }}
+            </button>
+          }
+        </div>
+      </article>
+    } @empty {
+      @if (!loading()) { <p>No hay categorías registradas.</p> }
+    }
+  </section>
+</main>

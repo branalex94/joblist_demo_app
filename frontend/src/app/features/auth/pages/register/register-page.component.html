@@ -6,17 +6,17 @@
           <p class="eyebrow">Crea tu cuenta</p><h1>Empieza a conectar</h1>
           <p class="subheading">Regístrate para postularte o publicar oportunidades.</p>
           @if (errorMessage()) { <app-error-state [message]="errorMessage()!" /> }
-          <form [formGroup]="form" (ngSubmit)="register()" novalidate>
+          <form [formGroup]="form" (ngSubmit)="register()" novalidate [attr.aria-busy]="submitting()">
             <label for="fullName">Nombre completo</label>
-            <input id="fullName" autocomplete="name" formControlName="fullName" placeholder="Tu nombre" />
+            <input id="fullName" autocomplete="name" formControlName="fullName" placeholder="Tu nombre" [disabled]="submitting()" />
             @if (form.controls.fullName.touched && form.controls.fullName.invalid) { <span class="field-error">Escribe tu nombre (2 a 120 caracteres).</span> }
             <label for="phone">Teléfono</label>
-            <input id="phone" type="tel" autocomplete="tel" formControlName="phone" placeholder="+573001234567" />
+            <input id="phone" type="tel" autocomplete="tel" formControlName="phone" placeholder="+573001234567" [disabled]="submitting()" />
             @if (form.controls.phone.touched && form.controls.phone.invalid) { <span class="field-error">Ingresa un teléfono válido.</span> }
             <label for="password">Contraseña</label>
-            <input id="password" type="password" autocomplete="new-password" formControlName="password" />
+            <input id="password" type="password" autocomplete="new-password" formControlName="password" [disabled]="submitting()" />
             @if (form.controls.password.touched && form.controls.password.invalid) { <span class="field-error">Usa entre 12 y 72 caracteres.</span> }
-            <label class="terms-row"><input type="checkbox" formControlName="termsAccepted" /> Acepto los términos de uso de la bolsa de trabajo.</label>
+            <label class="terms-row"><input type="checkbox" formControlName="termsAccepted" [disabled]="submitting()" /> Acepto los términos de uso de la bolsa de trabajo.</label>
             @if (form.controls.termsAccepted.touched && form.controls.termsAccepted.invalid) { <span class="field-error">Debes aceptar los términos para crear una cuenta.</span> }
             <app-button type="submit" [disabled]="form.invalid || submitting()">Crear cuenta</app-button>
             @if (submitting()) { <app-loading-state message="Creando tu cuenta…" /> }
@@ -27,9 +27,9 @@
           <p class="subheading">Escribe el código de seis dígitos enviado a <strong>{{ pendingPhone() }}</strong>.</p>
           @if (errorMessage()) { <app-error-state [message]="errorMessage()!" /> }
           @if (successMessage()) { <p class="success-message">{{ successMessage() }}</p> }
-          <form [formGroup]="codeForm" (ngSubmit)="verify()" novalidate>
+          <form [formGroup]="codeForm" (ngSubmit)="verify()" novalidate [attr.aria-busy]="submitting()">
             <label for="code">Código de verificación</label>
-            <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" formControlName="code" placeholder="000000" />
+            <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" formControlName="code" placeholder="000000" [disabled]="submitting()" />
             @if (codeForm.controls.code.touched && codeForm.controls.code.invalid) { <span class="field-error">Ingresa los seis dígitos.</span> }
             <app-button type="submit" [disabled]="codeForm.invalid || submitting()">Verificar teléfono</app-button>
             <app-button type="button" variant="secondary" [disabled]="submitting()" (click)="resend()">Reenviar código</app-button>
@@ -38,4 +38,4 @@
         }
       </section>
     </main>
-  
+

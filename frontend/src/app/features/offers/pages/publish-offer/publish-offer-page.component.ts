@@ -20,13 +20,20 @@ export class PublishOfferPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   readonly categories = signal<OfferCategory[]>([]);
   readonly ownOffers = signal<OwnOffer[]>([]);
-  readonly loading = signal(true); readonly saving = signal(false); readonly editing = signal(false);
+  readonly loading = signal(true); readonly categoriesLoading = signal(true); readonly saving = signal(false); readonly editing = signal(false);
   readonly error = signal<string | null>(null); readonly success = signal<string | null>(null);
   readonly form = this.fb.group({ type: ['JOB' as OfferType, Validators.required], categoryId: ['', Validators.required], title: ['', [Validators.required, Validators.maxLength(120)]], description: ['', [Validators.required, Validators.maxLength(5000)]], responsibilities: ['', [Validators.required, Validators.maxLength(10000)]], municipality: ['', [Validators.required, Validators.maxLength(80)]], salaryMin: [''], salaryMax: [''], address: [''] });
   private editId: number | null = null;
 
   ngOnInit(): void {
-    this.api.categories().subscribe({ next: (items) => this.categories.set(items), error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudieron cargar las categorías.') });
+    this.api.categories().subscribe({
+      next: (items) => this.categories.set(items),
+      error: (failure: unknown) => {
+        this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudieron cargar las categorías.');
+        this.categoriesLoading.set(false);
+      },
+      complete: () => this.categoriesLoading.set(false),
+    });
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.editId = Number.isInteger(id) && id > 0 ? id : null;
     this.editing.set(this.editId !== null);

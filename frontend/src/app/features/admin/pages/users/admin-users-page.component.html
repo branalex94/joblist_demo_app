@@ -1,1 +1,44 @@
-<main class="shell"><header><a routerLink="/" class="brand">Bolsa de trabajo · Moderación</a><nav><a routerLink="/admin/offers">Ofertas</a><a routerLink="/admin/reports">Reportes</a><a routerLink="/admin/categories">Categorías</a></nav></header><h1>Cuentas de usuario</h1><label>Motivo de suspensión o restauración<textarea [value]="reason()" (input)="reason.set($any($event.target).value)" rows="2"></textarea></label>@if(message()){<p class="message">{{message()}}</p>}<section>@for(account of accounts();track account.id){<article><div><h2>{{account.fullName}}</h2><p>{{account.phone}} · {{account.roles.join(', ')}}</p><small>{{account.status}} · teléfono {{account.phoneVerified?'verificado':'pendiente'}}</small>@if(account.suspensionReason){<p>Motivo actual: {{account.suspensionReason}}</p>}</div><div class="actions">@if(account.status==='SUSPENDED'){<button (click)="action(account,false)">Restaurar</button>}@else{<button class="danger" (click)="action(account,true)">Suspender</button>}</div></article>}@empty{<p>No hay cuentas.</p>}</section></main>
+<main class="shell">
+  <header>
+    <a routerLink="/" class="brand">Bolsa de trabajo · Moderación</a>
+    <nav>
+      <a routerLink="/admin/offers">Ofertas</a>
+      <a routerLink="/admin/reports">Reportes</a>
+      <a routerLink="/admin/categories">Categorías</a>
+    </nav>
+  </header>
+
+  <h1>Cuentas de usuario</h1>
+  <label>Motivo de suspensión o restauración
+    <textarea [value]="reason()" (input)="reason.set($any($event.target).value)" rows="2"
+      [disabled]="loading() || updatingAccountId() !== null"></textarea>
+  </label>
+  @if (message()) { <p class="message" role="status">{{ message() }}</p> }
+  @if (loading()) { <app-loading-state message="Cargando cuentas…" /> }
+
+  <section [attr.aria-busy]="loading() || updatingAccountId() !== null">
+    @for (account of accounts(); track account.id) {
+      <article>
+        <div>
+          <h2>{{ account.fullName }}</h2>
+          <p>{{ account.phone }} · {{ account.roles.join(', ') }}</p>
+          <small>{{ account.status }} · teléfono {{ account.phoneVerified ? 'verificado' : 'pendiente' }}</small>
+          @if (account.suspensionReason) { <p>Motivo actual: {{ account.suspensionReason }}</p> }
+        </div>
+        <div class="actions">
+          @if (account.status === 'SUSPENDED') {
+            <button [disabled]="loading() || updatingAccountId() !== null" (click)="action(account, false)">
+              {{ updatingAccountId() === account.id ? 'Actualizando…' : 'Restaurar' }}
+            </button>
+          } @else {
+            <button class="danger" [disabled]="loading() || updatingAccountId() !== null" (click)="action(account, true)">
+              {{ updatingAccountId() === account.id ? 'Actualizando…' : 'Suspender' }}
+            </button>
+          }
+        </div>
+      </article>
+    } @empty {
+      @if (!loading()) { <p>No hay cuentas.</p> }
+    }
+  </section>
+</main>

@@ -3,12 +3,12 @@
       <header><a routerLink="/" class="brand">Bolsa de trabajo <span>Puerto Asís</span></a><nav><a routerLink="/job-profile">Mi perfil laboral</a><a routerLink="/publish-offer">Publicar oferta</a><a routerLink="/account">Mi cuenta</a></nav></header>
       <section class="heading"><p class="eyebrow">Oportunidades locales</p><h1>Encuentra tu próxima oportunidad</h1><p>Empleo y servicios cerca de ti.</p></section>
       <app-card>
-        <form class="filters" (ngSubmit)="search(0)">
-          <label>Palabras clave<input name="q" [(ngModel)]="q" placeholder="Cargo, habilidad o servicio" /></label>
-          <label>Categoría<select name="categoryId" [(ngModel)]="categoryId"><option [ngValue]="null">Todas</option>@for (category of categories(); track category.id) { <option [ngValue]="category.id">{{ category.name }}</option> }</select></label>
-          <label>Tipo<select name="type" [(ngModel)]="type"><option [ngValue]="null">Todos</option><option value="JOB">Empleo</option><option value="SERVICE">Servicio</option></select></label>
-          <label>Municipio<input name="municipality" [(ngModel)]="municipality" placeholder="Puerto Asís" /></label>
-          <app-button type="submit">Buscar</app-button>
+        <form class="filters" (ngSubmit)="search(0)" [attr.aria-busy]="loading()">
+          <label>Palabras clave<input name="q" [(ngModel)]="q" placeholder="Cargo, habilidad o servicio" [disabled]="loading()" /></label>
+          <label>Categoría<select name="categoryId" [(ngModel)]="categoryId" [disabled]="loading()"><option [ngValue]="null">Todas</option>@for (category of categories(); track category.id) { <option [ngValue]="category.id">{{ category.name }}</option> }</select></label>
+          <label>Tipo<select name="type" [(ngModel)]="type" [disabled]="loading()"><option [ngValue]="null">Todos</option><option value="JOB">Empleo</option><option value="SERVICE">Servicio</option></select></label>
+          <label>Municipio<input name="municipality" [(ngModel)]="municipality" placeholder="Puerto Asís" [disabled]="loading()" /></label>
+          <app-button type="submit" [disabled]="loading()">{{ loading() ? 'Buscando…' : 'Buscar' }}</app-button>
         </form>
       </app-card>
       @if (loading()) { <app-loading-state message="Buscando oportunidades…" /> }
@@ -18,9 +18,9 @@
         <section class="grid">
           @for (offer of page.content; track offer.id) {
             <app-card><div class="top"><span class="type">{{ offer.type === 'JOB' ? 'Empleo' : 'Servicio' }}</span><span>{{ offer.categoryName }}</span></div><h2>{{ offer.title }}</h2><p class="place">{{ offer.municipality }} · {{ offer.authorName }}</p><p class="description">{{ offer.description }}</p><a class="details" [routerLink]="['/offers', offer.id]">Ver detalles →</a></app-card>
-          } @empty { <p>No hay ofertas activas con esos filtros.</p> }
+          } @empty { @if (!loading()) { <p>No hay ofertas activas con esos filtros.</p> } }
         </section>
-        @if (page.totalPages > 1) { <nav class="pagination" aria-label="Paginación"><app-button variant="secondary" [disabled]="page.number === 0" (click)="search(page.number - 1)">Anterior</app-button><span>Página {{ page.number + 1 }} de {{ page.totalPages }}</span><app-button variant="secondary" [disabled]="page.number + 1 >= page.totalPages" (click)="search(page.number + 1)">Siguiente</app-button></nav> }
+        @if (page.totalPages > 1) { <nav class="pagination" aria-label="Paginación"><app-button variant="secondary" [disabled]="loading() || page.number === 0" (click)="search(page.number - 1)">Anterior</app-button><span>Página {{ page.number + 1 }} de {{ page.totalPages }}</span><app-button variant="secondary" [disabled]="loading() || page.number + 1 >= page.totalPages" (click)="search(page.number + 1)">Siguiente</app-button></nav> }
       }
     </main>
-  
+
