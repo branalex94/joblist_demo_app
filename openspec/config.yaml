@@ -1,0 +1,47 @@
+schema: spec-driven
+
+context: |
+  Backend de referencia para autenticación: C:\Users\USER\Desktop\projects\java\spring_api_restaurant_demo
+  Frontend de referencia para guía de estilos y componentes reutilizables: C:\Users\USER\Desktop\projects\angular\spring_api_restaurant_demo_web
+  Convención Angular: mantener cada pantalla standalone en una carpeta propia con archivos TypeScript, HTML y SCSS externos; generar carpetas automáticamente para las pantallas nuevas.
+  Backend: usar el identificador organizacional co.brandon y conservar bolsatrabajo como nombre del proyecto.
+
+rules: 
+  design:
+    - Cada archivo de lógica de negocio debe tener un archivo de prueba correspondiente.
+
+operations:
+  apply:
+    guidance:
+      - Al completar una sección numerada de tasks.md, agrupar el código, las pruebas y la documentación relacionados en un commit.
+      - Usar mensajes de commit breves que indiquen el número de sección y el cambio realizado.
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing

@@ -1,0 +1,188 @@
+package co.brandon.bolsatrabajo.offers;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.List;
+import java.util.Arrays;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
+
+import co.brandon.bolsatrabajo.auth.domain.UserAccount;
+import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
+import co.brandon.bolsatrabajo.offers.application.OfferService;
+import co.brandon.bolsatrabajo.offers.domain.JobOffer;
+import co.brandon.bolsatrabajo.offers.domain.OfferCategory;
+import co.brandon.bolsatrabajo.offers.domain.OfferStatus;
+import co.brandon.bolsatrabajo.offers.domain.OfferType;
+import co.brandon.bolsatrabajo.offers.dto.OfferRequest;
+import co.brandon.bolsatrabajo.offers.dto.OfferReviewRequest;
+import co.brandon.bolsatrabajo.offers.dto.PublicOfferResponse;
+import co.brandon.bolsatrabajo.offers.persistence.JobOfferRepository;
+import co.brandon.bolsatrabajo.offers.persistence.OfferCategoryRepository;
+
+@ExtendWith(MockitoExtension.class)
+class OfferServiceTest {
+    private static final Instant NOW = Instant.parse("2026-10-20T12:00:00Z");
+    @Mock private JobOfferRepository offers;
+    @Mock private OfferCategoryRepository categories;
+    @Mock private UserAccountRepository accounts;
+    private OfferService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new OfferService(offers, categories, accounts, Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    @Test
+    void createsOfferForEligibleAuthorInPendingReview() {
+        UserAccount author = activeAccount(42L);
+        OfferCategory category = category(7L);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.of(category));
+        when(offers.save(any(JobOffer.class))).thenAnswer(invocation -> {
+            JobOffer offer = invocation.getArgument(0);
+            ReflectionTestUtils.setField(offer, "id", 88L);
+            return offer;
+        });
+
+        var result = service.create("42", request("Auxiliar de ventas", new BigDecimal("1000000"), new BigDecimal("1500000")));
+
+        assertThat(result.id()).isEqualTo(88L);
+        assertThat(result.status()).isEqualTo(OfferStatus.PENDING_REVIEW);
+        assertThat(result.authorId()).isEqualTo(42L);
+        assertThat(result.authorPhone()).isEqualTo("+573001234567");
+        assertThat(result.salaryMin()).isEqualByComparingTo("1000000");
+    }
+
+    @Test
+    void editedActiveOfferReturnsToReviewAndOnlyOwnerCanEditOrClose() {
+        UserAccount author = activeAccount(42L);
+        JobOffer activeOffer = new JobOffer(author, category(7L), OfferType.JOB, "Auxiliar",
+                "Descripción", "Responsabilidades", "Puerto Asís", null, null, null, NOW);
+        activeOffer.activate(NOW);
+        ReflectionTestUtils.setField(activeOffer, "id", 88L);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(offers.findByIdAndAuthor_Id(88L, 42L)).thenReturn(Optional.of(activeOffer));
+        when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.of(category(7L)));
+
+        var updated = service.update("42", 88L, request("Asesora de ventas", null, null));
+        assertThat(updated.title()).isEqualTo("Asesora de ventas");
+        assertThat(updated.status()).isEqualTo(OfferStatus.PENDING_REVIEW);
+
+        when(offers.findByIdAndAuthor_Id(88L, 42L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.close("42", 88L))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.NOT_FOUND.value()));
+    }
+
+    @Test
+    void closeOnlyWorksForActiveOfferAndPreventsRepeatedTransition() {
+        UserAccount author = activeAccount(42L);
+        JobOffer offer = new JobOffer(author, category(7L), OfferType.JOB, "Auxiliar",
+                "Descripción", "Responsabilidades", "Puerto Asís", null, null, null, NOW);
+        offer.activate(NOW);
+        ReflectionTestUtils.setField(offer, "id", 88L);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(offers.findByIdAndAuthor_Id(88L, 42L)).thenReturn(Optional.of(offer));
+
+        assertThat(service.close("42", 88L).status()).isEqualTo(OfferStatus.CLOSED);
+        assertThatThrownBy(() -> service.close("42", 88L)).isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void rejectsIneligibleAuthorsInactiveCategoriesAndInvalidSalaryRanges() {
+        UserAccount pending = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
+        when(accounts.findById(42L)).thenReturn(Optional.of(pending));
+        assertThatThrownBy(() -> service.create("42", request("Auxiliar", null, null)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.FORBIDDEN.value()));
+        verify(offers, never()).save(any());
+
+        UserAccount active = activeAccount(42L);
+        when(accounts.findById(42L)).thenReturn(Optional.of(active));
+        when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> service.create("42", request("Auxiliar", null, null)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.BAD_REQUEST.value()));
+
+        when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.of(category(7L)));
+        assertThatThrownBy(() -> service.create("42", request("Auxiliar", new BigDecimal("20"), new BigDecimal("10"))))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void moderatorCanApproveOrRejectPendingOffersWithReason() {
+        JobOffer approved = new JobOffer(activeAccount(42L), category(7L), OfferType.JOB, "Auxiliar",
+                "Descripcion", "Atender clientes", "Bogota", null, null, "Calle privada", NOW);
+        ReflectionTestUtils.setField(approved, "id", 88L);
+        when(offers.findById(88L)).thenReturn(Optional.of(approved));
+        assertThat(service.review(88L, new OfferReviewRequest(true, null)).status()).isEqualTo(OfferStatus.ACTIVE);
+
+        JobOffer rejected = new JobOffer(activeAccount(43L), category(7L), OfferType.SERVICE, "Plomeria",
+                "Descripcion", "Reparar tuberias", "Bogota", null, null, "Calle privada", NOW);
+        ReflectionTestUtils.setField(rejected, "id", 89L);
+        when(offers.findById(89L)).thenReturn(Optional.of(rejected));
+        var result = service.review(89L, new OfferReviewRequest(false, "Información incompleta"));
+        assertThat(result.status()).isEqualTo(OfferStatus.REJECTED);
+        assertThat(rejected.getReviewReason()).isEqualTo("Información incompleta");
+        assertThatThrownBy(() -> service.review(89L, new OfferReviewRequest(false, " ")))
+                .isInstanceOf(ResponseStatusException.class);
+    }
+
+    @Test
+    void publicSearchMapsActiveOffersToContactSafePagedResponses() {
+        JobOffer active = new JobOffer(activeAccount(42L), category(7L), OfferType.JOB, "Auxiliar",
+                "Descripcion", "Atender clientes", "Bogota", null, null, "Calle privada", NOW);
+        active.activate(NOW);
+        ReflectionTestUtils.setField(active, "id", 88L);
+        var pageable = PageRequest.of(0, 10);
+        when(offers.searchPublic("ventas", 7L, OfferType.JOB, "Bogota", pageable))
+                .thenReturn(new PageImpl<>(List.of(active), pageable, 1));
+
+        var result = service.searchPublic(" ventas ", 7L, OfferType.JOB, " Bogota ", pageable);
+        PublicOfferResponse item = result.getContent().get(0);
+        assertThat(result.getTotalElements()).isEqualTo(1);
+        assertThat(item.title()).isEqualTo("Auxiliar");
+        assertThat(item.authorName()).isEqualTo("Ana Torres");
+        assertThat(Arrays.stream(PublicOfferResponse.class.getRecordComponents())
+                .map(component -> component.getName()).toList())
+                .doesNotContain("authorPhone", "address", "reviewReason");
+    }
+
+    private static OfferRequest request(String title, BigDecimal minimum, BigDecimal maximum) {
+        return new OfferRequest(OfferType.JOB, 7L, title, "Descripción de la oferta", "Atender clientes",
+                "Puerto Asís", minimum, maximum, null);
+    }
+
+    private static UserAccount activeAccount(long id) {
+        UserAccount account = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
+        ReflectionTestUtils.setField(account, "id", id);
+        account.verifyPhone(NOW);
+        return account;
+    }
+
+    private static OfferCategory category(long id) {
+        OfferCategory category = new OfferCategory("Comercio", NOW);
+        ReflectionTestUtils.setField(category, "id", id);
+        return category;
+    }
+}

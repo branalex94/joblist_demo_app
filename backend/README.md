@@ -1,0 +1,38 @@
+# Backend
+
+API REST con Java 17, Spring Boot, Spring Security, Spring Data JPA y PostgreSQL.
+
+## Requisitos
+
+- JDK 17
+- Docker Desktop para levantar PostgreSQL con el `docker-compose.yml` del proyecto (se incorpora en la tarea de integración), o una instancia PostgreSQL local
+- Maven Wrapper incluido en `mvnw.cmd`
+
+## Configuración
+
+La aplicación lee configuración sensible del entorno; no carga `.env` automáticamente.
+
+```powershell
+$env:DB_URL = 'jdbc:postgresql://localhost:5432/bolsa_trabajo'
+$env:DB_USERNAME = 'postgres'
+$securePassword = Read-Host 'Password PostgreSQL' -AsSecureString
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', $securePassword).Password
+```
+
+No agregues credenciales reales ni claves privadas al repositorio. Los valores de desarrollo deben mantenerse solo en la terminal local.
+
+En el perfil `local` la primera ejecución genera una pareja RSA de desarrollo en `backend/.local-keys/`; Git ignora esa carpeta y las claves se conservan para que las sesiones sigan siendo válidas entre reinicios. Para otros perfiles configura `JWT_PRIVATE_KEY_LOCATION` y `JWT_PUBLIC_KEY_LOCATION` con archivos PEM protegidos fuera del repositorio. No actives el perfil `local` en producción.
+
+El access token firmado vence en una hora. El refresh token opaco vence en siete días, se almacena únicamente como hash SHA-256 y se rota al renovarlo. Cerrar sesión revoca el refresh token presentado; reutilizar un token ya rotado revoca los refresh tokens restantes de esa cuenta.
+
+## Desarrollo
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+Para compilar y ejecutar las pruebas:
+
+```powershell
+.\mvnw.cmd verify
+```

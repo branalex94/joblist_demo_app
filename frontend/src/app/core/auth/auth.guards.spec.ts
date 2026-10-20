@@ -1,0 +1,48 @@
+import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { routes } from '../../app.routes';
+import { LoginPageComponent } from '../../features/auth/pages/login/login-page.component';
+import { SessionService } from './session.service';
+
+describe('authentication route guards', () => {
+  let controller: HttpTestingController;
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient(), provideHttpClientTesting()] });
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    controller.verify();
+    window.sessionStorage.clear();
+  });
+
+  it('sends unauthenticated visitors to login and preserves the requested route', async () => {
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/account', LoginPageComponent);
+
+    expect(TestBed.inject(Router).url).toContain('/login?returnUrl=');
+  });
+
+  it('allows an authenticated session to visit a protected route', async () => {
+    TestBed.inject(SessionService).login({ phone: '3001234567', password: 'secret' }).subscribe();
+    controller.expectOne('http://localhost:8080/api/auth/login').flush({
+      accessToken: 'access', refreshToken: 'refresh',
+    });
+    const harness = await RouterTestingHarness.create();
+
+    await harness.navigateByUrl('/account');
+    controller.expectOne('http://localhost:8080/api/me').flush({
+      fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE',
+    });
+
+    expect(TestBed.inject(Router).url).toBe('/account');
+    expect(harness.routeNativeElement?.textContent).toContain('Mi perfil');
+  });
+});

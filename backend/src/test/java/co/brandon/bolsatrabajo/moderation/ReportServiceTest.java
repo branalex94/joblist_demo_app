@@ -1,0 +1,121 @@
+package co.brandon.bolsatrabajo.moderation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
+
+import co.brandon.bolsatrabajo.auth.domain.UserAccount;
+import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
+import co.brandon.bolsatrabajo.moderation.application.ReportService;
+import co.brandon.bolsatrabajo.moderation.domain.ReportCategory;
+import co.brandon.bolsatrabajo.moderation.domain.ReportTargetType;
+import co.brandon.bolsatrabajo.moderation.domain.ModerationReport;
+import co.brandon.bolsatrabajo.moderation.dto.CreateReportRequest;
+import co.brandon.bolsatrabajo.moderation.persistence.ModerationReportRepository;
+import co.brandon.bolsatrabajo.offers.domain.JobOffer;
+import co.brandon.bolsatrabajo.offers.domain.OfferCategory;
+import co.brandon.bolsatrabajo.offers.domain.OfferType;
+import co.brandon.bolsatrabajo.offers.persistence.JobOfferRepository;
+
+@ExtendWith(MockitoExtension.class)
+class ReportServiceTest {
+    private static final Instant NOW = Instant.parse("2026-10-20T12:00:00Z");
+    @Mock private ModerationReportRepository reports;
+    @Mock private UserAccountRepository accounts;
+    @Mock private JobOfferRepository offers;
+    private ReportService service;
+
+    @BeforeEach
+    void setUp() { service = new ReportService(reports, accounts, offers, Clock.fixed(NOW, ZoneOffset.UTC)); }
+
+    @Test
+    void tenDistinctReportersFlagAnOfferAndDuplicateReportsAreRejected() {
+        JobOffer offer = offer();
+        AtomicInteger openCount = new AtomicInteger();
+        AtomicLong reportId = new AtomicLong();
+        when(accounts.findById(any())).thenAnswer(invocation -> Optional.of(account((Long) invocation.getArgument(0))));
+        when(offers.existsById(90L)).thenReturn(true);
+        when(reports.existsByCurrentDeduplicationKey(anyString())).thenReturn(false);
+        when(reports.save(any(ModerationReport.class))).thenAnswer(invocation -> {
+            ModerationReport report = invocation.getArgument(0);
+            ReflectionTestUtils.setField(report, "id", reportId.incrementAndGet());
+            return report;
+        });
+        when(reports.countByTargetTypeAndTargetIdAndStatus(ReportTargetType.OFFER, 90L,
+                co.brandon.bolsatrabajo.moderation.domain.ReportStatus.OPEN))
+                .thenAnswer(invocation -> (long) openCount.incrementAndGet());
+        when(offers.findById(90L)).thenReturn(Optional.of(offer));
+
+        for (long id = 1; id <= 9; id++) {
+            service.submit(Long.toString(id), report(90L));
+            assertThat(offer.isFlaggedForReview()).isFalse();
+        }
+        var tenth = service.submit("10", report(90L));
+        assertThat(tenth.id()).isEqualTo(10L);
+        assertThat(offer.isFlaggedForReview()).isTrue();
+        assertThat(java.util.Arrays.stream(tenth.getClass().getRecordComponents())
+                .map(component -> component.getName()).toList()).doesNotContain("reporterId", "reporterPhone");
+
+        when(accounts.findById(10L)).thenReturn(Optional.of(account(10L)));
+        when(reports.existsByCurrentDeduplicationKey("OFFER:90:10")).thenReturn(true);
+        assertThatThrownBy(() -> service.submit("10", report(90L)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.CONFLICT.value()));
+        verify(reports, org.mockito.Mockito.times(10)).save(any(ModerationReport.class));
+    }
+
+    @Test
+    void rejectsReportsFromInactiveAccountsAndReportsOfMissingTargets() {
+        UserAccount inactive = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
+        when(accounts.findById(11L)).thenReturn(Optional.of(inactive));
+        assertThatThrownBy(() -> service.submit("11", report(90L)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.FORBIDDEN.value()));
+
+        when(accounts.findById(11L)).thenReturn(Optional.of(account(11L)));
+        when(offers.existsById(90L)).thenReturn(false);
+        assertThatThrownBy(() -> service.submit("11", report(90L)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.NOT_FOUND.value()));
+        verify(reports, never()).save(any());
+    }
+
+    private static CreateReportRequest report(long targetId) {
+        return new CreateReportRequest(ReportTargetType.OFFER, targetId, ReportCategory.FRAUD, "Información sospechosa");
+    }
+
+    private static UserAccount account(long id) {
+        UserAccount account = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
+        ReflectionTestUtils.setField(account, "id", id);
+        account.verifyPhone(NOW);
+        return account;
+    }
+
+    private static JobOffer offer() {
+        JobOffer offer = new JobOffer(account(99L), new OfferCategory("Comercio", NOW), OfferType.JOB,
+                "Auxiliar", "Descripción", "Atender clientes", "Puerto Asís", null, null, null, NOW);
+        offer.activate(NOW);
+        ReflectionTestUtils.setField(offer, "id", 90L);
+        return offer;
+    }
+}

@@ -1,0 +1,58 @@
+import { TestBed } from '@angular/core/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { SessionService } from './session.service';
+
+describe('SessionService', () => {
+  let session: SessionService;
+  let controller: HttpTestingController;
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    session = TestBed.inject(SessionService);
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    controller.verify();
+    window.sessionStorage.clear();
+  });
+
+  it('logs in, rotates the refresh token, and revokes it on logout', () => {
+    session.login({ phone: '3001234567', password: 'secret' }).subscribe();
+    controller.expectOne('http://localhost:8080/api/auth/login').flush({
+      accessToken: 'access-1', refreshToken: 'refresh-1',
+    });
+    expect(session.getAccessToken()).toBe('access-1');
+    expect(session.isAuthenticated()).toBe('access-1');
+    expect(window.sessionStorage.getItem('bolsa-trabajo.refresh-token')).toBe('refresh-1');
+
+    let renewedToken: string | undefined;
+    session.refreshAccessToken().subscribe((token) => renewedToken = token);
+    const refresh = controller.expectOne('http://localhost:8080/api/auth/refresh');
+    expect(refresh.request.body).toEqual({ refreshToken: 'refresh-1' });
+    refresh.flush({ accessToken: 'access-2', refreshToken: 'refresh-2' });
+    expect(renewedToken).toBe('access-2');
+    expect(window.sessionStorage.getItem('bolsa-trabajo.refresh-token')).toBe('refresh-2');
+
+    session.logout().subscribe();
+    const logout = controller.expectOne('http://localhost:8080/api/auth/logout');
+    expect(logout.request.body).toEqual({ refreshToken: 'refresh-2' });
+    logout.flush(null);
+    expect(session.getAccessToken()).toBeNull();
+    expect(window.sessionStorage.getItem('bolsa-trabajo.refresh-token')).toBeNull();
+  });
+
+  it('restores an existing browser session through token renewal', () => {
+    window.sessionStorage.setItem('bolsa-trabajo.refresh-token', 'refresh-before-reload');
+    session.restore().subscribe();
+
+    const refresh = controller.expectOne('http://localhost:8080/api/auth/refresh');
+    expect(refresh.request.body).toEqual({ refreshToken: 'refresh-before-reload' });
+    refresh.flush({ accessToken: 'restored-access', refreshToken: 'rotated-refresh' });
+
+    expect(session.getAccessToken()).toBe('restored-access');
+    expect(window.sessionStorage.getItem('bolsa-trabajo.refresh-token')).toBe('rotated-refresh');
+  });
+});

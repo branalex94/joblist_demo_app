@@ -1,0 +1,51 @@
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { OffersApiService, OfferCategory, OfferRequest, OwnOffer, OfferType } from '../../../../core/offers/offers-api.service';
+import { ApiFailure } from '../../../../core/http/api-failure';
+import { ButtonComponent } from '../../../../shared/ui/button/button.component';
+import { CardComponent } from '../../../../shared/ui/card/card.component';
+import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
+import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
+
+@Component({
+  selector: 'app-publish-offer-page', standalone: true,
+  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent],
+  templateUrl: './publish-offer-page.component.html',
+  styleUrl: './publish-offer-page.component.css',
+})
+export class PublishOfferPageComponent implements OnInit {
+  private readonly api = inject(OffersApiService);
+  private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly route = inject(ActivatedRoute);
+  readonly categories = signal<OfferCategory[]>([]);
+  readonly ownOffers = signal<OwnOffer[]>([]);
+  readonly loading = signal(true); readonly saving = signal(false); readonly editing = signal(false);
+  readonly error = signal<string | null>(null); readonly success = signal<string | null>(null);
+  readonly form = this.fb.group({ type: ['JOB' as OfferType, Validators.required], categoryId: ['', Validators.required], title: ['', [Validators.required, Validators.maxLength(120)]], description: ['', [Validators.required, Validators.maxLength(5000)]], responsibilities: ['', [Validators.required, Validators.maxLength(10000)]], municipality: ['', [Validators.required, Validators.maxLength(80)]], salaryMin: [''], salaryMax: [''], address: [''] });
+  private editId: number | null = null;
+
+  ngOnInit(): void {
+    this.api.categories().subscribe({ next: (items) => this.categories.set(items), error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudieron cargar las categorías.') });
+    const id = Number(this.route.snapshot.paramMap.get('id'));
+    this.editId = Number.isInteger(id) && id > 0 ? id : null;
+    this.editing.set(this.editId !== null);
+    if (this.editId !== null) this.loadOffer(this.editId); else { this.loading.set(false); this.loadOwnOffers(); }
+  }
+  save(): void {
+    this.error.set(null); this.success.set(null);
+    if (this.form.invalid) { this.form.markAllAsTouched(); return; }
+    this.saving.set(true);
+    const raw = this.form.getRawValue();
+    const payload: OfferRequest = { ...raw, categoryId: Number(raw.categoryId), salaryMin: raw.salaryMin === '' ? null : Number(raw.salaryMin), salaryMax: raw.salaryMax === '' ? null : Number(raw.salaryMax), address: raw.address.trim() || null };
+    const request = this.editId === null ? this.api.create(payload) : this.api.update(this.editId, payload);
+    request.subscribe({ next: (offer) => { this.success.set(`La oferta quedó en estado ${this.statusLabel(offer)}.`); this.ownOffers.update((items) => [offer, ...items.filter((item) => item.id !== offer.id)]); if (this.editId === null) this.form.reset({ type: 'JOB', categoryId: '', title: '', description: '', responsibilities: '', municipality: '', salaryMin: '', salaryMax: '', address: '' }); }, error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible guardar la oferta.'), complete: () => this.saving.set(false) });
+  }
+  private loadOwnOffers(): void {
+    this.api.mine().subscribe({ next: (offers) => this.ownOffers.set(offers), error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudieron cargar tus ofertas.') });
+  }
+  private loadOffer(id: number): void {
+    this.api.mine().subscribe({ next: (offers) => { const offer = offers.find((item) => item.id === id); if (!offer) { this.error.set('No se encontró una oferta propia con ese identificador.'); return; } this.form.patchValue({ type: offer.type, categoryId: String(offer.categoryId), title: offer.title, description: offer.description, responsibilities: offer.responsibilities, municipality: offer.municipality, salaryMin: offer.salaryMin === null ? '' : String(offer.salaryMin), salaryMax: offer.salaryMax === null ? '' : String(offer.salaryMax), address: offer.address ?? '' }); }, error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudo cargar la oferta.'), complete: () => this.loading.set(false) });
+  }
+  private statusLabel(offer: OwnOffer): string { return offer.status === 'PENDING_REVIEW' ? 'pendiente de revisión' : offer.status.toLowerCase(); }
+}

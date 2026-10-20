@@ -1,0 +1,38 @@
+
+    <main class="page-shell">
+      <header><a routerLink="/account">← Mi perfil</a><span class="brand">Bolsa de trabajo</span></header>
+      <section class="page-heading"><p class="eyebrow">Cuenta empresarial</p><h1>Verificación de empresa</h1><p>La revisión administrativa habilita funciones reservadas para empresas verificadas.</p></section>
+      @if (loading()) { <app-loading-state message="Consultando el estado de verificación…" /> }
+      @if (errorMessage()) { <app-error-state [message]="errorMessage()!" /> }
+      @if (!loading() && account(); as currentAccount) {
+        <app-card>
+          @if (verification(); as current) {
+            <div class="status-heading"><div><p class="eyebrow">Estado actual</p><h2>{{ current.companyName }}</h2></div><app-badge [variant]="variantFor(current.status)">{{ labelFor(current.status) }}</app-badge></div>
+            <p class="detail">NIT: {{ current.taxId }}</p>
+            @if (current.reviewReason) { <div class="review-note"><strong>Respuesta de revisión</strong><p>{{ current.reviewReason }}</p></div> }
+            @if (current.status === 'PENDING') { <p class="muted">Tu solicitud está en la cola de revisión. Te avisaremos cuando haya una decisión.</p> }
+            @if (current.status === 'VERIFIED') { <p class="success-copy">Tu empresa está verificada y puede usar las funciones reservadas.</p> }
+          } @else {
+            <h2>Solicita la verificación</h2>
+            <p class="muted">Completa los datos registrados de tu empresa. Puedes volver a enviar una solicitud si una revisión anterior fue rechazada.</p>
+          }
+
+          @if (currentAccount.phoneVerified && (!verification() || verification()?.status === 'REJECTED')) {
+            @if (successMessage()) { <p class="success-message">{{ successMessage() }}</p> }
+            <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+              <label for="companyName">Nombre de la empresa</label>
+              <input id="companyName" formControlName="companyName" placeholder="Nombre registrado" />
+              @if (form.controls.companyName.touched && form.controls.companyName.invalid) { <span class="field-error">Ingresa un nombre de 2 a 160 caracteres.</span> }
+              <label for="taxId">NIT</label>
+              <input id="taxId" formControlName="taxId" placeholder="900123456-7" />
+              @if (form.controls.taxId.touched && form.controls.taxId.invalid) { <span class="field-error">Ingresa un NIT válido.</span> }
+              <app-button type="submit" [disabled]="form.invalid || submitting()">{{ verification() ? 'Enviar nuevamente' : 'Enviar solicitud' }}</app-button>
+              @if (submitting()) { <app-loading-state message="Enviando solicitud…" /> }
+            </form>
+          } @else if (!currentAccount.phoneVerified) {
+            <p class="review-note">Verifica tu teléfono antes de solicitar la verificación empresarial.</p>
+          }
+        </app-card>
+      }
+    </main>
+  
