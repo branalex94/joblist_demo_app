@@ -14,6 +14,9 @@ import org.springframework.web.server.ResponseStatusException;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
+import co.brandon.bolsatrabajo.auth.persistence.RefreshTokenRepository;
+import co.brandon.bolsatrabajo.moderation.domain.ModerationAction;
+import co.brandon.bolsatrabajo.moderation.domain.ModerationNotice;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationReport;
 import co.brandon.bolsatrabajo.moderation.domain.ReportStatus;
 import co.brandon.bolsatrabajo.moderation.domain.ReportTargetType;
@@ -21,6 +24,8 @@ import co.brandon.bolsatrabajo.moderation.dto.CreateReportRequest;
 import co.brandon.bolsatrabajo.moderation.dto.ModerationQueueItem;
 import co.brandon.bolsatrabajo.moderation.dto.ReportResponse;
 import co.brandon.bolsatrabajo.moderation.persistence.ModerationReportRepository;
+import co.brandon.bolsatrabajo.moderation.persistence.ModerationActionRepository;
+import co.brandon.bolsatrabajo.moderation.persistence.ModerationNoticeRepository;
 import co.brandon.bolsatrabajo.offers.domain.JobOffer;
 import co.brandon.bolsatrabajo.offers.persistence.JobOfferRepository;
 
@@ -31,13 +36,20 @@ public class ReportService {
     private final UserAccountRepository accounts;
     private final JobOfferRepository offers;
     private final Clock clock;
+    private final ModerationActionRepository actions;
+    private final ModerationNoticeRepository notices;
+    private final RefreshTokenRepository sessions;
 
     public ReportService(ModerationReportRepository reports, UserAccountRepository accounts,
-            JobOfferRepository offers, Clock clock) {
+            JobOfferRepository offers, Clock clock, ModerationActionRepository actions,
+            ModerationNoticeRepository notices, RefreshTokenRepository sessions) {
         this.reports = reports;
         this.accounts = accounts;
         this.offers = offers;
         this.clock = clock;
+        this.actions = actions;
+        this.notices = notices;
+        this.sessions = sessions;
     }
 
     @Transactional
@@ -51,13 +63,16 @@ public class ReportService {
         if (reports.existsByCurrentDeduplicationKey(key)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "You already have an active report for this target");
         }
+        var now = clock.instant();
         try {
             ModerationReport report = reports.save(new ModerationReport(reporter, request.targetType(),
-                    request.targetId(), request.category(), normalize(request.explanation()), clock.instant()));
+                    request.targetId(), request.category(), normalize(request.explanation()), now));
             long openReports = reports.countByTargetTypeAndTargetIdAndStatus(request.targetType(),
                     request.targetId(), ReportStatus.OPEN);
             if (request.targetType() == ReportTargetType.OFFER && openReports >= REVIEW_THRESHOLD) {
-                offers.findById(request.targetId()).ifPresent(offer -> offer.flagForReview(clock.instant()));
+                offers.findById(request.targetId()).ifPresent(offer -> offer.flagForReview(now));
+            } else if (request.targetType() == ReportTargetType.USER) {
+                applyRepeatOffenderRule(request.targetId(), now);
             }
             return response(report);
         } catch (DataIntegrityViolationException exception) {
@@ -88,6 +103,24 @@ public class ReportService {
         } else if (!offers.existsById(request.targetId())) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Reported offer not found");
         }
+    }
+
+    private void applyRepeatOffenderRule(Long targetId, java.time.Instant now) {
+        var priorTemporarySuspension = actions.findFirstByTargetTypeAndTargetIdAndActionAndSuspensionUntilIsNotNullOrderByCreatedAtDesc(
+                "USER", String.valueOf(targetId), "SUSPENDED");
+        if (priorTemporarySuspension.isEmpty()) return;
+        UserAccount target = accounts.findById(targetId).orElse(null);
+        if (target == null || target.getStatus() != AccountStatus.ACTIVE) return;
+        long newReporters = reports.countDistinctValidReportersSince(ReportTargetType.USER, targetId,
+                priorTemporarySuspension.get().getCreatedAt());
+        if (newReporters < 5) return;
+        String reason = "Suspensión permanente automática tras cinco reportes válidos posteriores a una suspensión temporal";
+        target.suspend(now, null, reason);
+        sessions.revokeAllBySubject(String.valueOf(targetId));
+        actions.save(new ModerationAction("SYSTEM", "USER", String.valueOf(targetId), "SUSPENDED_PERMANENT",
+                reason, now));
+        notices.save(new ModerationNotice(target, "USER", String.valueOf(targetId), "SUSPENDED_PERMANENT",
+                reason, now));
     }
 
     private UserAccount findAccount(String subject) {

@@ -26,12 +26,17 @@ import org.springframework.web.server.ResponseStatusException;
 
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
+import co.brandon.bolsatrabajo.auth.persistence.RefreshTokenRepository;
 import co.brandon.bolsatrabajo.moderation.application.ReportService;
 import co.brandon.bolsatrabajo.moderation.domain.ReportCategory;
 import co.brandon.bolsatrabajo.moderation.domain.ReportTargetType;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationReport;
 import co.brandon.bolsatrabajo.moderation.dto.CreateReportRequest;
 import co.brandon.bolsatrabajo.moderation.persistence.ModerationReportRepository;
+import co.brandon.bolsatrabajo.moderation.persistence.ModerationActionRepository;
+import co.brandon.bolsatrabajo.moderation.persistence.ModerationNoticeRepository;
+import co.brandon.bolsatrabajo.moderation.domain.ModerationAction;
+import co.brandon.bolsatrabajo.moderation.domain.ReportStatus;
 import co.brandon.bolsatrabajo.offers.domain.JobOffer;
 import co.brandon.bolsatrabajo.offers.domain.OfferCategory;
 import co.brandon.bolsatrabajo.offers.domain.OfferType;
@@ -43,10 +48,13 @@ class ReportServiceTest {
     @Mock private ModerationReportRepository reports;
     @Mock private UserAccountRepository accounts;
     @Mock private JobOfferRepository offers;
+    @Mock private ModerationActionRepository actions;
+    @Mock private ModerationNoticeRepository notices;
+    @Mock private RefreshTokenRepository sessions;
     private ReportService service;
 
     @BeforeEach
-    void setUp() { service = new ReportService(reports, accounts, offers, Clock.fixed(NOW, ZoneOffset.UTC)); }
+    void setUp() { service = new ReportService(reports, accounts, offers, Clock.fixed(NOW, ZoneOffset.UTC), actions, notices, sessions); }
 
     @Test
     void tenDistinctReportersFlagAnOfferAndDuplicateReportsAreRejected() {
@@ -100,8 +108,48 @@ class ReportServiceTest {
         verify(reports, never()).save(any());
     }
 
+    @Test
+    void fiveDistinctReportsAfterTemporarySuspensionPermanentlySuspendUserAndAuditCause() {
+        long targetId = 90L;
+        UserAccount target = account(targetId);
+        Instant temporarySuspensionAt = NOW.minusSeconds(3600);
+        when(accounts.findById(any())).thenAnswer(invocation -> {
+            long id = (Long) invocation.getArgument(0);
+            return Optional.of(id == targetId ? target : account(id));
+        });
+        when(reports.existsByCurrentDeduplicationKey(anyString())).thenReturn(false);
+        when(reports.save(any(ModerationReport.class))).thenAnswer(invocation -> {
+            ModerationReport report = invocation.getArgument(0);
+            ReflectionTestUtils.setField(report, "id", 501L);
+            return report;
+        });
+        when(reports.countByTargetTypeAndTargetIdAndStatus(ReportTargetType.USER, targetId, ReportStatus.OPEN))
+                .thenReturn(1L);
+        when(actions.findFirstByTargetTypeAndTargetIdAndActionAndSuspensionUntilIsNotNullOrderByCreatedAtDesc(
+                "USER", "90", "SUSPENDED"))
+                .thenReturn(Optional.of(new ModerationAction("7", "USER", "90", "SUSPENDED", "Temporal", temporarySuspensionAt, NOW.plusSeconds(600))));
+        when(reports.countDistinctValidReportersSince(ReportTargetType.USER, targetId, temporarySuspensionAt))
+                .thenReturn(5L);
+
+        service.submit("1", userReport(targetId));
+
+        assertThat(target.getStatus()).isEqualTo(co.brandon.bolsatrabajo.auth.domain.AccountStatus.SUSPENDED);
+        assertThat(target.getSuspendedUntil()).isNull();
+        assertThat(target.getSuspensionReason()).contains("cinco reportes válidos");
+        verify(sessions).revokeAllBySubject("90");
+        verify(actions).save(org.mockito.ArgumentMatchers.argThat((ModerationAction action) ->
+                action.getAction().equals("SUSPENDED_PERMANENT") && action.getActorId().equals("SYSTEM")
+                        && action.getReason().equals(target.getSuspensionReason())));
+        verify(notices).save(org.mockito.ArgumentMatchers.argThat(notice ->
+                notice.getAction().equals("SUSPENDED_PERMANENT") && notice.getReason().equals(target.getSuspensionReason())));
+    }
+
     private static CreateReportRequest report(long targetId) {
         return new CreateReportRequest(ReportTargetType.OFFER, targetId, ReportCategory.FRAUD, "Información sospechosa");
+    }
+
+    private static CreateReportRequest userReport(long targetId) {
+        return new CreateReportRequest(ReportTargetType.USER, targetId, ReportCategory.FRAUD, "Suplantación confirmada");
     }
 
     private static UserAccount account(long id) {

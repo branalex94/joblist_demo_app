@@ -47,7 +47,8 @@ public class ModerationService {
         String normalized=requiredReason(reason); UserAccount account=findAccount(accountId); Instant now=clock.instant();
         if (until != null && !until.isAfter(now)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Suspension end must be in the future");
         account.suspend(now,until,normalized); sessions.revokeAllBySubject(String.valueOf(accountId));
-        audit(actor,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now); notice(account,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now);
+        actions.save(new ModerationAction(actor,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now,until));
+        notice(account,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now);
     }
 
     @Transactional
