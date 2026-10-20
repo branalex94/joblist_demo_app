@@ -18,12 +18,12 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long> {
     List<JobOffer> findAllByStatusOrderByCreatedAtAsc(co.brandon.bolsatrabajo.offers.domain.OfferStatus status);
 
     @Query("select o from JobOffer o where o.status = co.brandon.bolsatrabajo.offers.domain.OfferStatus.ACTIVE "
-            + "and (:text is null or lower(o.title) like lower(concat('%', :text, '%')) "
+            + "and (:text = '' or lower(o.title) like lower(concat('%', :text, '%')) "
             + "or lower(o.description) like lower(concat('%', :text, '%')) "
             + "or lower(o.responsibilities) like lower(concat('%', :text, '%'))) "
             + "and (:categoryId is null or o.category.id = :categoryId) "
             + "and (:type is null or o.type = :type) "
-            + "and (:municipality is null or lower(o.municipality) like lower(concat('%', :municipality, '%'))) "
+            + "and (:municipality = '' or lower(o.municipality) like lower(concat('%', :municipality, '%'))) "
             + "order by o.createdAt desc")
     Page<JobOffer> searchPublic(@Param("text") String text, @Param("categoryId") Long categoryId,
             @Param("type") OfferType type, @Param("municipality") String municipality, Pageable pageable);

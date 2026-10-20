@@ -8,6 +8,10 @@ Aplicación Angular para la bolsa de trabajo.
 
 ## Desarrollo local
 
+Para levantar frontend, API y PostgreSQL coordinados, ejecuta `docker compose up --build` desde la raíz del repositorio.
+
+Para servir el frontend con Angular CLI:
+
 ```powershell
 npm ci
 npm start

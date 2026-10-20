@@ -94,7 +94,8 @@ public class OfferService {
     @Transactional(readOnly = true)
     public Page<PublicOfferResponse> searchPublic(String text, Long categoryId, OfferType type,
             String municipality, Pageable pageable) {
-        return offers.searchPublic(normalize(text), categoryId, type, normalize(municipality), pageable)
+        return offers.searchPublic(normalize(text) == null ? "" : normalize(text), categoryId, type,
+                normalize(municipality) == null ? "" : normalize(municipality), pageable)
                 .map(OfferService::publicResponse);
     }
 

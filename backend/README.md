@@ -5,12 +5,12 @@ API REST con Java 17, Spring Boot, Spring Security, Spring Data JPA y PostgreSQL
 ## Requisitos
 
 - JDK 17
-- Docker Desktop para levantar PostgreSQL con el `docker-compose.yml` del proyecto (se incorpora en la tarea de integración), o una instancia PostgreSQL local
+- Docker Desktop para levantar el stack completo desde la raíz del proyecto, o una instancia PostgreSQL local
 - Maven Wrapper incluido en `mvnw.cmd`
 
 ## Configuración
 
-La aplicación lee configuración sensible del entorno; no carga `.env` automáticamente.
+El modo recomendado para desarrollo local es `docker compose up --build` desde la raíz del proyecto. Para ejecutar solo la API contra una base local, usa:
 
 ```powershell
 $env:DB_URL = 'jdbc:postgresql://localhost:5432/bolsa_trabajo'
@@ -18,6 +18,8 @@ $env:DB_USERNAME = 'postgres'
 $securePassword = Read-Host 'Password PostgreSQL' -AsSecureString
 $env:DB_PASSWORD = [System.Net.NetworkCredential]::new('', $securePassword).Password
 ```
+
+El perfil local usa por defecto el usuario `postgres` y la contraseña `bolsa-trabajo-local`; sobreescribe esos valores con variables de entorno si tu instancia usa otras credenciales. Los perfiles distintos de `local` requieren `DB_USERNAME` y `DB_PASSWORD` explícitos.
 
 No agregues credenciales reales ni claves privadas al repositorio. Los valores de desarrollo deben mantenerse solo en la terminal local.
 
