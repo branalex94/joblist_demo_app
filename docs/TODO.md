@@ -1,0 +1,133 @@
+# TODOs y decisiones pendientes
+
+Resumen de lo que falta definir para cerrar los gaps entre `docs/MVP Portal de trabajo Pto Asis.md` y lo implementado. Cada gap tiene un change en `openspec/changes/<nombre>/proposal.md`.
+
+Leyenda: 🔴 bloquea producción o el flujo principal · 🟡 decisión de producto · ⚪ menor (se puede aplicar la recomendación)
+
+---
+
+## 1. Producción
+
+### `add-sms-verification-provider` 🔴
+Sin proveedor de SMS, el backend no inicia con el perfil `prod`.
+- [ ] 🟡 Elegir proveedor: Twilio, AWS SNS, Infobip o uno colombiano (Hablame, Masivapp), que suelen ser más baratos y entregan mejor a operadores locales.
+- [ ] 🟡 ¿Quién asume el costo de los SMS? En el modelo multi-tenant, ¿cada entidad paga los suyos?
+- [ ] ⚪ Alternativa futura: código por WhatsApp (requiere Business API, que por ahora se descartó).
+
+### `bootstrap-platform-admin` 🔴
+Decisión: script SQL, recuperación de emergencia documentada y protección del último `ADMIN`.
+- [ ] 🟡 ¿Quién será el operador técnico (con acceso a la base de datos) en cada despliegue?
+- [ ] ⚪ ¿El administrador de una entidad podrá crear a otros administradores desde la UI? Recomendación: sí, dentro de su entidad.
+- [ ] ⚪ El script no debe quedar con datos ni credenciales en el repositorio.
+
+### `add-password-recovery-ui` 🔴
+Sin pendientes; depende del proveedor de SMS.
+
+### `adopt-database-migrations` 🟡
+Sin pendientes. Debe ir antes de los changes que migran datos. En producción **nunca** debe usarse `ddl-auto=create`.
+
+### `support-per-entity-deployment` (multi-entidad) 🟡
+**Decisiones confirmadas:**
+- Un *tenant* es una entidad pública (alcaldía, municipio, SENA u otra) que opera la bolsa de trabajo de su territorio.
+- **Opción A: una instancia por entidad.** Cada entidad tiene su propio frontend, backend y base de datos; se despliega la misma imagen con distinta configuración.
+- Cuentas independientes por entidad: una persona puede registrarse en dos entidades y cada entidad verifica a sus usuarios. Sin identidad global; solo tendría sentido a escala estatal.
+- Ofertas, moderación, categorías y umbrales son propios de cada entidad.
+- Sin visibilidad regional: dependería de acuerdos entre entidades.
+- La separación de bases encaja con la Ley 1581 de 2012: cada entidad es responsable del tratamiento de los datos de sus usuarios.
+
+**Pendientes:**
+- [ ] ⚪ ¿La marca (logo, colores) se define por variables de entorno o la administra la entidad desde la UI? Recomendación: variables de entorno en el MVP.
+- [ ] 🟡 Términos y condiciones y política de tratamiento de datos propios de cada entidad: ¿texto configurable por instancia o un documento por entidad enlazado desde la app?
+- [ ] ⚪ Automatizar el despliegue de versiones en todas las entidades cuando sean varias (ej. pipeline que publique la imagen con un tag y cada instancia la actualice).
+- [ ] ⚪ Fuera de alcance por ahora: runtime compartido con una base por entidad (opción B), catálogo central de entidades y panel de operador multi-entidad.
+
+### Visión del producto
+- [ ] ⚪ La motivación (reemplazar los grupos de Facebook) ya está en las secciones 1 y 2 del MVP. Conviene agregar al documento la visión multi-entidad: la plataforma la operan entidades públicas para su territorio.
+
+---
+
+## 2. Pendientes por change
+
+### `add-whatsapp-contact`
+- [ ] ⚪ ¿El correo empresarial se define en cada oferta o una sola vez en una **página o perfil público de empresa**? Hoy esa página no existe; crearla sería otro change. Recomendación: campo en el perfil de la empresa, reutilizado por todas sus ofertas.
+
+### `add-service-offer-contact`
+- [ ] ⚪ Límite diario de contactos revelados por usuario (anti-scraping). Recomendación: sí, `APP_CONTACT_REVEAL_DAILY_LIMIT=30`.
+
+### `limit-review-to-new-publishers`
+- [ ] ⚪ ¿Un usuario que sale de una suspensión vuelve a requerir revisión previa? Recomendación: sí, durante sus siguientes 3 publicaciones.
+
+### `clarify-publisher-eligibility`
+- [ ] 🟡 Los pequeños comerciantes sin NIT no podrán publicar vacantes. ¿Se acepta, o se crea una verificación alterna de "negocio" (ej. RUT de persona natural, registro de la cámara de comercio)?
+- [ ] 🟡 Ofertas `JOB` existentes de autores sin rol `EMPLOYER`: ¿se inactivan o se respetan hasta su cierre?
+- [ ] ⚪ Si se revoca la verificación de una empresa, ¿sus ofertas `JOB` activas se inactivan? Recomendación: sí, con aviso.
+
+### `show-address-to-verified-users`
+- [ ] ⚪ ¿La referencia general (barrio/sector) de personas es pública o solo para usuarios verificados? Recomendación: pública, porque ya no es un dato sensible.
+- [ ] ⚪ ¿La dirección de la empresa es visible también para visitantes anónimos? Recomendación: sí, es información pública.
+- [ ] ⚪ ¿Validar de forma heurística que la referencia no sea una dirección exacta (rechazar patrones como "Calle 10 # 5-23")?
+
+### `add-automatic-temporary-suspension` (escalera: aviso → 7 días → 30 días → permanente)
+- [ ] 🟡 Valor de K: cuántos reportantes únicos forman un disparo. Recomendación inicial: 3.
+- [ ] 🟡 ¿Cuentan los reportes abiertos o solo los validados por un moderador? Contar abiertos permite que un grupo coordinado sancione a alguien. Recomendación: abiertos para el aviso, validados para las suspensiones.
+- [ ] ⚪ ¿El nivel de sanción caduca (ej. baja un escalón tras 6 meses sin reportes)?
+- [ ] ⚪ ¿Las sanciones manuales de un moderador avanzan el nivel? Recomendación: sí.
+
+### `route-reported-offers-to-review`
+- [ ] ⚪ Valor inicial del umbral: 3 (configurado) vs 10 (documento). Actualizar el documento de producto para que coincida.
+
+### `add-user-warnings`
+- [ ] ⚪ ¿Una advertencia manual cuenta como un escalón de la escalera? Recomendación: sí.
+- [ ] ⚪ ¿El usuario debe confirmar que leyó la advertencia antes de seguir publicando?
+
+### `add-admin-metrics`
+- [ ] ⚪ Lista definitiva de métricas (propuesta en el proposal).
+- [ ] ⚪ ¿Versión pública de métricas (ej. "categorías con más demanda") en el dashboard público?
+- [ ] ⚪ ¿Exportar a CSV?
+
+### `add-sensitive-word-review`
+- [ ] 🟡 Lista inicial de términos sensibles (borrador: "inversión inicial", "pago por inscripción", "multinivel", "contenido adulto"...).
+- [ ] ⚪ ¿Administrar desde la UI o desde configuración? Recomendación: UI.
+- [ ] ⚪ ¿La categoría "otros" va siempre a revisión o solo cuando hay coincidencia?
+
+### `show-author-verification-on-offers`
+- [ ] ⚪ ¿Mostrar el nombre de la empresa (`companyName`) en lugar del nombre de la persona? Recomendación: sí.
+
+### `add-public-and-user-dashboards`
+- [ ] ⚪ Contenido del dashboard público además del buscador y las ofertas recientes.
+- [ ] ⚪ ¿Se conserva la guía de diseño en producción? Recomendación: solo en desarrollo.
+
+### `split-report-categories`
+- [ ] ⚪ ¿Se conservan `ILLEGAL` y `PRIVACY` como categorías adicionales? Recomendación: sí, cubren el contenido prohibido de la sección 8C.
+
+### `add-appeal-ui`
+- [ ] 🟡 ¿Cómo apela alguien suspendido que no puede iniciar sesión? Propuesta: página pública con verificación por código SMS (depende del proveedor de SMS).
+- [ ] ⚪ ¿Evidencia solo en texto o también archivos? Recomendación: solo texto en el MVP. Los archivos requieren almacenamiento externo (`STORAGE_*`).
+
+### `add-moderation-notices-ui`
+- [ ] ⚪ Una cuenta suspendida no ve sus avisos. ¿Mostrar el motivo en la respuesta de login rechazado o avisar por SMS? Recomendación: en la respuesta de login.
+
+### `add-profile-search-ui`
+- [ ] 🟡 ¿Solo las empresas verificadas pueden buscar trabajadores? Recomendación: sí.
+- [ ] 🟡 ¿Una empresa puede contactar por WhatsApp a un trabajador encontrado sin que este se haya postulado?
+- [ ] ⚪ Filtros adicionales (categoría, disponibilidad).
+
+### `add-offer-close-ui`
+- [ ] ⚪ Al cerrar una oferta, ¿las postulaciones abiertas cambian de estado y se avisa al postulante? Recomendación: sí.
+- [ ] ⚪ ¿Se puede cerrar una oferta `INACTIVE`? Recomendación: sí.
+
+### `add-admin-company-verification-ui`
+- [ ] ⚪ ¿Cómo valida el moderador el NIT? Recomendación: consulta manual en el RUES en el MVP.
+
+### `add-admin-moderation-history-ui`
+- [ ] ⚪ ¿El historial es visible para `MODERATOR` o solo para `ADMIN`?
+
+### `add-temporary-suspension-ui`
+- [ ] ⚪ ¿Duraciones predefinidas o fecha libre? Recomendación: predefinidas, alineadas con la escalera (7 y 30 días).
+
+---
+
+## 3. Antes de empezar los changes
+
+- [ ] Completar y archivar `initial-project-setup` (tareas 8.1–8.3) para que sus specs pasen a `openspec/specs/` y los nuevos changes puedan escribir deltas sobre ellas.
+- [ ] Actualizar `docs/MVP Portal de trabajo Pto Asis.md` con las decisiones tomadas (revisión desde 3 aprobadas, escalera de sanciones, umbral de reportes, quién publica `JOB`, dirección como referencia general).
