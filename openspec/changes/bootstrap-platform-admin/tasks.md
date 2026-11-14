@@ -22,8 +22,8 @@
 
 ## 4. Verificación integrada
 
-- [ ] 4.1 Con Compose (perfil no `local` y `APP_VERIFICATION_SENDER=log`), crear un administrador con el script, solicitar la recuperación por la API, leer `VERIFICATION_CODE` en el log, confirmar, iniciar sesión y llamar a un endpoint `/api/admin/**` con el token. Verificar que responde 200 y que sin ser administrador responde 403.
-- [ ] 4.2 Ejecutar `openspec validate bootstrap-platform-admin --strict` y la suite completa del backend; verificar que ambas pasan.
+- [x] 4.1 Con Compose (perfil no `local` y `APP_VERIFICATION_SENDER=log`), crear un administrador con el script, solicitar la recuperación por la API, leer `VERIFICATION_CODE` en el log, confirmar, iniciar sesión y llamar a un endpoint `/api/admin/**` con el token. Verificar que responde 200 y que sin ser administrador responde 403.
+- [x] 4.2 Ejecutar `openspec validate bootstrap-platform-admin --strict` y la suite completa del backend; verificar que ambas pasan.
 
 ## Workflow follow-up
 
