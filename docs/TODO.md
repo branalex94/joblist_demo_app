@@ -9,19 +9,20 @@ Leyenda: 🔴 bloquea producción o el flujo principal · 🟡 decisión de prod
 ## 1. Producción
 
 ### `add-sms-verification-provider` 🟡 (pospuesto: fuera del MVP)
-Sin proveedor de SMS no hay entrega automática de códigos. Para el MVP (piloto cerrado) el change `add-placeholder-verification-sender` agrega un canal **provisional** (`APP_VERIFICATION_SENDER=log`) que escribe los códigos en el log para que un operador los entregue a mano (procedimiento en `docs/deploy-render.md`). Este change lo reemplaza: agrega el valor `sms`, y el canal `log` y el procedimiento manual se retiran. Antes de abrir al público es obligatorio; mientras tanto quedan fuera del MVP `add-password-recovery-ui`, `add-appeal-ui` y `add-admin-appeals-ui`.
+Sin proveedor de SMS no hay entrega automática de códigos. Para el MVP (piloto cerrado) el change `add-placeholder-verification-sender` agrega un canal **provisional** (`APP_VERIFICATION_SENDER=log`) que escribe los códigos en el log para que un operador los entregue a mano (procedimiento en `docs/deploy-render.md`). Este change lo reemplaza: agrega el valor `sms`, y el canal `log` y el procedimiento manual se retiran. Antes de abrir al público es obligatorio; mientras tanto quedan fuera del MVP `add-appeal-ui` y `add-admin-appeals-ui`.
 - [ ] 🟡 Elegir proveedor: Twilio, AWS SNS, Infobip o uno colombiano (Hablame, Masivapp), que suelen ser más baratos y entregan mejor a operadores locales.
 - [ ] 🟡 ¿Quién asume el costo de los SMS? En el modelo multi-tenant, ¿cada entidad paga los suyos?
 - [ ] ⚪ Alternativa futura: código por WhatsApp (requiere Business API, que por ahora se descartó).
 
 ### `bootstrap-platform-admin` 🔴
-Decisión: script SQL, recuperación de emergencia documentada y protección del último `ADMIN`.
+Decisión: script SQL que deja la cuenta `ADMIN` con una clave inutilizable; el propio admin fija su clave con el flujo de recuperación (el operador le entrega el código del log). Incluye recuperación de emergencia documentada y protección contra perder el acceso administrativo. Depende de `add-password-recovery-ui`.
+- [ ] 🟡 Confirmar las reglas de protección: un `MODERATOR` no suspende a un `ADMIN`, nadie suspende al último `ADMIN` activo y las sanciones automáticas no se aplican a `ADMIN`.
 - [ ] 🟡 ¿Quién será el operador técnico (con acceso a la base de datos) en cada despliegue?
 - [ ] ⚪ ¿El administrador de una entidad podrá crear a otros administradores desde la UI? Recomendación: sí, dentro de su entidad.
 - [ ] ⚪ El script no debe quedar con datos ni credenciales en el repositorio.
 
-### `add-password-recovery-ui` 🟡 (pospuesto: fuera del MVP)
-Sin pendientes; depende del proveedor de SMS. Con el canal provisional por log los códigos no llegan al usuario, así que se implementa junto con `add-sms-verification-provider`.
+### `add-password-recovery-ui` 🔴 (entra al MVP)
+Sin pendientes. Es la vía con la que el primer administrador fija su clave (`bootstrap-platform-admin`). En el piloto cerrado funciona con el canal provisional por log: el operador entrega el código. Con `add-sms-verification-provider` los códigos llegan solos.
 
 ### `adopt-database-migrations` ✅
 Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrationTest`. Los changes que migran datos agregan `V2+` siguiendo [docs/database-migrations.md](database-migrations.md).
