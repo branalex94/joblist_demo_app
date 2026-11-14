@@ -16,10 +16,11 @@ Sin proveedor de SMS no hay entrega automática de códigos. Para el MVP (piloto
 
 ### `bootstrap-platform-admin` 🔴
 Decisión: script SQL que deja la cuenta `ADMIN` con una clave inutilizable; el propio admin fija su clave con el flujo de recuperación (el operador le entrega el código del log). Incluye recuperación de emergencia documentada y protección contra perder el acceso administrativo. Depende de `add-password-recovery-ui`.
-- [ ] 🟡 Confirmar las reglas de protección: un `MODERATOR` no suspende a un `ADMIN`, nadie suspende al último `ADMIN` activo y las sanciones automáticas no se aplican a `ADMIN`.
+Implementado: script `ops/sql/bootstrap-admin.sql` (modos `create`, `promote`, `recover`, `block`; vista previa por defecto) y procedimiento en [ops-admin-recovery.md](ops-admin-recovery.md). El script no contiene datos ni credenciales.
+- [x] 🟡 Reglas de protección implementadas tal como se propusieron: un `MODERATOR` no suspende a un `ADMIN`, nadie suspende al último `ADMIN` activo y las sanciones automáticas no se aplican a `ADMIN`. Revisarlas si cambia el criterio.
 - [ ] 🟡 ¿Quién será el operador técnico (con acceso a la base de datos) en cada despliegue?
 - [ ] ⚪ ¿El administrador de una entidad podrá crear a otros administradores desde la UI? Recomendación: sí, dentro de su entidad.
-- [ ] ⚪ El script no debe quedar con datos ni credenciales en el repositorio.
+- [ ] ⚪ Otros changes deben respetar la protección: `add-automatic-temporary-suspension` (excluir `ADMIN`) y `add-admin-moderation-history-ui` (mostrar actores que no son un id, como `SYSTEM_BOOTSTRAP`).
 
 ### `add-password-recovery-ui` 🔴 (entra al MVP)
 Sin pendientes. Es la vía con la que el primer administrador fija su clave (`bootstrap-platform-admin`). En el piloto cerrado funciona con el canal provisional por log: el operador entrega el código. Con `add-sms-verification-provider` los códigos llegan solos.

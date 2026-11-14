@@ -17,8 +17,8 @@
 
 ## 3. Documentación del procedimiento
 
-- [ ] 3.1 Crear `docs/ops-admin-recovery.md`: cuándo usar cada modo, vista previa y `apply=yes`, cómo correr `psql` (instalado o con `docker run postgres:16-alpine`), teléfono exacto, de dónde sale el código de recuperación, verificación de identidad previa, recomendación de dos administradores, terminología plataforma/entidad y qué hacer si se pierde todo acceso. Verificar que cada comando documentado se ejecuta tal cual contra la base local.
-- [ ] 3.2 Enlazar el procedimiento desde `docs/deploy-render.md` (paso de crear el primer administrador antes de abrir el piloto) y actualizar `docs/TODO.md` (quitar el pendiente del script y dejar los abiertos). Verificar que los enlaces resuelven.
+- [x] 3.1 Crear `docs/ops-admin-recovery.md`: cuándo usar cada modo, vista previa y `apply=yes`, cómo correr `psql` (instalado o con `docker run postgres:16-alpine`), teléfono exacto, de dónde sale el código de recuperación, verificación de identidad previa, recomendación de dos administradores, terminología plataforma/entidad y qué hacer si se pierde todo acceso. Verificar que cada comando documentado se ejecuta tal cual contra la base local.
+- [x] 3.2 Enlazar el procedimiento desde `docs/deploy-render.md` (paso de crear el primer administrador antes de abrir el piloto) y actualizar `docs/TODO.md` (quitar el pendiente del script y dejar los abiertos). Verificar que los enlaces resuelven.
 
 ## 4. Verificación integrada
 

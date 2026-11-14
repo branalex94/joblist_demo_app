@@ -74,6 +74,10 @@ El frontend reenvía `/api` al backend mediante Nginx. Configura los servicios e
 2. Prueba el registro, verificación (los códigos se obtienen de los logs; ver la sección siguiente), login, búsqueda de ofertas y las pantallas que usan la API.
 3. Si una petición falla, revisa los logs del frontend y backend; confirma la URL interna, `PORT`, CORS y los datos de conexión a Postgres.
 
+## 6. Crear el primer administrador
+
+Con el backend desplegado y la base migrada, crea al primer administrador **antes de abrir el piloto**: sin él ninguna pantalla administrativa (moderación, verificación de empresas, categorías) es utilizable. Es un procedimiento del operador con un script SQL, sin contraseñas: sigue [Acceso administrativo: alta, recuperación y bloqueo](ops-admin-recovery.md#primer-administrador-paso-a-paso). El mismo documento cubre la recuperación de emergencia y el bloqueo de una cuenta comprometida.
+
 ## Entrega manual de códigos de verificación (piloto cerrado)
 
 Con `APP_VERIFICATION_SENDER=log` el backend no envía mensajes: cada vez que se emite un código escribe en los logs una línea como
@@ -103,10 +107,11 @@ Un **operador** con acceso a los logs de Render se lo entrega a la persona. Este
 
 - Restringe a los logs del backend a las personas que operan la plataforma: quien los lee puede verificar cualquier teléfono.
 - No reenvíes los logs a servicios externos de agregación mientras use este canal; los códigos y teléfonos aparecen en claro.
-- No lo uses para abrir la plataforma al público general. Los flujos que dependen de SMS (recuperación de contraseña por código y apelación de suspensiones sin sesión) quedan fuera hasta tener un proveedor real.
+- No lo uses para abrir la plataforma al público general. La recuperación de contraseña por código funciona con este mismo procedimiento (el operador entrega el código), pero no escala más allá del piloto; la apelación de suspensiones sin sesión queda fuera hasta tener un proveedor real de SMS.
 
 ## Antes de abrir al público
 
+- Opera con al menos dos administradores (ver [ops-admin-recovery.md](ops-admin-recovery.md)).
 - Implementa y configura un proveedor real de SMS (change `add-sms-verification-provider`), cambia `APP_VERIFICATION_SENDER` y retira el procedimiento manual anterior.
 - Despliega sobre una base **vacía** y **no** definas `SPRING_FLYWAY_BASELINE_ON_MIGRATE`: Flyway crea el esquema al arrancar. Verifica `flyway_schema_history` según [Primer despliegue en producción](database-migrations.md#primer-despliegue-en-producción).
 - Mantén el perfil `prod`, las claves RSA como archivos secretos y los secretos de base de datos fuera del repositorio.

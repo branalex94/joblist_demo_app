@@ -30,6 +30,7 @@
 -- ============================================================================
 
 \set ON_ERROR_STOP on
+\set QUIET on
 
 -- Valores por defecto para los parámetros que no se pasaron.
 \if :{?mode}
