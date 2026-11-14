@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.RefreshTokenRepository;
@@ -46,6 +47,7 @@ public class ModerationService {
     public void suspendAccount(String actor,long accountId,Instant until,String reason) {
         String normalized=requiredReason(reason); UserAccount account=findAccount(accountId); Instant now=clock.instant();
         if (until != null && !until.isAfter(now)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Suspension end must be in the future");
+        protectAdministrator(actor,account);
         account.suspend(now,until,normalized); sessions.revokeAllBySubject(String.valueOf(accountId));
         actions.save(new ModerationAction(actor,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now,until));
         notice(account,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now);
@@ -106,6 +108,24 @@ public class ModerationService {
     @Transactional(readOnly=true)
     public List<ModerationNoticeResponse> notices(String subject){UserAccount account=findSubject(subject); return notices.findAllByRecipient_IdOrderByCreatedAtDesc(account.getId()).stream().map(n->new ModerationNoticeResponse(n.getId(),n.getTargetType(),n.getTargetId(),n.getAction(),n.getReason(),n.getCreatedAt(),n.getReadAt())).toList();}
 
+    /**
+     * Protege el acceso administrativo: solo un administrador suspende a otro, y nunca a la única cuenta
+     * administradora activa. El rol del actor se lee de la base de datos y no del token. Los administradores
+     * activos se bloquean para escritura mientras dura la transacción, de modo que dos suspensiones
+     * simultáneas entre los únicos administradores se serialicen y siempre quede uno activo.
+     */
+    private void protectAdministrator(String actor,UserAccount target) {
+        if (!target.getRoles().contains(AccountRole.ADMIN)) return;
+        if (!isAdministrator(actor)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only an administrator can suspend an administrator account");
+        if (target.getStatus()!=AccountStatus.ACTIVE) return;
+        boolean otherActiveAdmin=accounts.findAllByRoleAndStatusForUpdate(AccountRole.ADMIN,AccountStatus.ACTIVE).stream()
+                .anyMatch(admin->!admin.getId().equals(target.getId()));
+        if (!otherActiveAdmin) throw new ResponseStatusException(HttpStatus.CONFLICT,"Cannot suspend the last active administrator");
+    }
+    private boolean isAdministrator(String actor){
+        try { return accounts.findWithRolesById(Long.parseLong(actor)).map(account->account.getRoles().contains(AccountRole.ADMIN)).orElse(false); }
+        catch (NumberFormatException ex) { return false; }
+    }
     private void audit(String actor,String type,String id,String action,String reason,Instant now){actions.save(new ModerationAction(actor,type,id,action,reason,now));}
     private void notice(UserAccount recipient,String type,String id,String action,String reason,Instant now){notices.save(new ModerationNotice(recipient,type,id,action,reason,now));}
     private UserAccount findAccount(long id){return accounts.findById(id).orElseThrow(()->notFound("Account not found"));}

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
@@ -111,6 +112,8 @@ public class ReportService {
         if (priorTemporarySuspension.isEmpty()) return;
         UserAccount target = accounts.findById(targetId).orElse(null);
         if (target == null || target.getStatus() != AccountStatus.ACTIVE) return;
+        // Las cuentas administradoras no se suspenden automáticamente: los reportes quedan para revisión manual.
+        if (target.getRoles().contains(AccountRole.ADMIN)) return;
         long newReporters = reports.countDistinctValidReportersSince(ReportTargetType.USER, targetId,
                 priorTemporarySuspension.get().getCreatedAt());
         if (newReporters < 5) return;

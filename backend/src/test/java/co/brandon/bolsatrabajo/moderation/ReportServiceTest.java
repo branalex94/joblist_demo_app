@@ -144,6 +144,40 @@ class ReportServiceTest {
                 notice.getAction().equals("SUSPENDED_PERMANENT") && notice.getReason().equals(target.getSuspensionReason())));
     }
 
+    @Test
+    void anAdministratorThatMeetsTheRepeatOffenderConditionIsNotSuspendedAndTheReportIsKept() {
+        long targetId = 90L;
+        UserAccount target = account(targetId);
+        target.grantRole(co.brandon.bolsatrabajo.auth.domain.AccountRole.ADMIN, NOW);
+        Instant temporarySuspensionAt = NOW.minusSeconds(3600);
+        when(accounts.findById(any())).thenAnswer(invocation -> {
+            long id = (Long) invocation.getArgument(0);
+            return Optional.of(id == targetId ? target : account(id));
+        });
+        when(reports.existsByCurrentDeduplicationKey(anyString())).thenReturn(false);
+        when(reports.save(any(ModerationReport.class))).thenAnswer(invocation -> {
+            ModerationReport report = invocation.getArgument(0);
+            ReflectionTestUtils.setField(report, "id", 502L);
+            return report;
+        });
+        when(reports.countByTargetTypeAndTargetIdAndStatus(ReportTargetType.USER, targetId, ReportStatus.OPEN))
+                .thenReturn(1L);
+        when(actions.findFirstByTargetTypeAndTargetIdAndActionAndSuspensionUntilIsNotNullOrderByCreatedAtDesc(
+                "USER", "90", "SUSPENDED"))
+                .thenReturn(Optional.of(new ModerationAction("7", "USER", "90", "SUSPENDED", "Temporal", temporarySuspensionAt, NOW.plusSeconds(600))));
+        // La condición se cumpliría: si la regla de protección faltara, la cuenta sería suspendida.
+        org.mockito.Mockito.lenient().when(reports.countDistinctValidReportersSince(ReportTargetType.USER, targetId, temporarySuspensionAt))
+                .thenReturn(5L);
+
+        service.submit("1", userReport(targetId));
+
+        assertThat(target.getStatus()).isEqualTo(co.brandon.bolsatrabajo.auth.domain.AccountStatus.ACTIVE);
+        verify(reports).save(any(ModerationReport.class));
+        verify(sessions, never()).revokeAllBySubject(anyString());
+        verify(actions, never()).save(any(ModerationAction.class));
+        verify(notices, never()).save(any());
+    }
+
     private static CreateReportRequest report(long targetId) {
         return new CreateReportRequest(ReportTargetType.OFFER, targetId, ReportCategory.FRAUD, "Información sospechosa");
     }

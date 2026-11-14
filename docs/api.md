@@ -71,7 +71,7 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 | Método | Ruta | Acceso | Uso |
 |---|---|---|---|
 | GET | `/admin/accounts` | Moderador o administrador | Listar cuentas y su estado |
-| PATCH | `/admin/accounts/{id}/suspension` | Moderador o administrador | Suspensión temporal (`suspendedUntil`) o permanente (`null`), con motivo |
+| PATCH | `/admin/accounts/{id}/suspension` | Moderador o administrador | Suspensión temporal (`suspendedUntil`) o permanente (`null`), con motivo. Ver [protección de cuentas administradoras](#protección-de-cuentas-administradoras) |
 | PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo |
 | GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes |
 | PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER` |
@@ -80,6 +80,20 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 | PATCH | `/admin/categories/{id}/deactivate` | Administrador | Desactivar sin borrar referencias históricas |
 | GET | `/admin/company-verifications/pending` | Moderador o administrador | Ver solicitudes pendientes |
 | PATCH | `/admin/company-verifications/{id}` | Moderador o administrador | Revisar una solicitud |
+
+### Protección de cuentas administradoras
+
+`PATCH /admin/accounts/{id}/suspension` aplica estas reglas cuando la cuenta destino tiene el rol `ADMIN`. El rol de quien actúa se lee de la base de datos, no del token:
+
+| Situación | Respuesta |
+|---|---|
+| Quien actúa no es administrador (por ejemplo, un moderador) | `403` — la cuenta no cambia y sus sesiones no se revocan |
+| El destino es la única cuenta administradora activa | `409` — la cuenta sigue activa |
+| Un administrador suspende a otro y queda al menos un administrador activo | Se aplica como en cualquier otra cuenta |
+
+Dos administradores que se suspendan a la vez siendo los únicos activos se serializan: como máximo una suspensión se aplica. La suspensión permanente automática por reincidencia (cinco reportes válidos tras una suspensión temporal) **no se aplica** a cuentas administradoras; sus reportes quedan abiertos para revisión manual.
+
+Estas reglas no cubren el acceso del operador a la base de datos: el alta, la recuperación y el bloqueo de administradores se hacen con `ops/sql/bootstrap-admin.sql` (ver `docs/ops-admin-recovery.md`).
 
 Los endpoints `/admin/**` requieren un rol administrativo en el servidor. El guard del frontend mejora la navegación, pero no reemplaza esta autorización.
 

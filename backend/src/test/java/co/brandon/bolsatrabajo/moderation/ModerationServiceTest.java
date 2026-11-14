@@ -1,18 +1,26 @@
 package co.brandon.bolsatrabajo.moderation;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.*;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.auth.domain.AccountRole;
+import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.RefreshTokenRepository;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
@@ -53,6 +61,95 @@ class ModerationServiceTest {
                 && action.getReason().equals("Reporte confirmado") && action.getCreatedAt().equals(NOW)));
         verify(notices).save(argThat((ModerationNotice notice) -> notice.getAction().equals("SUSPENDED")
                 && notice.getReason().equals("Reporte confirmado")));
+    }
+
+    @Test void suspendingANonAdministratorNeverLooksUpTheActorOrLocksAdministrators() {
+        UserAccount account = account(55L, AccountStatus.ACTIVE, AccountRole.USER);
+        when(accounts.findById(55L)).thenReturn(Optional.of(account));
+
+        service.suspendAccount("7", 55L, null, "Reporte confirmado");
+
+        verify(account).suspend(NOW, null, "Reporte confirmado");
+        verify(accounts, never()).findWithRolesById(anyLong());
+        verify(accounts, never()).findAllByRoleAndStatusForUpdate(any(), any());
+    }
+
+    @Test void aModeratorCannotSuspendAnAdministrator() {
+        UserAccount target = account(55L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        UserAccount moderator = account(7L, AccountStatus.ACTIVE, AccountRole.MODERATOR);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findWithRolesById(7L)).thenReturn(Optional.of(moderator));
+
+        assertThatThrownBy(() -> service.suspendAccount("7", 55L, null, "Motivo"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(403));
+
+        verify(target, never()).suspend(any(), any(), any());
+        verifyNoInteractions(sessions, actions, notices);
+    }
+
+    @Test void anActorThatCannotBeResolvedCannotSuspendAnAdministrator() {
+        UserAccount target = account(55L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findWithRolesById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.suspendAccount("99", 55L, null, "Motivo"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(403));
+        assertThatThrownBy(() -> service.suspendAccount("SYSTEM", 55L, null, "Motivo"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(403));
+
+        verify(target, never()).suspend(any(), any(), any());
+    }
+
+    @Test void anAdministratorCanSuspendAnotherAdministratorWhenOthersRemainActive() {
+        UserAccount target = account(55L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        UserAccount actor = account(7L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findWithRolesById(7L)).thenReturn(Optional.of(actor));
+        when(accounts.findAllByRoleAndStatusForUpdate(AccountRole.ADMIN, AccountStatus.ACTIVE))
+                .thenReturn(List.of(actor, target));
+
+        service.suspendAccount("7", 55L, null, "Cuenta comprometida");
+
+        verify(target).suspend(NOW, null, "Cuenta comprometida");
+        verify(sessions).revokeAllBySubject("55");
+    }
+
+    @Test void theLastActiveAdministratorCannotBeSuspended() {
+        UserAccount target = account(55L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findWithRolesById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findAllByRoleAndStatusForUpdate(AccountRole.ADMIN, AccountStatus.ACTIVE))
+                .thenReturn(List.of(target));
+
+        assertThatThrownBy(() -> service.suspendAccount("55", 55L, null, "Motivo"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(409));
+
+        verify(target, never()).suspend(any(), any(), any());
+        verifyNoInteractions(sessions, actions, notices);
+    }
+
+    @Test void suspendingAnAlreadySuspendedAdministratorDoesNotNeedTheLock() {
+        UserAccount target = account(55L, AccountStatus.SUSPENDED, AccountRole.ADMIN);
+        UserAccount actor = account(7L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findWithRolesById(7L)).thenReturn(Optional.of(actor));
+
+        service.suspendAccount("7", 55L, null, "Motivo");
+
+        verify(target).suspend(NOW, null, "Motivo");
+        verify(accounts, never()).findAllByRoleAndStatusForUpdate(any(), any());
+    }
+
+    private static UserAccount account(long id, AccountStatus status, AccountRole role) {
+        UserAccount account = mock(UserAccount.class);
+        lenient().when(account.getId()).thenReturn(id);
+        lenient().when(account.getStatus()).thenReturn(status);
+        lenient().when(account.getRoles()).thenReturn(EnumSet.of(AccountRole.USER, role));
+        return account;
     }
 
     @Test void offerDecisionChangesVisibilityAndRecordsActorAndReason() {
