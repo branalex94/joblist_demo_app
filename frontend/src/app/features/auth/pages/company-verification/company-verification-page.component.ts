@@ -45,7 +45,7 @@ export class CompanyVerificationPageComponent implements OnInit {
             }
           },
           error: (error: unknown) => {
-            if (error instanceof ApiFailure && error.status === 404) { this.loading.set(false); return; }
+            if (error instanceof ApiFailure && error.code === 'VERIFICATION_REQUEST_NOT_FOUND') { this.loading.set(false); return; }
             this.showError(error, 'No fue posible cargar la verificación.');
           },
           complete: () => this.loading.set(false),
