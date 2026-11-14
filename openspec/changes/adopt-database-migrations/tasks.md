@@ -2,31 +2,31 @@
 
 ## 1. Dependencias
 
-- [ ] 1.1 Agregar al `backend/pom.xml` el starter de Flyway de Spring Boot 4 y `flyway-database-postgresql` (versiones gestionadas por el parent; confirmar el nombre del artefacto en la documentación de Boot 4.1) y las dependencias de prueba de Testcontainers para PostgreSQL y JUnit 5; verificar con `.\mvnw.cmd -q dependency:tree` que Flyway, el soporte PostgreSQL de Flyway y Testcontainers se resuelven, y que `.\mvnw.cmd -q compile` termina sin errores.
+- [x] 1.1 Agregar al `backend/pom.xml` el starter de Flyway de Spring Boot 4 y `flyway-database-postgresql` (versiones gestionadas por el parent; confirmar el nombre del artefacto en la documentación de Boot 4.1) y las dependencias de prueba de Testcontainers para PostgreSQL y JUnit 5; verificar con `.\mvnw.cmd -q dependency:tree` que Flyway, el soporte PostgreSQL de Flyway y Testcontainers se resuelven, y que `.\mvnw.cmd -q compile` termina sin errores.
 
 ## 2. Línea base del esquema
 
-- [ ] 2.1 Generar el esquema actual desde las entidades (design, decisión 2):
+- [x] 2.1 Generar el esquema actual desde las entidades (design, decisión 2):
   1. levantar un PostgreSQL 16 temporal vacío (contenedor desechable, distinto del volumen de Compose);
   2. arrancar el backend contra él con `JPA_DDL_AUTO=create`;
   3. exportar con `pg_dump --schema-only --no-owner --no-privileges`.
 
   Verificar que el volcado contiene las 13 tablas mapeadas (`user_accounts`, `account_roles`, `verification_codes`, `refresh_tokens`, `company_verifications`, `offer_categories`, `job_offers`, `job_seeker_profiles`, `job_applications`, `moderation_reports`, `moderation_actions`, `moderation_notices`, `moderation_appeals`).
-- [ ] 2.2 Crear `backend/src/main/resources/db/migration/V1__baseline.sql` a partir del volcado: quitar `SET`, comentarios de `pg_dump`, `OWNER` y privilegios, y conservar tablas, identidades, claves primarias y foráneas, restricciones únicas e índices con sus nombres. Verificar que el archivo se aplica sin errores sobre otro PostgreSQL 16 vacío (`psql -v ON_ERROR_STOP=1 -f`) y que `pg_dump --schema-only` de ese resultado coincide con el de 2.1 (`diff` sin diferencias de estructura).
+- [x] 2.2 Crear `backend/src/main/resources/db/migration/V1__baseline.sql` a partir del volcado: quitar `SET`, comentarios de `pg_dump`, `OWNER` y privilegios, y conservar tablas, identidades, claves primarias y foráneas, restricciones únicas e índices con sus nombres. Verificar que el archivo se aplica sin errores sobre otro PostgreSQL 16 vacío (`psql -v ON_ERROR_STOP=1 -f`) y que `pg_dump --schema-only` de ese resultado coincide con el de 2.1 (`diff` sin diferencias de estructura).
 
 ## 3. Configuración
 
-- [ ] 3.1 En `application.properties`:
+- [x] 3.1 En `application.properties`:
   - cambiar a `spring.jpa.hibernate.ddl-auto=${JPA_DDL_AUTO:validate}`;
   - agregar `spring.flyway.baseline-on-migrate=${SPRING_FLYWAY_BASELINE_ON_MIGRATE:false}` y `spring.flyway.baseline-version=1`;
   - confirmar que ningún perfil (`application-local.properties`) vuelve a activar `update` o `create`.
 
   Verificar con `.\mvnw.cmd -q test` que la suite existente sigue pasando.
-- [ ] 3.2 En `docker-compose.yml`, agregar `SPRING_FLYWAY_BASELINE_ON_MIGRATE: "true"` al servicio `backend` (adopción automática de volúmenes locales existentes, design, decisión 3). Verificar con `docker compose up -d --build` sobre el volumen actual:
+- [x] 3.2 En `docker-compose.yml`, agregar `SPRING_FLYWAY_BASELINE_ON_MIGRATE: "true"` al servicio `backend` (adopción automática de volúmenes locales existentes, design, decisión 3). Verificar con `docker compose up -d --build` sobre el volumen actual:
   - el backend arranca;
   - `flyway_schema_history` contiene la versión `1` con tipo `BASELINE`;
   - `/api/public/health` responde 200.
-- [ ] 3.3 Verificar la instalación desde cero: en un proyecto de Compose aislado (`docker compose -p bolsa-flyway-check up -d --build`, que crea volúmenes nuevos), comprobar que Flyway ejecuta `V1` (tipo `SQL` en `flyway_schema_history`) y que la API responde 200. Luego eliminar ese proyecto con `docker compose -p bolsa-flyway-check down -v`.
+- [x] 3.3 Verificar la instalación desde cero: en un proyecto de Compose aislado (`docker compose -p bolsa-flyway-check up -d --build`, que crea volúmenes nuevos), comprobar que Flyway ejecuta `V1` (tipo `SQL` en `flyway_schema_history`) y que la API responde 200. Luego eliminar ese proyecto con `docker compose -p bolsa-flyway-check down -v`.
 
 ## 4. Prueba de integración del esquema
 
