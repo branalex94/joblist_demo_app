@@ -8,8 +8,8 @@ Leyenda: 🔴 bloquea producción o el flujo principal · 🟡 decisión de prod
 
 ## 1. Producción
 
-### `add-sms-verification-provider` 🔴
-Sin proveedor de SMS, el backend no inicia con el perfil `prod`.
+### `add-sms-verification-provider` 🟡 (pospuesto: fuera del MVP)
+Sin proveedor de SMS no hay entrega automática de códigos. Para el MVP (piloto cerrado) el change `add-placeholder-verification-sender` agrega un canal **provisional** (`APP_VERIFICATION_SENDER=log`) que escribe los códigos en el log para que un operador los entregue a mano (procedimiento en `docs/deploy-render.md`). Este change lo reemplaza: agrega el valor `sms`, y el canal `log` y el procedimiento manual se retiran. Antes de abrir al público es obligatorio; mientras tanto quedan fuera del MVP `add-password-recovery-ui`, `add-appeal-ui` y `add-admin-appeals-ui`.
 - [ ] 🟡 Elegir proveedor: Twilio, AWS SNS, Infobip o uno colombiano (Hablame, Masivapp), que suelen ser más baratos y entregan mejor a operadores locales.
 - [ ] 🟡 ¿Quién asume el costo de los SMS? En el modelo multi-tenant, ¿cada entidad paga los suyos?
 - [ ] ⚪ Alternativa futura: código por WhatsApp (requiere Business API, que por ahora se descartó).
@@ -20,8 +20,8 @@ Decisión: script SQL, recuperación de emergencia documentada y protección del
 - [ ] ⚪ ¿El administrador de una entidad podrá crear a otros administradores desde la UI? Recomendación: sí, dentro de su entidad.
 - [ ] ⚪ El script no debe quedar con datos ni credenciales en el repositorio.
 
-### `add-password-recovery-ui` 🔴
-Sin pendientes; depende del proveedor de SMS.
+### `add-password-recovery-ui` 🟡 (pospuesto: fuera del MVP)
+Sin pendientes; depende del proveedor de SMS. Con el canal provisional por log los códigos no llegan al usuario, así que se implementa junto con `add-sms-verification-provider`.
 
 ### `adopt-database-migrations` ✅
 Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrationTest`. Los changes que migran datos agregan `V2+` siguiendo [docs/database-migrations.md](database-migrations.md).

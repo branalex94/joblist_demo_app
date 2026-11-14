@@ -8,7 +8,7 @@ Navegador -> frontend (Nginx) -> backend (Spring Boot) -> Render Postgres
 
 El frontend reenvía `/api` al backend mediante Nginx. Configura los servicios en la misma región. Render asigna `PORT=10000` a los web services por defecto; los Dockerfile y Nginx de este repositorio ya aceptan ese puerto. Consulta [Docker en Render](https://render.com/docs/docker), [web services y puertos](https://render.com/docs/web-services) y [red privada](https://render.com/docs/private-network).
 
-> **Estado actual:** el despliegue funcional para probar registro requiere temporalmente el perfil `local` (paso 3). El backend aún no incluye un proveedor SMS para `prod`; integra uno antes de activar el perfil de producción. La sección “Antes de producción” enumera este y otros pendientes.
+> **Estado actual:** el despliegue usa el perfil `prod`. El backend todavía no envía SMS: los códigos de verificación se escriben en el log y un operador los entrega a mano (ver [Entrega manual de códigos de verificación](#entrega-manual-de-códigos-de-verificación-piloto-cerrado)). Esto es válido solo para un piloto cerrado; la sección “Antes de abrir al público” enumera lo que falta.
 
 ## 1. Publicar el repositorio
 
@@ -28,11 +28,12 @@ El frontend reenvía `/api` al backend mediante Nginx. Configura los servicios e
 1. Crea un **Web Service** desde el mismo repositorio y selecciona **Docker**.
 2. En **Root Directory**, indica `backend`. Usa `Dockerfile` como ruta del Dockerfile. Así el contexto de compilación coincide con el `pom.xml` y `src` que usa el Dockerfile.
 3. Selecciona la misma región de Postgres y configura el health check como `/api/public/health`. Mantén el backend como un **Web Service** con URL pública para que funcione también si Render limita el ingreso por red privada en el plan elegido.
-4. Agrega estas variables en **Environment**. Para probar ahora, usa temporalmente `SPRING_PROFILES_ACTIVE=local` y añade `logging.level.co.brandon.bolsatrabajo.auth.application.LocalPhoneVerificationSender=DEBUG` para ver el código de registro en los logs. Para `prod`, configura las claves RSA externas listadas en la tabla e integra primero un proveedor SMS.
+4. Agrega estas variables en **Environment**. `SPRING_PROFILES_ACTIVE=prod` es obligatorio: si se omite, el backend arranca con el perfil `local` por defecto. `APP_VERIFICATION_SENDER` también es obligatorio fuera de `local`; sin ella el backend no inicia.
 
    | Variable | Valor |
    | --- | --- |
    | `SPRING_PROFILES_ACTIVE` | `prod` |
+   | `APP_VERIFICATION_SENDER` | `log` (canal provisional: escribe los códigos en el log para entrega manual; ver la sección de entrega manual) |
    | `PORT` | `10000` (Render lo asigna como valor por defecto) |
    | `DB_URL` | `jdbc:postgresql://<HOST_INTERNO>:5432/<NOMBRE_DB>` |
    | `DB_USERNAME` | Usuario de Render Postgres |
@@ -42,15 +43,15 @@ El frontend reenvía `/api` al backend mediante Nginx. Configura los servicios e
    | `JWT_PRIVATE_KEY_LOCATION` | `file:/etc/secrets/private_key.pem` |
    | `JWT_PUBLIC_KEY_LOCATION` | `file:/etc/secrets/public_key.pem` |
 
-5. Solo para el perfil `prod`, genera una pareja RSA fuera del repositorio. Por ejemplo, con OpenSSL:
+5. Genera una pareja RSA fuera del repositorio. Por ejemplo, con OpenSSL:
 
    ```bash
    openssl genpkey -algorithm RSA -out private_key.pem -pkeyopt rsa_keygen_bits:2048
    openssl pkey -in private_key.pem -pubout -out public_key.pem
    ```
 
-6. Solo para el perfil `prod`, en **Environment → Secret Files**, crea `private_key.pem` y `public_key.pem` y pega el contenido correspondiente. Render expone esos archivos en `/etc/secrets/`; no subas las claves al repositorio ni las agregues a la imagen. Consulta [variables y archivos secretos](https://render.com/docs/configure-environment-variables).
-7. Para la prueba temporal `local`, omite los pasos 5 y 6 y despliega. El endpoint `/api/public/health` debe responder correctamente. Para desplegar con `prod`, completa antes la integración del sender SMS descrita abajo.
+6. En **Environment → Secret Files**, crea `private_key.pem` y `public_key.pem` y pega el contenido correspondiente. Render expone esos archivos en `/etc/secrets/`; no subas las claves al repositorio ni las agregues a la imagen. Consulta [variables y archivos secretos](https://render.com/docs/configure-environment-variables).
+7. Despliega. El endpoint `/api/public/health` debe responder correctamente y los logs del arranque deben incluir la advertencia `Canal de verificación provisional 'log' activo`. Si el servicio no inicia con el mensaje `No hay canal de entrega de códigos de verificación`, falta definir `APP_VERIFICATION_SENDER`.
 
 ## 4. Desplegar el frontend
 
@@ -70,18 +71,43 @@ El frontend reenvía `/api` al backend mediante Nginx. Configura los servicios e
 ## 5. Verificar la aplicación
 
 1. Abre `https://<FRONTEND>.onrender.com/api/public/health`; debe devolver la respuesta de salud del backend a través del proxy del frontend.
-2. Prueba el registro, verificación, login, búsqueda de ofertas y las pantallas que usan la API.
+2. Prueba el registro, verificación (los códigos se obtienen de los logs; ver la sección siguiente), login, búsqueda de ofertas y las pantallas que usan la API.
 3. Si una petición falla, revisa los logs del frontend y backend; confirma la URL interna, `PORT`, CORS y los datos de conexión a Postgres.
 
-## Verificación de registro antes de integrar SMS
+## Entrega manual de códigos de verificación (piloto cerrado)
 
-El backend actual solo contiene `LocalPhoneVerificationSender`, activo con el perfil `local`. No hay todavía un proveedor de SMS para `prod`; con `SPRING_PROFILES_ACTIVE=prod` el contexto del backend no tiene un `PhoneVerificationSender` y el servicio no puede iniciar hasta integrar uno.
+Con `APP_VERIFICATION_SENDER=log` el backend no envía mensajes: cada vez que se emite un código escribe en los logs una línea como
 
-Para una prueba temporal aislada, cambia `SPRING_PROFILES_ACTIVE` a `local` y agrega la propiedad `logging.level.co.brandon.bolsatrabajo.auth.application.LocalPhoneVerificationSender=DEBUG` para obtener el código en los logs del backend. Esto **no es configuración de producción**: el sender escribe teléfono y código en logs, y las claves locales se generan en el filesystem del contenedor, por lo que pueden cambiar al reiniciar. Limita la prueba a datos ficticios, no la dejes expuesta y vuelve al perfil `prod` después de integrar un proveedor de SMS y configurar claves externas persistentes. No uses `local` para cuentas reales.
+```text
+VERIFICATION_CODE phone=+573001234567 code=042917
+```
 
-## Antes de producción
+Un **operador** con acceso a los logs de Render se lo entrega a la persona. Este canal no prueba que la persona posea el teléfono: lo atesta el operador, por eso solo es aceptable para un piloto cerrado con usuarios conocidos.
 
-- Implementa y configura un proveedor real para `PhoneVerificationSender`.
+**Cuándo se necesita un código:** al registrar una cuenta y al pedir un reenvío de la verificación.
+
+**Procedimiento**
+
+1. La persona registra su cuenta (o pide reenviar el código) y avisa al operador por un canal acordado, indicando su número.
+2. El operador abre el servicio del backend en Render, pestaña **Logs**, y busca `VERIFICATION_CODE` (puede añadir el número de teléfono a la búsqueda).
+3. Toma el código de la línea más reciente que coincida con ese teléfono y se lo entrega a la persona por un medio directo (por ejemplo, un mensaje de WhatsApp a ese mismo número).
+4. La persona escribe el código en la pantalla de verificación.
+
+**Plazos y límites**
+
+- El código vence a los **10 minutos**. Se puede cambiar con la variable `SECURITY_VERIFICATION_CODE_TTL` (formato ISO-8601, por ejemplo `PT30M`) si la entrega manual tarda más.
+- Hay **60 segundos** de espera entre reenvíos y un máximo de **3 envíos por ventana de 15 minutos** por teléfono; después de 5 intentos fallidos el código deja de ser válido y hay que pedir uno nuevo.
+- Un reenvío invalida el código anterior: entrega siempre el de la línea más reciente.
+
+**Condiciones del piloto**
+
+- Restringe a los logs del backend a las personas que operan la plataforma: quien los lee puede verificar cualquier teléfono.
+- No reenvíes los logs a servicios externos de agregación mientras use este canal; los códigos y teléfonos aparecen en claro.
+- No lo uses para abrir la plataforma al público general. Los flujos que dependen de SMS (recuperación de contraseña por código y apelación de suspensiones sin sesión) quedan fuera hasta tener un proveedor real.
+
+## Antes de abrir al público
+
+- Implementa y configura un proveedor real de SMS (change `add-sms-verification-provider`), cambia `APP_VERIFICATION_SENDER` y retira el procedimiento manual anterior.
 - Despliega sobre una base **vacía** y **no** definas `SPRING_FLYWAY_BASELINE_ON_MIGRATE`: Flyway crea el esquema al arrancar. Verifica `flyway_schema_history` según [Primer despliegue en producción](database-migrations.md#primer-despliegue-en-producción).
 - Mantén el perfil `prod`, las claves RSA como archivos secretos y los secretos de base de datos fuera del repositorio.
 - Comprueba respaldos y retención de Render Postgres, y el comportamiento de los servicios según el plan de Render elegido.

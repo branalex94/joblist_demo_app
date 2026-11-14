@@ -11,9 +11,9 @@
 
 ## 2. Despliegue y procedimiento del operador
 
-- [ ] 2.1 Actualizar `docs/deploy-render.md`: agregar `APP_VERIFICATION_SENDER=log` a la tabla de variables de `prod`, eliminar el parche del perfil `local` (paso 4, paso 7 y la sección "Verificación de registro antes de integrar SMS") y aclarar que ya no se requiere un proveedor SMS para iniciar. Verificar que el documento no contiene instrucciones de usar `local` en Render.
-- [ ] 2.2 Documentar en `docs/deploy-render.md` el procedimiento de entrega manual: dónde ver los logs, cómo buscar `VERIFICATION_CODE`, cómo cruzar el teléfono, plazos (vigencia de 10 min, 60 s entre reenvíos, 3 por 15 min), cómo ajustar `security.verification.code-ttl` y las condiciones del piloto cerrado (acceso restringido a logs). Verificar que otra persona puede seguirlo de principio a fin sin información adicional.
-- [ ] 2.3 Dejar nota en `docs/TODO.md` (o donde se registre) de que el canal `log` es provisional y se retira con `add-sms-verification-provider`. Verificar que la nota enlaza ambos changes.
+- [x] 2.1 Actualizar `docs/deploy-render.md`: agregar `APP_VERIFICATION_SENDER=log` a la tabla de variables de `prod`, eliminar el parche del perfil `local` (paso 4, paso 7 y la sección "Verificación de registro antes de integrar SMS") y aclarar que ya no se requiere un proveedor SMS para iniciar. Verificar que el documento no contiene instrucciones de usar `local` en Render.
+- [x] 2.2 Documentar en `docs/deploy-render.md` el procedimiento de entrega manual: dónde ver los logs, cómo buscar `VERIFICATION_CODE`, cómo cruzar el teléfono, plazos (vigencia de 10 min, 60 s entre reenvíos, 3 por 15 min), cómo ajustar `security.verification.code-ttl` y las condiciones del piloto cerrado (acceso restringido a logs). Verificar que otra persona puede seguirlo de principio a fin sin información adicional.
+- [x] 2.3 Dejar nota en `docs/TODO.md` (o donde se registre) de que el canal `log` es provisional y se retira con `add-sms-verification-provider`. Verificar que la nota enlaza ambos changes.
 
 ## 3. Verificación integrada
 
