@@ -30,7 +30,7 @@
 
 ## 4. Prueba de integración del esquema
 
-- [ ] 4.1 Crear `backend/src/test/java/co/brandon/bolsatrabajo/persistence/SchemaMigrationTest.java` (design, decisión 6):
+- [x] 4.1 Crear `backend/src/test/java/co/brandon/bolsatrabajo/persistence/SchemaMigrationTest.java` (design, decisión 6):
   - `@SpringBootTest` con PostgreSQL 16 en Testcontainers, `@Testcontainers(disabledWithoutDocker = true)`;
   - propiedades de prueba que proveen claves JWT efímeras y `ddl-auto=validate`;
   - comprobar que el contexto arranca (Hibernate valida todas las entidades contra las migraciones) y que la historia de Flyway incluye `V1` aplicada con éxito.
@@ -40,7 +40,7 @@
 
 ## 5. Documentación
 
-- [ ] 5.1 Crear `docs/database-migrations.md` con:
+- [x] 5.1 Crear `docs/database-migrations.md` con:
   - las convenciones (nombres `V<n>__descripcion.sql`, no editar migraciones aplicadas, migraciones de datos separadas, cada cambio de entidad con su migración y `SchemaMigrationTest` en verde);
   - cómo agregar una migración;
   - la configuración del primer despliegue de producción: base vacía, `JPA_DDL_AUTO=validate` o sin definir, sin `SPRING_FLYWAY_BASELINE_ON_MIGRATE`, y la verificación de `flyway_schema_history` y del health check;
@@ -49,11 +49,11 @@
   - cómo recrear el volumen local (`docker compose down -v`), con la advertencia de pérdida de datos.
 
   Verificar ejecutando en local la comparación de deriva del procedimiento, entre el volumen de desarrollo y una base nueva migrada, y registrando el resultado (diferencias encontradas o "sin diferencias").
-- [ ] 5.2 Actualizar `docs/api.md` (Configuración y seguridad), `docs/deploy-render.md` y `backend/README.md`, enlazando a `docs/database-migrations.md`. En `docs/deploy-render.md`: `JPA_DDL_AUTO=validate`, sin `SPRING_FLYWAY_BASELINE_ON_MIGRATE`, base vacía; eliminar "update para la primera prueba" y la recomendación pendiente de "usar una estrategia de migraciones". Verificar que ningún documento recomienda `JPA_DDL_AUTO=update` o `create` fuera de pruebas desechables (`grep -rn "ddl-auto\|JPA_DDL_AUTO" docs backend/README.md README.md`).
+- [x] 5.2 Actualizar `docs/api.md` (Configuración y seguridad), `docs/deploy-render.md` y `backend/README.md`, enlazando a `docs/database-migrations.md`. En `docs/deploy-render.md`: `JPA_DDL_AUTO=validate`, sin `SPRING_FLYWAY_BASELINE_ON_MIGRATE`, base vacía; eliminar "update para la primera prueba" y la recomendación pendiente de "usar una estrategia de migraciones". Verificar que ningún documento recomienda `JPA_DDL_AUTO=update` o `create` fuera de pruebas desechables (`grep -rn "ddl-auto\|JPA_DDL_AUTO" docs backend/README.md README.md`).
 
 ## 6. Integración
 
-- [ ] 6.1 Con el stack local adoptado (3.2), ejecutar `.\scripts\e2e-api.ps1 -VerifyPersistence` y verificar que termina con 0 fallidas.
+- [x] 6.1 Con el stack local adoptado (3.2), ejecutar `.\scripts\e2e-api.ps1 -VerifyPersistence` y verificar que termina con 0 fallidas.
 
 ## Workflow follow-up
 

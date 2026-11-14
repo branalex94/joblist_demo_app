@@ -87,7 +87,7 @@ Los endpoints `/admin/**` requieren un rol administrativo en el servidor. El gua
 
 El perfil local (`local`) tiene valores de desarrollo para PostgreSQL y crea claves RSA en `.local-keys/` (ignoradas por Git). El resto de perfiles requiere `DB_USERNAME`, `DB_PASSWORD`, `JWT_PRIVATE_KEY_LOCATION` y `JWT_PUBLIC_KEY_LOCATION`. `CORS_ALLOWED_ORIGINS` acepta orígenes explícitos, separados por comas; no acepta `*`.
 
-La aplicación permite configurar `JPA_DDL_AUTO`; el valor inicial es `update` para facilitar el desarrollo. En despliegues controlados, usa migraciones de esquema y configura `JPA_DDL_AUTO=validate`. No reutilices las credenciales de ejemplo ni las claves locales en producción.
+El esquema lo crean las migraciones de Flyway (`backend/src/main/resources/db/migration`) al arrancar; Hibernate solo lo valida (`JPA_DDL_AUTO=validate`, valor por defecto). No uses `update` ni `create`. Consulta [migraciones de base de datos](database-migrations.md) para agregar migraciones, desplegar sobre una base vacía o adoptar una existente. No reutilices las credenciales de ejemplo ni las claves locales en producción.
 
 ## Ejecución local
 

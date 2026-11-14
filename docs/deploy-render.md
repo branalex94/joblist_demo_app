@@ -21,6 +21,7 @@ El frontend reenvía `/api` al backend mediante Nginx. Configura los servicios e
 1. En Render crea una instancia **Postgres** en la misma región de los servicios.
 2. Guarda el nombre de la base, usuario, contraseña y hostname interno desde **Connect**. Usa la conexión interna para que el tráfico permanezca en la red privada de Render. La conexión interna funciona cuando los recursos están en la misma región; ver [conectar Render Postgres](https://render.com/docs/postgresql-creating-connecting).
 3. No uses la base de datos del `docker-compose.yml` en Render: Compose es solo para desarrollo local.
+4. Deja la base vacía: el backend crea el esquema con Flyway en el primer arranque (ver [migraciones de base de datos](database-migrations.md)).
 
 ## 3. Desplegar el backend
 
@@ -36,7 +37,7 @@ El frontend reenvía `/api` al backend mediante Nginx. Configura los servicios e
    | `DB_URL` | `jdbc:postgresql://<HOST_INTERNO>:5432/<NOMBRE_DB>` |
    | `DB_USERNAME` | Usuario de Render Postgres |
    | `DB_PASSWORD` | Contraseña de Render Postgres |
-   | `JPA_DDL_AUTO` | `update` para la primera prueba; revisar la estrategia de migraciones antes de producción |
+   | `JPA_DDL_AUTO` | `validate` (valor por defecto; puede omitirse). No uses `update` ni `create` |
    | `CORS_ALLOWED_ORIGINS` | URL pública del frontend, por ejemplo `https://bolsatrabajo-ui.onrender.com` |
    | `JWT_PRIVATE_KEY_LOCATION` | `file:/etc/secrets/private_key.pem` |
    | `JWT_PUBLIC_KEY_LOCATION` | `file:/etc/secrets/public_key.pem` |
@@ -81,7 +82,7 @@ Para una prueba temporal aislada, cambia `SPRING_PROFILES_ACTIVE` a `local` y ag
 ## Antes de producción
 
 - Implementa y configura un proveedor real para `PhoneVerificationSender`.
-- Usa una estrategia de migraciones de base de datos; `JPA_DDL_AUTO=update` facilita la prueba inicial, pero no sustituye migraciones revisadas.
+- Despliega sobre una base **vacía** y **no** definas `SPRING_FLYWAY_BASELINE_ON_MIGRATE`: Flyway crea el esquema al arrancar. Verifica `flyway_schema_history` según [Primer despliegue en producción](database-migrations.md#primer-despliegue-en-producción).
 - Mantén el perfil `prod`, las claves RSA como archivos secretos y los secretos de base de datos fuera del repositorio.
 - Comprueba respaldos y retención de Render Postgres, y el comportamiento de los servicios según el plan de Render elegido.
 - No despliegues el `docker-compose.yml` como sustituto de los servicios gestionados: está pensado para ejecución local.
