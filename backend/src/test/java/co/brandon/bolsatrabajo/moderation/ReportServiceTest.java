@@ -20,9 +20,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
@@ -87,8 +87,7 @@ class ReportServiceTest {
         when(accounts.findById(10L)).thenReturn(Optional.of(account(10L)));
         when(reports.existsByCurrentDeduplicationKey("OFFER:90:10")).thenReturn(true);
         assertThatThrownBy(() -> service.submit("10", report(90L)))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.CONFLICT.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_ALREADY_OPEN));
         verify(reports, org.mockito.Mockito.times(10)).save(any(ModerationReport.class));
     }
 
@@ -97,14 +96,12 @@ class ReportServiceTest {
         UserAccount inactive = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
         when(accounts.findById(11L)).thenReturn(Optional.of(inactive));
         assertThatThrownBy(() -> service.submit("11", report(90L)))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.FORBIDDEN.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFIED_ACCOUNT_REQUIRED));
 
         when(accounts.findById(11L)).thenReturn(Optional.of(account(11L)));
         when(offers.existsById(90L)).thenReturn(false);
         assertThatThrownBy(() -> service.submit("11", report(90L)))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.NOT_FOUND.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REPORTED_OFFER_NOT_FOUND));
         verify(reports, never()).save(any());
     }
 

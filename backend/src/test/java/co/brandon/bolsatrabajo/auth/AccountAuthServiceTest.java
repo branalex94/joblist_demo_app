@@ -16,11 +16,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import co.brandon.bolsatrabajo.auth.application.AccountAuthService;
@@ -54,8 +54,7 @@ class AccountAuthServiceTest {
         when(authenticationManager.authenticate(any())).thenThrow(new BadCredentialsException("bad credentials"));
 
         assertThatThrownBy(() -> service.login(new LoginRequest("+573001234567", "incorrect-password")))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> org.assertj.core.api.Assertions.assertThat(error.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.INVALID_CREDENTIALS));
         verify(accounts, never()).findByPhone("+573001234567");
         verify(sessions, never()).login(any());
     }

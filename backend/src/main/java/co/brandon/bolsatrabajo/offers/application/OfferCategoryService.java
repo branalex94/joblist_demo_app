@@ -2,8 +2,8 @@ package co.brandon.bolsatrabajo.offers.application;
 
 import java.util.List;
 import java.time.Clock;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 import co.brandon.bolsatrabajo.offers.domain.OfferCategory;
 import co.brandon.bolsatrabajo.offers.dto.SaveCategoryRequest;
 import co.brandon.bolsatrabajo.offers.dto.AdminCategoryResponse;
@@ -36,21 +36,21 @@ public class OfferCategoryService {
     @Transactional
     public AdminCategoryResponse create(SaveCategoryRequest request) {
         String name=request.name().trim();
-        if(categories.existsByNameIgnoreCase(name)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Category already exists");
+        if(categories.existsByNameIgnoreCase(name)) throw new ApiException(ErrorCode.CATEGORY_ALREADY_EXISTS);
         OfferCategory saved=categories.save(new OfferCategory(name,clock.instant())); return response(saved);
     }
 
     @Transactional
     public AdminCategoryResponse update(long id,SaveCategoryRequest request) {
-        OfferCategory category=categories.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Category not found"));
+        OfferCategory category=categories.findById(id).orElseThrow(()->new ApiException(ErrorCode.CATEGORY_NOT_FOUND));
         String name=request.name().trim();
-        if(categories.existsByNameIgnoreCaseAndIdNot(name,id)) throw new ResponseStatusException(HttpStatus.CONFLICT,"Category already exists");
+        if(categories.existsByNameIgnoreCaseAndIdNot(name,id)) throw new ApiException(ErrorCode.CATEGORY_ALREADY_EXISTS);
         category.rename(name); return response(category);
     }
 
     @Transactional
     public void deactivate(long id) {
-        OfferCategory category=categories.findById(id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Category not found")); category.deactivate();
+        OfferCategory category=categories.findById(id).orElseThrow(()->new ApiException(ErrorCode.CATEGORY_NOT_FOUND)); category.deactivate();
     }
 
     private static AdminCategoryResponse response(OfferCategory c){return new AdminCategoryResponse(c.getId(),c.getName(),c.isActive());}

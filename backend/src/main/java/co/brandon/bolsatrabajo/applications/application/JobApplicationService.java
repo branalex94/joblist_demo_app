@@ -4,10 +4,10 @@ import java.time.Clock;
 import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.applications.domain.JobApplication;
 import co.brandon.bolsatrabajo.applications.dto.ApplicationResponse;
@@ -47,26 +47,25 @@ public class JobApplicationService {
     public ApplicationResponse apply(String subject, CreateApplicationRequest request) {
         UserAccount applicant = findApplicant(subject);
         if (applicant.getStatus() != AccountStatus.ACTIVE || !applicant.isPhoneVerified()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "An active account with a verified phone is required to apply");
+            throw new ApiException(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_APPLY);
         }
         JobOffer offer = offers.findById(request.offerId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Offer not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND));
         if (offer.getStatus() != OfferStatus.ACTIVE) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This offer is not available for applications");
+            throw new ApiException(ErrorCode.OFFER_NOT_AVAILABLE);
         }
         if (offer.getAuthor().getId().equals(applicant.getId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "You cannot apply to your own offer");
+            throw new ApiException(ErrorCode.CANNOT_APPLY_TO_OWN_OFFER);
         }
         if (applications.existsByOffer_IdAndApplicant_Id(offer.getId(), applicant.getId())) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already applied to this offer");
+            throw new ApiException(ErrorCode.ALREADY_APPLIED);
         }
 
         try {
             JobApplication application = applications.save(new JobApplication(offer, applicant, clock.instant()));
             return response(application);
         } catch (DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "You have already applied to this offer");
+            throw new ApiException(ErrorCode.ALREADY_APPLIED);
         }
     }
 
@@ -81,7 +80,7 @@ public class JobApplicationService {
     public List<EmployerApplicationResponse> applicationsForOffer(String subject, long offerId) {
         UserAccount owner = findApplicant(subject);
         offers.findByIdAndAuthor_Id(offerId, owner.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Offer not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND));
         boolean contactAvailable = isVerifiedEmployer(owner);
         return applications.findAllByOffer_IdAndOffer_Author_IdOrderByAppliedAtDesc(offerId, owner.getId()).stream()
                 .map(application -> employerResponse(application, contactAvailable)).toList();
@@ -92,11 +91,11 @@ public class JobApplicationService {
             UpdateApplicationStatusRequest request) {
         UserAccount owner = findApplicant(subject);
         JobApplication application = applications.findByIdAndOffer_Author_Id(applicationId, owner.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Application not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.APPLICATION_NOT_FOUND));
         try {
             application.updateStatus(request.status());
         } catch (IllegalStateException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage());
+            throw new ApiException(ErrorCode.APPLICATION_STATUS_INVALID);
         }
         return employerResponse(application, isVerifiedEmployer(owner));
     }
@@ -106,20 +105,19 @@ public class JobApplicationService {
         UserAccount owner = findApplicant(subject);
         if (owner.getStatus() != AccountStatus.ACTIVE || !companyVerifications.findByAccount_Id(owner.getId())
                 .map(verification -> verification.getStatus() == CompanyVerificationStatus.VERIFIED).orElse(false)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "A currently verified company account is required to view applicant contact");
+            throw new ApiException(ErrorCode.VERIFIED_COMPANY_REQUIRED);
         }
         JobApplication application = applications.findByIdAndOffer_Author_Id(applicationId, owner.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Application not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.APPLICATION_NOT_FOUND));
         return new ApplicantContactResponse(application.getApplicant().getPhone());
     }
 
     private UserAccount findApplicant(String subject) {
         try {
             return accounts.findById(Long.parseLong(subject))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+                    .orElseThrow(() -> new ApiException(ErrorCode.ACCOUNT_NOT_FOUND));
         } catch (NumberFormatException exception) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+            throw new ApiException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
     }
 

@@ -20,11 +20,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
@@ -90,8 +90,7 @@ class OfferServiceTest {
 
         when(offers.findByIdAndAuthor_Id(88L, 42L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.close("42", 88L))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.NOT_FOUND.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_NOT_FOUND));
     }
 
     @Test
@@ -105,7 +104,7 @@ class OfferServiceTest {
         when(offers.findByIdAndAuthor_Id(88L, 42L)).thenReturn(Optional.of(offer));
 
         assertThat(service.close("42", 88L).status()).isEqualTo(OfferStatus.CLOSED);
-        assertThatThrownBy(() -> service.close("42", 88L)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.close("42", 88L)).satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_STATE_INVALID));
     }
 
     @Test
@@ -113,20 +112,18 @@ class OfferServiceTest {
         UserAccount pending = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
         when(accounts.findById(42L)).thenReturn(Optional.of(pending));
         assertThatThrownBy(() -> service.create("42", request("Auxiliar", null, null)))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.FORBIDDEN.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_PUBLISH));
         verify(offers, never()).save(any());
 
         UserAccount active = activeAccount(42L);
         when(accounts.findById(42L)).thenReturn(Optional.of(active));
         when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.create("42", request("Auxiliar", null, null)))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.BAD_REQUEST.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.CATEGORY_UNAVAILABLE));
 
         when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.of(category(7L)));
         assertThatThrownBy(() -> service.create("42", request("Auxiliar", new BigDecimal("20"), new BigDecimal("10"))))
-                .isInstanceOf(ResponseStatusException.class);
+                .satisfies(ApiErrorAssertions.code(ErrorCode.SALARY_RANGE_INVALID));
     }
 
     @Test
@@ -145,7 +142,7 @@ class OfferServiceTest {
         assertThat(result.status()).isEqualTo(OfferStatus.REJECTED);
         assertThat(rejected.getReviewReason()).isEqualTo("Información incompleta");
         assertThatThrownBy(() -> service.review(89L, new OfferReviewRequest(false, " ")))
-                .isInstanceOf(ResponseStatusException.class);
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REJECTION_REASON_REQUIRED));
     }
 
     @Test

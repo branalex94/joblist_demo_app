@@ -15,7 +15,8 @@ import java.util.concurrent.Future;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.PostgresIntegrationTest;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
@@ -75,8 +76,8 @@ class AdministratorSuspensionConcurrencyTest extends PostgresIntegrationTest {
             try {
                 moderation.suspendAccount(String.valueOf(actor.getId()), target.getId(), null, "Prueba de concurrencia");
                 return true;
-            } catch (ResponseStatusException conflict) {
-                assertThat(conflict.getStatusCode().value()).isEqualTo(409);
+            } catch (ApiException conflict) {
+                assertThat(conflict.errorCode()).isEqualTo(ErrorCode.LAST_ACTIVE_ADMIN);
                 return false;
             }
         };

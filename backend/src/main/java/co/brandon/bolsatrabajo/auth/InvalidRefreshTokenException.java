@@ -1,10 +1,10 @@
 package co.brandon.bolsatrabajo.auth;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
-public class InvalidRefreshTokenException extends ResponseStatusException {
+public class InvalidRefreshTokenException extends ApiException {
     public InvalidRefreshTokenException() {
-        super(HttpStatus.UNAUTHORIZED, "Invalid refresh token");
+        super(ErrorCode.INVALID_REFRESH_TOKEN);
     }
 }

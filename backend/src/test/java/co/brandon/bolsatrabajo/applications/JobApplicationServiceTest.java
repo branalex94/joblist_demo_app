@@ -18,9 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.applications.application.JobApplicationService;
 import co.brandon.bolsatrabajo.applications.domain.JobApplication;
@@ -79,7 +79,7 @@ class JobApplicationServiceTest {
         when(offers.findById(90L)).thenReturn(Optional.of(activeOffer(90L, account(22L, true))));
         when(applications.existsByOffer_IdAndApplicant_Id(90L, 11L)).thenReturn(true);
 
-        assertConflict(() -> service.apply("11", new CreateApplicationRequest(90L)));
+        assertConflict(() -> service.apply("11", new CreateApplicationRequest(90L)), ErrorCode.ALREADY_APPLIED);
         verify(applications, never()).save(any());
     }
 
@@ -90,12 +90,11 @@ class JobApplicationServiceTest {
         JobOffer pending = new JobOffer(account(22L, true), category(), OfferType.JOB, "Auxiliar",
                 "Descripción", "Atender clientes", "Puerto Asís", null, null, null, NOW);
         when(offers.findById(90L)).thenReturn(Optional.of(pending));
-        assertConflict(() -> service.apply("11", new CreateApplicationRequest(90L)));
+        assertConflict(() -> service.apply("11", new CreateApplicationRequest(90L)), ErrorCode.OFFER_NOT_AVAILABLE);
 
         when(accounts.findById(11L)).thenReturn(Optional.of(account(11L, false)));
         assertThatThrownBy(() -> service.apply("11", new CreateApplicationRequest(90L)))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.FORBIDDEN.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_APPLY));
         verify(applications, never()).save(any());
     }
 
@@ -124,8 +123,7 @@ class JobApplicationServiceTest {
         when(accounts.findById(33L)).thenReturn(Optional.of(account(33L, true)));
         when(offers.findByIdAndAuthor_Id(90L, 33L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.applicationsForOffer("33", 90L))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.NOT_FOUND.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_NOT_FOUND));
         verify(applications, never()).findAllByOffer_IdAndOffer_Author_IdOrderByAppliedAtDesc(90L, 33L);
     }
 
@@ -145,7 +143,8 @@ class JobApplicationServiceTest {
                 new UpdateApplicationStatusRequest(ApplicationStatus.ACCEPTED)).status())
                 .isEqualTo(ApplicationStatus.ACCEPTED);
         assertConflict(() -> service.updateStatus("22", 101L,
-                new UpdateApplicationStatusRequest(ApplicationStatus.REJECTED)));
+                new UpdateApplicationStatusRequest(ApplicationStatus.REJECTED)),
+                ErrorCode.APPLICATION_STATUS_INVALID);
     }
 
     @Test
@@ -169,15 +168,13 @@ class JobApplicationServiceTest {
         CompanyVerification pending = new CompanyVerification(owner, "Comercial ABC", "900123", NOW);
         when(companyVerifications.findByAccount_Id(22L)).thenReturn(Optional.of(pending));
         assertThatThrownBy(() -> service.applicantContact("22", 101L))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.FORBIDDEN.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFIED_COMPANY_REQUIRED));
 
         verification.approve("1", null, NOW);
         when(companyVerifications.findByAccount_Id(22L)).thenReturn(Optional.of(verification));
         when(applications.findByIdAndOffer_Author_Id(202L, 22L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.applicantContact("22", 202L))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.NOT_FOUND.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.APPLICATION_NOT_FOUND));
 
         UserAccount otherOwner = account(33L, true);
         CompanyVerification otherVerification = new CompanyVerification(otherOwner, "Otra empresa", "900456", NOW);
@@ -186,13 +183,11 @@ class JobApplicationServiceTest {
         when(companyVerifications.findByAccount_Id(33L)).thenReturn(Optional.of(otherVerification));
         when(applications.findByIdAndOffer_Author_Id(101L, 33L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.applicantContact("33", 101L))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.NOT_FOUND.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.APPLICATION_NOT_FOUND));
     }
 
-    private static void assertConflict(Runnable action) {
-        assertThatThrownBy(action::run).isInstanceOfSatisfying(ResponseStatusException.class,
-                error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.CONFLICT.value()));
+    private static void assertConflict(Runnable action, ErrorCode code) {
+        assertThatThrownBy(action::run).satisfies(ApiErrorAssertions.code(code));
     }
 
     private static UserAccount account(long id, boolean verified) {

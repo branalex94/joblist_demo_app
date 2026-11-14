@@ -4,12 +4,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
@@ -43,8 +43,7 @@ public class OfferService {
     public OfferResponse create(String subject, OfferRequest request) {
         UserAccount author = findAccount(subject);
         if (!author.canPublishOffers()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "An active account with a verified phone and accepted terms is required");
+            throw new ApiException(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_PUBLISH);
         }
         OfferCategory category = findActiveCategory(request.categoryId());
         validateSalaryRange(request);
@@ -58,10 +57,10 @@ public class OfferService {
     public OfferResponse update(String subject, long offerId, OfferRequest request) {
         UserAccount author = findAccount(subject);
         JobOffer offer = offers.findByIdAndAuthor_Id(offerId, author.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Offer not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND));
         if (offer.getStatus() != OfferStatus.PENDING_REVIEW && offer.getStatus() != OfferStatus.ACTIVE
                 && offer.getStatus() != OfferStatus.INACTIVE) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "This offer can no longer be edited");
+            throw new ApiException(ErrorCode.OFFER_NOT_EDITABLE);
         }
         OfferCategory category = findActiveCategory(request.categoryId());
         validateSalaryRange(request);
@@ -75,11 +74,11 @@ public class OfferService {
     public OfferResponse close(String subject, long offerId) {
         UserAccount author = findAccount(subject);
         JobOffer offer = offers.findByIdAndAuthor_Id(offerId, author.getId())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Offer not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND));
         try {
             offer.close(clock.instant());
         } catch (IllegalStateException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage());
+            throw new ApiException(ErrorCode.OFFER_STATE_INVALID);
         }
         return response(offer);
     }
@@ -102,7 +101,7 @@ public class OfferService {
     @Transactional(readOnly = true)
     public PublicOfferResponse publicOffer(long offerId) {
         JobOffer offer = offers.findByIdAndStatus(offerId, OfferStatus.ACTIVE)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Offer not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND));
         return publicResponse(offer);
     }
 
@@ -115,17 +114,17 @@ public class OfferService {
     @Transactional
     public OfferResponse review(long offerId, OfferReviewRequest request) {
         JobOffer offer = offers.findById(offerId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Offer not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND));
         try {
             if (request.approved()) offer.approve(clock.instant());
             else {
                 if (request.reason() == null || request.reason().isBlank()) {
-                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A rejection reason is required");
+                    throw new ApiException(ErrorCode.REJECTION_REASON_REQUIRED);
                 }
                 offer.reject(request.reason().trim(), clock.instant());
             }
         } catch (IllegalStateException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, exception.getMessage());
+            throw new ApiException(ErrorCode.OFFER_STATE_INVALID);
         }
         return response(offer);
     }
@@ -133,21 +132,21 @@ public class OfferService {
     private UserAccount findAccount(String subject) {
         try {
             return accounts.findById(Long.parseLong(subject))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+                    .orElseThrow(() -> new ApiException(ErrorCode.ACCOUNT_NOT_FOUND));
         } catch (NumberFormatException exception) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+            throw new ApiException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
     }
 
     private OfferCategory findActiveCategory(Long categoryId) {
         return categories.findByIdAndActiveTrue(categoryId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category is unavailable"));
+                .orElseThrow(() -> new ApiException(ErrorCode.CATEGORY_UNAVAILABLE));
     }
 
     private static void validateSalaryRange(OfferRequest request) {
         if (request.salaryMin() != null && request.salaryMax() != null
                 && request.salaryMin().compareTo(request.salaryMax()) > 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Minimum salary cannot exceed maximum salary");
+            throw new ApiException(ErrorCode.SALARY_RANGE_INVALID);
         }
     }
 

@@ -21,7 +21,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.application.PhoneVerificationSender;
 import co.brandon.bolsatrabajo.auth.application.PhoneVerificationService;
@@ -68,7 +69,7 @@ class PhoneVerificationServiceTest {
                 .thenReturn(Optional.of(saved));
 
         assertThatThrownBy(() -> service.verify("+573001234567", VerificationPurpose.PHONE_VERIFICATION, "000000"))
-                .isInstanceOf(ResponseStatusException.class);
+                .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFICATION_CODE_INVALID));
         assertThat(saved.getAttemptCount()).isEqualTo(1);
         service.verify("+573001234567", VerificationPurpose.PHONE_VERIFICATION, "123456");
         verify(repository).delete(saved);
@@ -84,7 +85,7 @@ class PhoneVerificationServiceTest {
                 .thenReturn(Optional.of(saved));
 
         assertThatThrownBy(() -> service.issue("+573001234567", VerificationPurpose.PHONE_VERIFICATION))
-                .isInstanceOf(ResponseStatusException.class);
+                .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFICATION_RESEND_LIMIT));
         verify(sender, never()).send(any(), any());
     }
 

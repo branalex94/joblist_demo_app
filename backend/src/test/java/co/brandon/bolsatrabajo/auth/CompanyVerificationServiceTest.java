@@ -15,9 +15,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.application.CompanyVerificationService;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
@@ -67,8 +67,7 @@ class CompanyVerificationServiceTest {
         when(verifications.findById(7L)).thenReturn(Optional.of(verification));
 
         assertThatThrownBy(() -> service.review(7, "1", new ReviewCompanyVerificationRequest(false, " ")))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.BAD_REQUEST.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REJECTION_REASON_REQUIRED));
         assertThat(account.getRoles()).doesNotContain(AccountRole.EMPLOYER);
 
         var response = service.review(7, "1", new ReviewCompanyVerificationRequest(true, null));
@@ -85,8 +84,7 @@ class CompanyVerificationServiceTest {
         when(accounts.findById(42L)).thenReturn(Optional.of(account));
 
         assertThatThrownBy(() -> service.request("42", new CompanyVerificationRequest("Comercial del Valle", "900123456-7")))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        error -> assertThat(error.getStatusCode().value()).isEqualTo(HttpStatus.FORBIDDEN.value()));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFIED_ACCOUNT_REQUIRED));
     }
 
     private static UserAccount activeAccount(long id) {

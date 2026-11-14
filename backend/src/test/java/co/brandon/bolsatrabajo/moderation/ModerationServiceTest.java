@@ -18,7 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
@@ -81,8 +82,7 @@ class ModerationServiceTest {
         when(accounts.findWithRolesById(7L)).thenReturn(Optional.of(moderator));
 
         assertThatThrownBy(() -> service.suspendAccount("7", 55L, null, "Motivo"))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(403));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ADMIN_SUSPENSION_FORBIDDEN));
 
         verify(target, never()).suspend(any(), any(), any());
         verifyNoInteractions(sessions, actions, notices);
@@ -94,11 +94,9 @@ class ModerationServiceTest {
         when(accounts.findWithRolesById(99L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.suspendAccount("99", 55L, null, "Motivo"))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(403));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ADMIN_SUSPENSION_FORBIDDEN));
         assertThatThrownBy(() -> service.suspendAccount("SYSTEM", 55L, null, "Motivo"))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(403));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ADMIN_SUSPENSION_FORBIDDEN));
 
         verify(target, never()).suspend(any(), any(), any());
     }
@@ -125,8 +123,7 @@ class ModerationServiceTest {
                 .thenReturn(List.of(target));
 
         assertThatThrownBy(() -> service.suspendAccount("55", 55L, null, "Motivo"))
-                .isInstanceOfSatisfying(ResponseStatusException.class,
-                        ex -> assertThat(ex.getStatusCode().value()).isEqualTo(409));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.LAST_ACTIVE_ADMIN));
 
         verify(target, never()).suspend(any(), any(), any());
         verifyNoInteractions(sessions, actions, notices);

@@ -21,7 +21,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.utility.MountableFile;
 
@@ -175,7 +176,7 @@ class BootstrapAdminScriptTest extends PostgresIntegrationTest {
         assertThat(jdbc.queryForObject("select count(*) from refresh_tokens where subject = ? and revoked = false",
                 Integer.class, String.valueOf(id))).isZero();
         assertThat(audit(phone)).containsExactly("SYSTEM_BOOTSTRAP:ADMIN_CREATED", "SYSTEM_BOOTSTRAP:ADMIN_RECOVERED");
-        assertThatThrownBy(() -> auth.login(new LoginRequest(phone, KNOWN_PASSWORD))).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> auth.login(new LoginRequest(phone, KNOWN_PASSWORD))).satisfies(ApiErrorAssertions.code(ErrorCode.INVALID_CREDENTIALS));
     }
 
     @Test
@@ -212,7 +213,7 @@ class BootstrapAdminScriptTest extends PostgresIntegrationTest {
                 Integer.class, String.valueOf(id))).isZero();
         assertThat(audit(phone)).contains("SYSTEM_BOOTSTRAP:ADMIN_BLOCKED");
         assertThatThrownBy(() -> auth.login(new LoginRequest(phone, KNOWN_PASSWORD)))
-                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> assertThat(ex.getStatusCode().value()).isEqualTo(401));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.INVALID_CREDENTIALS));
 
         ExecResult restored = apply("recover", phone, null);
 
@@ -289,9 +290,9 @@ class BootstrapAdminScriptTest extends PostgresIntegrationTest {
         apply("create", phone, "Ana Torres");
 
         assertThatThrownBy(() -> auth.login(new LoginRequest(phone, "cualquier-clave-123")))
-                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> assertThat(ex.getStatusCode().value()).isEqualTo(401));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.INVALID_CREDENTIALS));
         assertThatThrownBy(() -> auth.login(new LoginRequest(phone, UNUSABLE_HASH)))
-                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> assertThat(ex.getStatusCode().value()).isEqualTo(401));
+                .satisfies(ApiErrorAssertions.code(ErrorCode.INVALID_CREDENTIALS));
 
         auth.startPasswordRecovery(phone);
         String code = lastCodeFor(phone, console);

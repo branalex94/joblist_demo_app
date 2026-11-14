@@ -10,7 +10,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
@@ -50,7 +51,7 @@ public class AccountAuthService {
     public RegisterAccountResponse register(RegisterAccountRequest request) {
         String phone = normalizePhone(request.phone());
         if (accounts.existsByPhone(phone)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Phone is already registered");
+            throw new ApiException(ErrorCode.PHONE_ALREADY_REGISTERED);
         }
         UserAccount account = accounts.save(new UserAccount(request.fullName().trim(), phone,
                 passwordEncoder.encode(request.password()), clock.instant(), request.termsAccepted()));
@@ -82,12 +83,12 @@ public class AccountAuthService {
             authenticated = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(phone, request.password()));
         } catch (AuthenticationException exception) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid phone or password");
+            throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
         }
         UserAccount account = accounts.findByPhone(authenticated.getName())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid phone or password"));
+                .orElseThrow(() -> new ApiException(ErrorCode.INVALID_CREDENTIALS));
         if (account.getStatus() != AccountStatus.ACTIVE || !account.isPhoneVerified()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid phone or password");
+            throw new ApiException(ErrorCode.INVALID_CREDENTIALS);
         }
         return sessions.login(account.getId().toString(), account.getRoles().stream().map(AccountRole::name).toList());
     }
@@ -98,8 +99,8 @@ public class AccountAuthService {
         accounts.findByPhone(phone).ifPresent(account -> {
             try {
                 verification.issue(phone, VerificationPurpose.PASSWORD_RECOVERY);
-            } catch (ResponseStatusException exception) {
-                if (exception.getStatusCode().value() != HttpStatus.TOO_MANY_REQUESTS.value()) {
+            } catch (ApiException exception) {
+                if (exception.errorCode().status() != HttpStatus.TOO_MANY_REQUESTS) {
                     throw exception;
                 }
             }
@@ -130,9 +131,9 @@ public class AccountAuthService {
     private UserAccount findSubject(String subject) {
         try {
             return accounts.findById(Long.parseLong(subject))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+                    .orElseThrow(() -> new ApiException(ErrorCode.ACCOUNT_NOT_FOUND));
         } catch (NumberFormatException exception) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+            throw new ApiException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
     }
 
@@ -144,7 +145,7 @@ public class AccountAuthService {
         return phone.trim();
     }
 
-    private static ResponseStatusException invalidCode() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Verification code is invalid or expired");
+    private static ApiException invalidCode() {
+        return new ApiException(ErrorCode.VERIFICATION_CODE_INVALID);
     }
 }

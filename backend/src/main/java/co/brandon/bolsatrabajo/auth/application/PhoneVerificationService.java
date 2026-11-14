@@ -9,10 +9,10 @@ import java.time.Instant;
 import java.util.HexFormat;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.domain.VerificationCode;
 import co.brandon.bolsatrabajo.auth.domain.VerificationPurpose;
@@ -48,10 +48,10 @@ public class PhoneVerificationService {
             current = new VerificationCode(phone, purpose, hash(rawCode), now, now.plus(codeTtl));
         } else {
             if (current.getLastSentAt().plus(RESEND_DELAY).isAfter(now)) {
-                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Wait before requesting another code");
+                throw new ApiException(ErrorCode.VERIFICATION_RESEND_WAIT);
             }
             if (current.isWithinResendWindow(now) && current.getSendCount() >= MAX_SENDS_PER_WINDOW) {
-                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Verification code resend limit reached");
+                throw new ApiException(ErrorCode.VERIFICATION_RESEND_LIMIT);
             }
             current.resend(hash(rawCode), now, now.plus(codeTtl));
         }
@@ -59,7 +59,7 @@ public class PhoneVerificationService {
         sender.send(phone, rawCode);
     }
 
-    @Transactional(noRollbackFor = ResponseStatusException.class)
+    @Transactional(noRollbackFor = ApiException.class)
     public void verify(String phone, VerificationPurpose purpose, String rawCode) {
         VerificationCode code = repository.findByPhoneAndPurpose(phone, purpose)
                 .orElseThrow(PhoneVerificationService::invalidCode);
@@ -77,8 +77,8 @@ public class PhoneVerificationService {
         repository.delete(code);
     }
 
-    private static ResponseStatusException invalidCode() {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Verification code is invalid or expired");
+    private static ApiException invalidCode() {
+        return new ApiException(ErrorCode.VERIFICATION_CODE_INVALID);
     }
 
     private static String hash(String value) {

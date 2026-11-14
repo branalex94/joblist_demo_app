@@ -3,10 +3,10 @@ package co.brandon.bolsatrabajo.auth.application;
 import java.time.Clock;
 import java.util.List;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
@@ -36,7 +36,7 @@ public class CompanyVerificationService {
     public CompanyVerificationResponse request(String subject, CompanyVerificationRequest request) {
         UserAccount account = findAccount(subject);
         if (account.getStatus() != AccountStatus.ACTIVE || !account.isPhoneVerified()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "An active verified account is required");
+            throw new ApiException(ErrorCode.VERIFIED_ACCOUNT_REQUIRED);
         }
 
         var current = verifications.findByAccount_Id(account.getId()).orElse(null);
@@ -44,7 +44,7 @@ public class CompanyVerificationService {
             current = new CompanyVerification(account, request.companyName().trim(), request.taxId().trim(), clock.instant());
         } else if (current.getStatus() == CompanyVerificationStatus.VERIFIED
                 || current.getStatus() == CompanyVerificationStatus.PENDING) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "A verification request is already active");
+            throw new ApiException(ErrorCode.VERIFICATION_REQUEST_ACTIVE);
         } else {
             current.resubmit(request.companyName().trim(), request.taxId().trim(), clock.instant());
         }
@@ -56,7 +56,7 @@ public class CompanyVerificationService {
         UserAccount account = findAccount(subject);
         return verifications.findByAccount_Id(account.getId())
                 .map(CompanyVerificationService::response)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Verification request not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.VERIFICATION_REQUEST_NOT_FOUND));
     }
 
     @Transactional(readOnly = true)
@@ -69,13 +69,13 @@ public class CompanyVerificationService {
     public CompanyVerificationResponse review(long verificationId, String reviewerId,
             ReviewCompanyVerificationRequest request) {
         CompanyVerification verification = verifications.findById(verificationId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Verification request not found"));
+                .orElseThrow(() -> new ApiException(ErrorCode.VERIFICATION_REQUEST_NOT_FOUND));
         if (verification.getStatus() != CompanyVerificationStatus.PENDING) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending requests can be reviewed");
+            throw new ApiException(ErrorCode.VERIFICATION_REQUEST_NOT_PENDING);
         }
         String reason = request.reason() == null ? null : request.reason().trim();
         if (!request.approved() && (reason == null || reason.isBlank())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A rejection reason is required");
+            throw new ApiException(ErrorCode.REJECTION_REASON_REQUIRED);
         }
 
         UserAccount account = verification.getAccount();
@@ -99,9 +99,9 @@ public class CompanyVerificationService {
     private UserAccount findAccount(String subject) {
         try {
             return accounts.findById(Long.parseLong(subject))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+                    .orElseThrow(() -> new ApiException(ErrorCode.ACCOUNT_NOT_FOUND));
         } catch (NumberFormatException exception) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+            throw new ApiException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
     }
 

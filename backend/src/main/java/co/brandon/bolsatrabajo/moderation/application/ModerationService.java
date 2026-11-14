@@ -3,10 +3,10 @@ package co.brandon.bolsatrabajo.moderation.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
@@ -38,15 +38,15 @@ public class ModerationService {
 
     @Transactional
     public void moderateOffer(String actor, long offerId, String action, String reason) {
-        String normalized=requiredReason(reason); JobOffer offer=offers.findById(offerId).orElseThrow(() -> notFound("Offer not found")); Instant now=clock.instant();
-        try { offer.moderate(action, normalized, now); } catch (IllegalStateException ex) { throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage()); }
+        String normalized=requiredReason(reason); JobOffer offer=offers.findById(offerId).orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND)); Instant now=clock.instant();
+        try { offer.moderate(action, normalized, now); } catch (IllegalStateException ex) { throw new ApiException(ErrorCode.OFFER_STATE_INVALID); }
         audit(actor,"OFFER",String.valueOf(offerId),action,normalized,now); notice(offer.getAuthor(),"OFFER",String.valueOf(offerId),action,normalized,now);
     }
 
     @Transactional
     public void suspendAccount(String actor,long accountId,Instant until,String reason) {
         String normalized=requiredReason(reason); UserAccount account=findAccount(accountId); Instant now=clock.instant();
-        if (until != null && !until.isAfter(now)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Suspension end must be in the future");
+        if (until != null && !until.isAfter(now)) throw new ApiException(ErrorCode.SUSPENSION_END_INVALID);
         protectAdministrator(actor,account);
         account.suspend(now,until,normalized); sessions.revokeAllBySubject(String.valueOf(accountId));
         actions.save(new ModerationAction(actor,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now,until));
@@ -61,9 +61,10 @@ public class ModerationService {
 
     @Transactional
     public void resolveReport(String actor,long reportId,String decision,String reason) {
-        String normalized=requiredReason(reason); ModerationReport report=reports.findById(reportId).orElseThrow(() -> notFound("Report not found"));
-        ReportStatus status=switch(decision){case "RESOLVE"->ReportStatus.RESOLVED;case "DISMISS"->ReportStatus.DISMISSED;default->throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Decision must be RESOLVE or DISMISS");};
-        try { report.resolve(status,actor,normalized,clock.instant()); } catch(IllegalStateException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,ex.getMessage());}
+        String normalized=requiredReason(reason); ReportStatus status=switch(decision){case "RESOLVE"->ReportStatus.RESOLVED;case "DISMISS"->ReportStatus.DISMISSED;default->throw new ApiException(ErrorCode.REPORT_DECISION_INVALID);};
+        ModerationReport report=reports.findById(reportId).orElseThrow(() -> new ApiException(ErrorCode.REPORT_NOT_FOUND));
+        
+        try { report.resolve(status,actor,normalized,clock.instant()); } catch(IllegalStateException ex){throw new ApiException(ErrorCode.REPORT_NOT_OPEN);}
         audit(actor,"REPORT",String.valueOf(reportId),decision,normalized,clock.instant());
         // Notify only the reporter. This communicates resolution without exposing reporter identity to the target.
         notice(report.getReporter(),"REPORT",String.valueOf(reportId),decision,normalized,clock.instant());
@@ -74,10 +75,10 @@ public class ModerationService {
         UserAccount account=findSubject(subject); String type=request.targetType().trim().toUpperCase(); String id=String.valueOf(request.targetId());
         boolean allowed;
         if ("USER".equals(type)) allowed=String.valueOf(account.getId()).equals(id) && account.getStatus()==AccountStatus.SUSPENDED;
-        else if ("OFFER".equals(type)) { JobOffer offer=offers.findById(request.targetId()).orElseThrow(()->notFound("Offer not found")); allowed=offer.getAuthor().getId().equals(account.getId()) && (offer.getStatus()==OfferStatus.REJECTED || offer.getStatus()==OfferStatus.HIDDEN); }
-        else throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Appeals support USER or OFFER targets");
-        if(!allowed) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"You cannot appeal this target");
-        if(appeals.existsByAppellant_IdAndTargetTypeAndTargetIdAndStatus(account.getId(),type,id,"OPEN")) throw new ResponseStatusException(HttpStatus.CONFLICT,"An open appeal already exists");
+        else if ("OFFER".equals(type)) { JobOffer offer=offers.findById(request.targetId()).orElseThrow(()->new ApiException(ErrorCode.OFFER_NOT_FOUND)); allowed=offer.getAuthor().getId().equals(account.getId()) && (offer.getStatus()==OfferStatus.REJECTED || offer.getStatus()==OfferStatus.HIDDEN); }
+        else throw new ApiException(ErrorCode.APPEAL_TARGET_INVALID);
+        if(!allowed) throw new ApiException(ErrorCode.APPEAL_NOT_ALLOWED);
+        if(appeals.existsByAppellant_IdAndTargetTypeAndTargetIdAndStatus(account.getId(),type,id,"OPEN")) throw new ApiException(ErrorCode.APPEAL_ALREADY_OPEN);
         ModerationAppeal saved=appeals.save(new ModerationAppeal(account,type,id,request.explanation().trim(),clock.instant()));
         audit(subject,type,id,"APPEAL_SUBMITTED",request.explanation().trim(),clock.instant()); return appealResponse(saved);
     }
@@ -93,9 +94,9 @@ public class ModerationService {
 
     @Transactional
     public ModerationAppealResponse resolveAppeal(String actor,long appealId,String decision,String reason) {
-        String normalized=requiredReason(reason); ModerationAppeal appeal=appeals.findById(appealId).orElseThrow(()->notFound("Appeal not found"));
-        String result=switch(decision){case "ACCEPT"->"ACCEPTED";case "REJECT"->"REJECTED";default->throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Decision must be ACCEPT or REJECT");};
-        try{appeal.resolve(result,actor,normalized,clock.instant());}catch(IllegalStateException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,ex.getMessage());}
+        String normalized=requiredReason(reason); ModerationAppeal appeal=appeals.findById(appealId).orElseThrow(()->new ApiException(ErrorCode.APPEAL_NOT_FOUND));
+        String result=switch(decision){case "ACCEPT"->"ACCEPTED";case "REJECT"->"REJECTED";default->throw new ApiException(ErrorCode.APPEAL_DECISION_INVALID);};
+        try{appeal.resolve(result,actor,normalized,clock.instant());}catch(IllegalStateException ex){throw new ApiException(ErrorCode.APPEAL_NOT_OPEN);}
         Instant now=clock.instant();
         if("ACCEPTED".equals(result)) {
             if("USER".equals(appeal.getTargetType())) { UserAccount account=findAccount(Long.parseLong(appeal.getTargetId())); account.setStatus(AccountStatus.ACTIVE,now); }
@@ -116,11 +117,11 @@ public class ModerationService {
      */
     private void protectAdministrator(String actor,UserAccount target) {
         if (!target.getRoles().contains(AccountRole.ADMIN)) return;
-        if (!isAdministrator(actor)) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Only an administrator can suspend an administrator account");
+        if (!isAdministrator(actor)) throw new ApiException(ErrorCode.ADMIN_SUSPENSION_FORBIDDEN);
         if (target.getStatus()!=AccountStatus.ACTIVE) return;
         boolean otherActiveAdmin=accounts.findAllByRoleAndStatusForUpdate(AccountRole.ADMIN,AccountStatus.ACTIVE).stream()
                 .anyMatch(admin->!admin.getId().equals(target.getId()));
-        if (!otherActiveAdmin) throw new ResponseStatusException(HttpStatus.CONFLICT,"Cannot suspend the last active administrator");
+        if (!otherActiveAdmin) throw new ApiException(ErrorCode.LAST_ACTIVE_ADMIN);
     }
     private boolean isAdministrator(String actor){
         try { return accounts.findWithRolesById(Long.parseLong(actor)).map(account->account.getRoles().contains(AccountRole.ADMIN)).orElse(false); }
@@ -128,9 +129,8 @@ public class ModerationService {
     }
     private void audit(String actor,String type,String id,String action,String reason,Instant now){actions.save(new ModerationAction(actor,type,id,action,reason,now));}
     private void notice(UserAccount recipient,String type,String id,String action,String reason,Instant now){notices.save(new ModerationNotice(recipient,type,id,action,reason,now));}
-    private UserAccount findAccount(long id){return accounts.findById(id).orElseThrow(()->notFound("Account not found"));}
-    private UserAccount findSubject(String subject){try{return findAccount(Long.parseLong(subject));}catch(NumberFormatException ex){throw notFound("Account not found");}}
-    private static String requiredReason(String reason){if(reason==null||reason.isBlank())throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A reason is required");return reason.trim();}
-    private static ResponseStatusException notFound(String message){return new ResponseStatusException(HttpStatus.NOT_FOUND,message);}
+    private UserAccount findAccount(long id){return accounts.findById(id).orElseThrow(()->new ApiException(ErrorCode.ACCOUNT_NOT_FOUND));}
+    private UserAccount findSubject(String subject){try{return findAccount(Long.parseLong(subject));}catch(NumberFormatException ex){throw new ApiException(ErrorCode.ACCOUNT_NOT_FOUND);}}
+    private static String requiredReason(String reason){if(reason==null||reason.isBlank())throw new ApiException(ErrorCode.REASON_REQUIRED);return reason.trim();}
     private static ModerationAppealResponse appealResponse(ModerationAppeal a){return new ModerationAppealResponse(a.getId(),a.getAppellant().getId(),a.getTargetType(),a.getTargetId(),a.getExplanation(),a.getStatus(),a.getCreatedAt(),a.getReviewedAt(),a.getResolutionReason());}
 }

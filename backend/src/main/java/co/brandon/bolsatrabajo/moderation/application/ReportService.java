@@ -6,10 +6,10 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
@@ -57,12 +57,12 @@ public class ReportService {
     public ReportResponse submit(String subject, CreateReportRequest request) {
         UserAccount reporter = findAccount(subject);
         if (reporter.getStatus() != AccountStatus.ACTIVE || !reporter.isPhoneVerified()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "An active verified account is required");
+            throw new ApiException(ErrorCode.VERIFIED_ACCOUNT_REQUIRED);
         }
         validateTarget(reporter, request);
         String key = deduplicationKey(reporter.getId(), request.targetType(), request.targetId());
         if (reports.existsByCurrentDeduplicationKey(key)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "You already have an active report for this target");
+            throw new ApiException(ErrorCode.REPORT_ALREADY_OPEN);
         }
         var now = clock.instant();
         try {
@@ -77,7 +77,7 @@ public class ReportService {
             }
             return response(report);
         } catch (DataIntegrityViolationException exception) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "You already have an active report for this target");
+            throw new ApiException(ErrorCode.REPORT_ALREADY_OPEN);
         }
     }
 
@@ -97,12 +97,12 @@ public class ReportService {
     private void validateTarget(UserAccount reporter, CreateReportRequest request) {
         if (request.targetType() == ReportTargetType.USER) {
             UserAccount target = accounts.findById(request.targetId())
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Reported user not found"));
+                    .orElseThrow(() -> new ApiException(ErrorCode.REPORTED_USER_NOT_FOUND));
             if (target.getId().equals(reporter.getId())) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot report your own account");
+                throw new ApiException(ErrorCode.CANNOT_REPORT_OWN_ACCOUNT);
             }
         } else if (!offers.existsById(request.targetId())) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Reported offer not found");
+            throw new ApiException(ErrorCode.REPORTED_OFFER_NOT_FOUND);
         }
     }
 
@@ -129,9 +129,9 @@ public class ReportService {
     private UserAccount findAccount(String subject) {
         try {
             return accounts.findById(Long.parseLong(subject))
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found"));
+                    .orElseThrow(() -> new ApiException(ErrorCode.ACCOUNT_NOT_FOUND));
         } catch (NumberFormatException exception) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
+            throw new ApiException(ErrorCode.ACCOUNT_NOT_FOUND);
         }
     }
 
