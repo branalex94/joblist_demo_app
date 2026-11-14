@@ -21,11 +21,15 @@ import co.brandon.bolsatrabajo.offers.dto.OfferRequest;
 import co.brandon.bolsatrabajo.offers.dto.OfferResponse;
 import co.brandon.bolsatrabajo.offers.dto.PublicOfferResponse;
 import co.brandon.bolsatrabajo.offers.domain.OfferType;
+import co.brandon.bolsatrabajo.common.web.SortWhitelist;
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/offers")
 public class OfferController {
+    /** Propiedades por las que se puede ordenar la búsqueda pública (se suman al orden por fecha de creación). */
+    static final java.util.Set<String> SORTABLE = java.util.Set.of("createdAt", "title", "municipality");
+
     private final OfferService offers;
 
     public OfferController(OfferService offers) {
@@ -36,7 +40,7 @@ public class OfferController {
     public Page<PublicOfferResponse> search(@RequestParam(required = false) String q,
             @RequestParam(required = false) Long categoryId, @RequestParam(required = false) OfferType type,
             @RequestParam(required = false) String municipality, Pageable pageable) {
-        return offers.searchPublic(q, categoryId, type, municipality, pageable);
+        return offers.searchPublic(q, categoryId, type, municipality, SortWhitelist.require(pageable, SORTABLE));
     }
 
     @GetMapping("/{offerId}")
