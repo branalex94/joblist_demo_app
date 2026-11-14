@@ -2,7 +2,7 @@
 
 La API usa el prefijo `/api`. En desarrollo local responde en `http://localhost:8080/api`; con Docker Compose se accede a través de `http://localhost:4200/api` mediante el proxy de Nginx.
 
-Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint de login entrega un access token JWT de una hora y un refresh token opaco de siete días. El backend rota y revoca refresh tokens. Los errores usan JSON con `timestamp`, `status`, `error`, `message` y `path`.
+Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint de login entrega un access token JWT de una hora y un refresh token opaco de siete días. El backend rota y revoca refresh tokens. Los errores usan un cuerpo JSON único con `code` estable; ver [Errores](#errores).
 
 ## Cuentas y sesión
 
@@ -96,6 +96,145 @@ Dos administradores que se suspendan a la vez siendo los únicos activos se seri
 Estas reglas no cubren el acceso del operador a la base de datos: el alta, la recuperación y el bloqueo de administradores se hacen con `ops/sql/bootstrap-admin.sql` (ver `docs/ops-admin-recovery.md`).
 
 Los endpoints `/admin/**` requieren un rol administrativo en el servidor. El guard del frontend mejora la navegación, pero no reemplaza esta autorización.
+
+## Errores
+
+Todo error de la API —de un controlador, de validación, de la capa de seguridad o inesperado— usa el mismo cuerpo JSON con `Content-Type: application/json;charset=UTF-8`:
+
+```json
+{
+  "timestamp": "2026-11-14T15:20:31.482Z",
+  "status": 409,
+  "error": "Conflict",
+  "code": "PHONE_ALREADY_REGISTERED",
+  "message": "Ese teléfono ya está registrado.",
+  "path": "/api/auth/register",
+  "details": []
+}
+```
+
+| Campo | Descripción |
+|---|---|
+| `timestamp` | Instante del error en ISO-8601 UTC, con milisegundos. |
+| `status`, `error` | Estado HTTP y su frase estándar. |
+| `code` | Identificador estable en MAYÚSCULAS_CON_GUION_BAJO del catálogo de abajo. **Es lo que el cliente debe usar para decidir qué hacer**; un `code` no cambia ni se reutiliza. |
+| `message` | Texto legible en español, apto para mostrarse. No incluye datos sensibles ni texto de excepciones internas y puede cambiar sin aviso. |
+| `path` | Ruta solicitada. |
+| `details` | Lista de `{ "field", "code", "message" }`. Solo trae elementos en los `400` de validación (`VALIDATION_FAILED`) y en parámetros inválidos (`INVALID_PARAMETER`); en el resto es una lista vacía, nunca se omite. |
+
+Ejemplo de validación (`POST /api/auth/register` con `{}`): `400`, `code` `VALIDATION_FAILED` y un elemento de `details` por campo, por ejemplo `{ "field": "phone", "code": "NOT_BLANK", "message": "..." }`. El `code` de cada detalle es el nombre de la restricción incumplida (`NOT_BLANK`, `NOT_NULL`, `SIZE`, `PATTERN`, `ASSERT_TRUE`, …).
+
+### Estados HTTP de error
+
+| Estado | Cuándo |
+|---|---|
+| `400` | Entrada inválida: cuerpo ilegible o malformado, validación, parámetro o tipo inválido, orden o paginación desconocidos. **Nunca `500`.** |
+| `401` | Sin sesión válida o credenciales incorrectas. |
+| `403` | Sesión válida sin permiso para la acción. |
+| `404` | El recurso o la ruta no existe. |
+| `405`, `406`, `415` | Método, formato de respuesta o `Content-Type` no soportados. |
+| `409` | La acción choca con el estado actual del recurso. |
+| `429` | Límite de uso (por ejemplo, reenvío de códigos). |
+| `500` | Solo fallos inesperados, siempre con `code` `INTERNAL_ERROR` y un mensaje genérico; el detalle queda en el registro del servidor. |
+
+### Catálogo de códigos
+
+Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si esta tabla y el catálogo del backend (`ErrorCode`) dejan de coincidir.
+
+**Genéricos**
+
+| Código | Estado | Significado |
+|---|---|---|
+| `UNAUTHENTICATED` | 401 | Debes iniciar sesión para continuar. |
+| `ACCESS_DENIED` | 403 | No tienes permiso para realizar esta acción. |
+| `VALIDATION_FAILED` | 400 | Hay datos inválidos en la solicitud. |
+| `MALFORMED_REQUEST` | 400 | No se pudo interpretar el cuerpo de la solicitud. |
+| `INVALID_PARAMETER` | 400 | Un parámetro de la solicitud no es válido. |
+| `RESOURCE_NOT_FOUND` | 404 | El recurso solicitado no existe. |
+| `METHOD_NOT_ALLOWED` | 405 | El método HTTP no está permitido para este recurso. |
+| `NOT_ACCEPTABLE` | 406 | El servidor no puede responder en el formato solicitado. |
+| `UNSUPPORTED_MEDIA_TYPE` | 415 | El tipo de contenido de la solicitud no está soportado. |
+| `INTERNAL_ERROR` | 500 | Ocurrió un error inesperado. Intenta de nuevo más tarde. |
+
+**Cuentas y sesión**
+
+| Código | Estado | Significado |
+|---|---|---|
+| `PHONE_ALREADY_REGISTERED` | 409 | Ese teléfono ya está registrado. |
+| `INVALID_CREDENTIALS` | 401 | Teléfono o contraseña incorrectos. |
+| `INVALID_REFRESH_TOKEN` | 401 | La sesión no es válida o ya venció. Inicia sesión de nuevo. |
+| `VERIFICATION_CODE_INVALID` | 400 | El código de verificación es inválido o venció. |
+| `VERIFICATION_RESEND_WAIT` | 429 | Espera un momento antes de pedir otro código. |
+| `VERIFICATION_RESEND_LIMIT` | 429 | Alcanzaste el límite de reenvíos de código. Intenta más tarde. |
+| `ACCOUNT_NOT_FOUND` | 404 | La cuenta no existe. |
+| `VERIFIED_ACCOUNT_REQUIRED` | 403 | Se requiere una cuenta activa y verificada. |
+
+**Verificación de empresa**
+
+| Código | Estado | Significado |
+|---|---|---|
+| `VERIFICATION_REQUEST_NOT_FOUND` | 404 | La solicitud de verificación no existe. |
+| `VERIFICATION_REQUEST_ACTIVE` | 409 | Ya tienes una solicitud de verificación activa. |
+| `VERIFICATION_REQUEST_NOT_PENDING` | 409 | Solo se pueden revisar solicitudes pendientes. |
+| `REJECTION_REASON_REQUIRED` | 400 | Indica el motivo del rechazo. |
+
+**Ofertas y categorías**
+
+| Código | Estado | Significado |
+|---|---|---|
+| `OFFER_NOT_FOUND` | 404 | La oferta no existe. |
+| `OFFER_NOT_EDITABLE` | 409 | La oferta ya no se puede editar. |
+| `OFFER_STATE_INVALID` | 409 | El estado actual de la oferta no permite esta acción. |
+| `ACCOUNT_NOT_ELIGIBLE_TO_PUBLISH` | 403 | Necesitas una cuenta activa, con teléfono verificado y términos aceptados para publicar. |
+| `SALARY_RANGE_INVALID` | 400 | El salario mínimo no puede superar al máximo. |
+| `CATEGORY_NOT_FOUND` | 404 | La categoría no existe. |
+| `CATEGORY_ALREADY_EXISTS` | 409 | Ya existe una categoría con ese nombre. |
+| `CATEGORY_UNAVAILABLE` | 400 | La categoría no está disponible. |
+
+**Postulaciones**
+
+| Código | Estado | Significado |
+|---|---|---|
+| `APPLICATION_NOT_FOUND` | 404 | La postulación no existe. |
+| `ALREADY_APPLIED` | 409 | Ya te postulaste a esta oferta. |
+| `CANNOT_APPLY_TO_OWN_OFFER` | 409 | No puedes postularte a tu propia oferta. |
+| `OFFER_NOT_AVAILABLE` | 409 | La oferta no está disponible para postulaciones. |
+| `ACCOUNT_NOT_ELIGIBLE_TO_APPLY` | 403 | Necesitas una cuenta activa con teléfono verificado para postularte. |
+| `VERIFIED_COMPANY_REQUIRED` | 403 | Necesitas una cuenta de empresa verificada vigente para ver el contacto del postulante. |
+| `APPLICATION_STATUS_INVALID` | 409 | El estado de la postulación no permite este cambio. |
+
+**Moderación**
+
+| Código | Estado | Significado |
+|---|---|---|
+| `REPORT_NOT_FOUND` | 404 | El reporte no existe. |
+| `REPORTED_USER_NOT_FOUND` | 404 | La persona reportada no existe. |
+| `REPORTED_OFFER_NOT_FOUND` | 404 | La oferta reportada no existe. |
+| `REPORT_NOT_OPEN` | 409 | Solo se pueden resolver o descartar reportes abiertos. |
+| `REPORT_ALREADY_OPEN` | 409 | Ya tienes un reporte activo sobre este objetivo. |
+| `CANNOT_REPORT_OWN_ACCOUNT` | 400 | No puedes reportar tu propia cuenta. |
+| `REPORT_DECISION_INVALID` | 400 | La decisión debe ser RESOLVE o DISMISS. |
+| `REASON_REQUIRED` | 400 | Indica el motivo. |
+| `SUSPENSION_END_INVALID` | 400 | La fecha de fin de la suspensión debe ser futura. |
+| `ADMIN_SUSPENSION_FORBIDDEN` | 403 | Solo un administrador puede suspender a otro administrador. |
+| `LAST_ACTIVE_ADMIN` | 409 | No se puede suspender a la última cuenta administradora activa. |
+| `APPEAL_NOT_FOUND` | 404 | La apelación no existe. |
+| `APPEAL_NOT_ALLOWED` | 403 | No puedes apelar este objetivo. |
+| `APPEAL_NOT_OPEN` | 409 | La apelación ya fue resuelta. |
+| `APPEAL_ALREADY_OPEN` | 409 | Ya existe una apelación abierta. |
+| `APPEAL_TARGET_INVALID` | 400 | Solo se puede apelar sobre una cuenta o una oferta. |
+| `APPEAL_DECISION_INVALID` | 400 | La decisión debe ser ACCEPT o REJECT. |
+
+## Paginación y orden
+
+Los listados paginados (`GET /offers` y `GET /profiles`) aceptan `page` (entero ≥ 0, por defecto 0), `size` (entero ≥ 1, por defecto 20) y `sort=<propiedad>[,asc|desc]`. Un valor inválido responde `400` con `code` `INVALID_PARAMETER` y el parámetro en `details`; nunca `500`. Un `size` mayor a 100 no se rechaza: se recorta a 100.
+
+| Listado | Propiedades válidas en `sort` |
+|---|---|
+| `GET /offers` | `createdAt`, `title`, `municipality` (se aplican después del orden por fecha de creación descendente) |
+| `GET /profiles` | `updatedAt` |
+
+Cualquier otra propiedad responde `400` con `code` `INVALID_PARAMETER` y `details[0].field` igual a `sort`.
 
 ## Configuración y seguridad
 
