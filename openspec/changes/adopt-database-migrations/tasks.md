@@ -36,7 +36,7 @@
   - comprobar que el contexto arranca (Hibernate valida todas las entidades contra las migraciones) y que la historia de Flyway incluye `V1` aplicada con éxito.
 
   Verificar que pasa con `.\mvnw.cmd -q test -Dtest=SchemaMigrationTest`. Comprobar también que falla al agregar temporalmente una columna mapeada inexistente a una entidad, y revertir ese cambio.
-- [ ] 4.2 Ejecutar la suite completa con `.\mvnw.cmd verify` y verificar que todas las pruebas pasan, incluida `SchemaMigrationTest`.
+- [x] 4.2 Ejecutar la suite completa con `.\mvnw.cmd verify` y verificar que todas las pruebas pasan, incluida `SchemaMigrationTest`.
 
 ## 5. Documentación
 

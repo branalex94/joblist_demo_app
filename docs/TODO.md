@@ -23,8 +23,8 @@ Decisión: script SQL, recuperación de emergencia documentada y protección del
 ### `add-password-recovery-ui` 🔴
 Sin pendientes; depende del proveedor de SMS.
 
-### `adopt-database-migrations` 🟡
-Sin pendientes. Debe ir antes de los changes que migran datos. En producción **nunca** debe usarse `ddl-auto=create`.
+### `adopt-database-migrations` ✅
+Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrationTest`. Los changes que migran datos agregan `V2+` siguiendo [docs/database-migrations.md](database-migrations.md).
 
 ### `support-per-entity-deployment` (multi-entidad) 🟡
 **Decisiones confirmadas:**
