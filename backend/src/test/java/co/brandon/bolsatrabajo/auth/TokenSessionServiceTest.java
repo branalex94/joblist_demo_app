@@ -76,7 +76,7 @@ class TokenSessionServiceTest {
         RefreshToken existing = new RefreshToken("stored-hash", "123", NOW.plusSeconds(60), NOW);
         UserAccount active = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
         active.verifyPhone(NOW);
-        when(accounts.findById(123L)).thenReturn(Optional.of(active));
+        when(accounts.findWithRolesById(123L)).thenReturn(Optional.of(active));
         when(repository.findByTokenHash(anyString())).thenReturn(Optional.of(existing));
         when(repository.revokeIfActive(anyString(), any(Instant.class))).thenReturn(1);
 
@@ -95,7 +95,7 @@ class TokenSessionServiceTest {
         suspended.verifyPhone(NOW);
         suspended.suspend(NOW.plusSeconds(1));
         when(repository.findByTokenHash(anyString())).thenReturn(Optional.of(existing));
-        when(accounts.findById(123L)).thenReturn(Optional.of(suspended));
+        when(accounts.findWithRolesById(123L)).thenReturn(Optional.of(suspended));
 
         assertThatThrownBy(() -> service.refresh("opaque-token"))
                 .isInstanceOf(InvalidRefreshTokenException.class);

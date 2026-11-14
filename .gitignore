@@ -24,5 +24,11 @@ dist/
 # IDE and OS files
 .idea/
 .vscode/
+.classpath
+.project
+.settings/
 .DS_Store
 Thumbs.db
+
+# AI
+.agents/

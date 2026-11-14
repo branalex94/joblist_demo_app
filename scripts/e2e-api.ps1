@@ -1,0 +1,230 @@
+﻿<#
+.SYNOPSIS
+    Recorre de extremo a extremo los flujos del MVP contra la API levantada con Docker Compose.
+
+.DESCRIPTION
+    Registro, verificación, publicación, moderación, verificación de empresa, postulación,
+    revelación de contacto, reportes, suspensión, apelación y cierre de sesión, con casos
+    permitidos y denegados. Solo para el perfil `local`: lee los códigos de verificación del
+    log del backend y promueve una cuenta a ADMIN directamente en la base de datos.
+
+    Con -VerifyPersistence reinicia el stack (`docker compose down` + `up -d`) y comprueba que
+    cuentas y ofertas se conservan.
+
+.EXAMPLE
+    docker compose up -d --build
+    .\scripts\e2e-api.ps1 -VerifyPersistence
+#>
+param(
+    [string]$ApiUrl = 'http://localhost:8080/api',
+    [string]$DbUser = 'postgres',
+    [string]$DbName = 'bolsa_trabajo',
+    [switch]$VerifyPersistence
+)
+
+$ErrorActionPreference = 'Stop'
+$script:passed = 0
+$script:failed = 0
+$password = 'E2e-Password-123'
+$runId = Get-Random -Minimum 100000 -Maximum 999999
+$startedAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
+
+function Invoke-Api {
+    param([string]$Method, [string]$Path, $Body = $null, [string]$Token = $null)
+    $headers = @{}
+    if ($Token) { $headers['Authorization'] = "Bearer $Token" }
+    $params = @{ Method = $Method; Uri = "$ApiUrl$Path"; Headers = $headers; UseBasicParsing = $true }
+    if ($null -ne $Body) {
+        $params['Body'] = [System.Text.Encoding]::UTF8.GetBytes(($Body | ConvertTo-Json -Depth 5))
+        $params['ContentType'] = 'application/json; charset=utf-8'
+    }
+    try {
+        $response = Invoke-WebRequest @params
+        $json = if ($response.Content) { $response.Content | ConvertFrom-Json } else { $null }
+        return [pscustomobject]@{ Status = [int]$response.StatusCode; Body = $json; Raw = $response.Content }
+    } catch {
+        $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
+        $raw = if ($_.ErrorDetails) { $_.ErrorDetails.Message } else { $null }
+        return [pscustomobject]@{ Status = $status; Body = $null; Raw = $raw }
+    }
+}
+
+function Assert-Status {
+    param([string]$Name, $Result, [int[]]$Expected)
+    if ($Expected -contains $Result.Status) {
+        $script:passed++
+        Write-Host "  [OK]   $Name ($($Result.Status))" -ForegroundColor Green
+    } else {
+        $script:failed++
+        Write-Host "  [FAIL] $Name -> esperado $($Expected -join '/'), obtenido $($Result.Status) $($Result.Raw)" -ForegroundColor Red
+    }
+}
+
+function Assert-True {
+    param([string]$Name, [bool]$Condition, [string]$Detail = '')
+    if ($Condition) {
+        $script:passed++
+        Write-Host "  [OK]   $Name" -ForegroundColor Green
+    } else {
+        $script:failed++
+        Write-Host "  [FAIL] $Name $Detail" -ForegroundColor Red
+    }
+}
+
+function Get-VerificationCode {
+    param([string]$Phone)
+    $pattern = 'Local verification code for ' + [regex]::Escape($Phone) + ': (\d{6})'
+    for ($attempt = 0; $attempt -lt 10; $attempt++) {
+        $logs = docker compose logs backend --since $startedAt 2>$null
+        $found = $logs | Select-String -Pattern $pattern | Select-Object -Last 1
+        if ($found) { return $found.Matches[0].Groups[1].Value }
+        Start-Sleep -Seconds 1
+    }
+    throw "No se encontró el código de verificación de $Phone en el log del backend"
+}
+
+function New-VerifiedAccount {
+    param([string]$Name, [string]$Suffix)
+    $phone = "+57300$runId$Suffix"
+    $register = Invoke-Api POST '/auth/register' @{ fullName = $Name; phone = $phone; password = $password; termsAccepted = $true }
+    Assert-Status "Registro de $Name" $register 201
+    $pendingLogin = Invoke-Api POST '/auth/login' @{ phone = $phone; password = $password }
+    Assert-Status "Login de $Name sin verificar es rechazado" $pendingLogin 401
+    $wrongCode = Invoke-Api POST '/auth/verify-phone' @{ phone = $phone; code = '000000' }
+    Assert-Status "Código incorrecto para $Name es rechazado" $wrongCode 400
+    $code = Get-VerificationCode $phone
+    Assert-Status "Verificación de teléfono de $Name" (Invoke-Api POST '/auth/verify-phone' @{ phone = $phone; code = $code }) 200
+    return $phone
+}
+
+function Connect-Account {
+    param([string]$Phone)
+    $login = Invoke-Api POST '/auth/login' @{ phone = $Phone; password = $password }
+    if ($login.Status -ne 200) { throw "No fue posible iniciar sesión con $Phone ($($login.Status))" }
+    return $login.Body
+}
+
+function Wait-Api {
+    for ($attempt = 0; $attempt -lt 90; $attempt++) {
+        if ((Invoke-Api GET '/public/health').Status -eq 200) { return }
+        Start-Sleep -Seconds 2
+    }
+    throw "La API no respondió en $ApiUrl"
+}
+
+function Invoke-Compose {
+    # docker escribe su progreso en stderr; Windows PowerShell 5.1 lo trataría como error.
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { docker compose @args 2>&1 | Out-Null } finally { $ErrorActionPreference = $previous }
+    if ($LASTEXITCODE -ne 0) { throw "docker compose $args terminó con código $LASTEXITCODE" }
+}
+
+Write-Host "`n== Preparación" -ForegroundColor Cyan
+Wait-Api
+$adminPhone = New-VerifiedAccount 'E2E Admin' '1'
+$companyPhone = New-VerifiedAccount 'E2E Empresa' '2'
+$workerPhone = New-VerifiedAccount 'E2E Trabajador' '3'
+$otherPhone = New-VerifiedAccount 'E2E Tercero' '4'
+
+$sql = "INSERT INTO account_roles (account_id, role) SELECT id, 'ADMIN' FROM user_accounts u WHERE u.phone = '$adminPhone' AND u.phone_verified AND u.status = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id = u.id AND r.role = 'ADMIN');"
+$promotion = docker compose exec -T db psql -U $DbUser -d $DbName -c $sql 2>&1
+Assert-True 'Promoción local a ADMIN (procedimiento de docs/api.md)' ("$promotion" -match 'INSERT 0 1') "$promotion"
+
+$admin = Connect-Account $adminPhone
+$company = Connect-Account $companyPhone
+$worker = Connect-Account $workerPhone
+$other = Connect-Account $otherPhone
+
+Write-Host "`n== Autorización administrativa" -ForegroundColor Cyan
+Assert-Status 'Anónimo no accede a /admin' (Invoke-Api GET '/admin/offers/pending') 401
+Assert-Status 'Usuario sin rol no accede a /admin' (Invoke-Api GET '/admin/offers/pending' -Token $worker.accessToken) 403
+$category = Invoke-Api POST '/admin/categories' @{ name = "E2E Categoria $runId" } $admin.accessToken
+Assert-Status 'Administrador crea categoría' $category 200
+$categoryId = $category.Body.id
+
+Write-Host "`n== Publicación y revisión de ofertas" -ForegroundColor Cyan
+$offerBody = @{
+    type = 'JOB'; categoryId = $categoryId; title = "Auxiliar de bodega E2E $runId"
+    description = 'Apoyo en inventario y despacho.'; responsibilities = 'Recibir y organizar mercancia.'
+    municipality = 'Puerto Asis'; salaryMin = 1300000; salaryMax = 1600000; address = 'Barrio Centro'
+}
+$offer = Invoke-Api POST '/offers' $offerBody $company.accessToken
+Assert-Status 'Cuenta habilitada publica oferta' $offer 201
+$offerId = $offer.Body.id
+Assert-True 'Oferta nueva queda pendiente de revisión' ($offer.Body.status -eq 'PENDING_REVIEW') "estado: $($offer.Body.status)"
+Assert-Status 'Oferta pendiente no es visible públicamente' (Invoke-Api GET "/offers/$offerId") 404
+Assert-Status 'Usuario ajeno no puede editar la oferta' (Invoke-Api PATCH "/offers/$offerId" $offerBody $worker.accessToken) 404
+Assert-Status 'Aprobar sin motivo es rechazado' (Invoke-Api PATCH "/admin/offers/$offerId/review" @{ approved = $true } $admin.accessToken) 400
+Assert-Status 'Administrador aprueba la oferta' (Invoke-Api PATCH "/admin/offers/$offerId/review" @{ approved = $true; reason = 'Cumple las reglas' } $admin.accessToken) 200
+$publicOffer = Invoke-Api GET "/offers/$offerId"
+Assert-Status 'Oferta aprobada es visible públicamente' $publicOffer 200
+Assert-True 'Detalle público sin teléfono ni dirección' (-not ($publicOffer.Raw -match [regex]::Escape($companyPhone)) -and -not ($publicOffer.Raw -match 'Barrio Centro'))
+$search = Invoke-Api GET "/offers?q=$runId"
+Assert-True 'Búsqueda pública encuentra la oferta activa' ($search.Status -eq 200 -and @($search.Body.content | Where-Object { $_.id -eq $offerId }).Count -eq 1)
+
+Write-Host "`n== Postulación y contacto protegido" -ForegroundColor Cyan
+$application = Invoke-Api POST '/applications' @{ offerId = $offerId } $worker.accessToken
+Assert-Status 'Trabajador se postula' $application 201
+$applicationId = $application.Body.id
+Assert-Status 'Postulación duplicada es rechazada' (Invoke-Api POST '/applications' @{ offerId = $offerId } $worker.accessToken) 409
+$received = Invoke-Api GET "/offers/$offerId/applications" -Token $company.accessToken
+Assert-Status 'Empresa titular ve sus postulaciones' $received 200
+Assert-True 'Listado de postulaciones sin teléfono y sin contacto habilitado' (-not ($received.Raw -match [regex]::Escape($workerPhone)) -and -not @($received.Body)[0].contactAvailable)
+Assert-Status 'Empresa no verificada no obtiene el teléfono' (Invoke-Api GET "/applications/$applicationId/contact" -Token $company.accessToken) 403
+Assert-Status 'Tercero no ve postulaciones de la oferta ajena' (Invoke-Api GET "/offers/$offerId/applications" -Token $other.accessToken) 403, 404
+
+$verification = Invoke-Api POST '/me/company-verification' @{ companyName = "Comercial E2E $runId"; taxId = "900$runId" } $company.accessToken
+Assert-Status 'Empresa solicita verificación' $verification 202
+$pendingVerifications = Invoke-Api GET '/admin/company-verifications/pending' -Token $admin.accessToken
+$verificationId = @($pendingVerifications.Body | Where-Object { $_.id -eq $verification.Body.id })[0].id
+Assert-True 'Solicitud aparece en la cola administrativa' ($null -ne $verificationId)
+Assert-Status 'Administrador aprueba la empresa' (Invoke-Api PATCH "/admin/company-verifications/$verificationId" @{ approved = $true; reason = 'NIT consultado' } $admin.accessToken) 200
+$companyRefreshed = Invoke-Api POST '/auth/refresh' @{ refreshToken = $company.refreshToken }
+Assert-Status 'Empresa renueva su sesión con el nuevo rol' $companyRefreshed 200
+$company = $companyRefreshed.Body
+$contact = Invoke-Api GET "/applications/$applicationId/contact" -Token $company.accessToken
+Assert-Status 'Empresa verificada titular obtiene el teléfono' $contact 200
+Assert-True 'El teléfono revelado es el del postulante' ($contact.Body.phone -eq $workerPhone) "obtenido: $($contact.Body.phone)"
+Assert-Status 'Tercero no obtiene el teléfono del postulante' (Invoke-Api GET "/applications/$applicationId/contact" -Token $other.accessToken) 403, 404
+
+Write-Host "`n== Reportes, suspensión y apelación" -ForegroundColor Cyan
+$report = Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'SPAM'; explanation = 'Prueba E2E' } $other.accessToken
+Assert-Status 'Usuario reporta una oferta' $report 201
+Assert-Status 'Reporte duplicado es rechazado' (Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'SPAM' } $other.accessToken) 409
+Assert-Status 'Administrador descarta el reporte' (Invoke-Api PATCH "/admin/reports/$($report.Body.id)/resolution" @{ decision = 'DISMISS'; reason = 'Sin evidencia' } $admin.accessToken) 200
+
+$otherAccountId = @((Invoke-Api GET '/admin/accounts' -Token $admin.accessToken).Body | Where-Object { $_.phone -eq $otherPhone })[0].id
+Assert-Status 'Administrador suspende una cuenta' (Invoke-Api PATCH "/admin/accounts/$otherAccountId/suspension" @{ reason = 'Prueba E2E' } $admin.accessToken) 200
+Assert-Status 'Cuenta suspendida no puede iniciar sesión' (Invoke-Api POST '/auth/login' @{ phone = $otherPhone; password = $password }) 401
+Assert-Status 'Cuenta suspendida no puede renovar sesión' (Invoke-Api POST '/auth/refresh' @{ refreshToken = $other.refreshToken }) 401
+Assert-Status 'Cuenta suspendida no accede a rutas protegidas' (Invoke-Api GET '/me' -Token $other.accessToken) 401
+$appeal = Invoke-Api POST '/appeals' @{ targetType = 'USER'; targetId = $otherAccountId; explanation = 'Solicito revision' } $other.accessToken
+Assert-Status 'Cuenta suspendida puede apelar' $appeal 200
+Assert-Status 'Administrador acepta la apelación' (Invoke-Api PATCH "/admin/appeals/$($appeal.Body.id)/resolution" @{ decision = 'ACCEPT'; reason = 'Evidencia valida' } $admin.accessToken) 200
+$other = Connect-Account $otherPhone
+$notices = Invoke-Api GET '/notifications/mine' -Token $other.accessToken
+Assert-True 'Afectado recibe avisos de suspensión y apelación con motivo' ($notices.Status -eq 200 -and @($notices.Body | Where-Object { $_.reason }).Count -ge 2)
+$history = Invoke-Api GET '/admin/actions' -Token $admin.accessToken
+Assert-True 'Historial de moderación registra las acciones' ($history.Status -eq 200 -and @($history.Body | Where-Object { $_.targetId -eq "$otherAccountId" }).Count -ge 2)
+
+Write-Host "`n== Cierre de oferta y de sesión" -ForegroundColor Cyan
+Assert-Status 'Titular cierra la oferta' (Invoke-Api POST "/offers/$offerId/close" -Token $company.accessToken) 200
+Assert-Status 'Oferta cerrada deja de ser pública' (Invoke-Api GET "/offers/$offerId") 404
+Assert-Status 'Cierre de sesión' (Invoke-Api POST '/auth/logout' @{ refreshToken = $worker.refreshToken }) 200, 204
+Assert-Status 'Refresh token revocado ya no sirve' (Invoke-Api POST '/auth/refresh' @{ refreshToken = $worker.refreshToken }) 401
+
+if ($VerifyPersistence) {
+    Write-Host "`n== Persistencia tras reiniciar el stack" -ForegroundColor Cyan
+    Invoke-Compose down
+    Invoke-Compose up -d
+    Wait-Api
+    $companyAfter = Invoke-Api POST '/auth/login' @{ phone = $companyPhone; password = $password }
+    Assert-Status 'La cuenta sigue existiendo tras reiniciar' $companyAfter 200
+    $ownOffers = Invoke-Api GET '/offers/mine' -Token $companyAfter.Body.accessToken
+    Assert-True 'La oferta y su estado se conservan tras reiniciar' (@($ownOffers.Body | Where-Object { $_.id -eq $offerId -and $_.status -eq 'CLOSED' }).Count -eq 1)
+    Assert-Status 'Un access token emitido antes del reinicio sigue siendo válido' (Invoke-Api GET '/me' -Token $company.accessToken) 200
+}
+
+Write-Host "`nResultado: $script:passed correctas, $script:failed fallidas" -ForegroundColor $(if ($script:failed) { 'Red' } else { 'Green' })
+if ($script:failed) { exit 1 }

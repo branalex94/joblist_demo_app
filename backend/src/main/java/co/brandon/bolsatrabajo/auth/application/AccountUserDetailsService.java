@@ -7,6 +7,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
@@ -23,6 +24,7 @@ public class AccountUserDetailsService implements UserDetailsService {
     }
 
     @Override
+    @Transactional
     public UserDetails loadUserByUsername(String phone) throws UsernameNotFoundException {
         var account = repository.findByPhone(phone)
                 .orElseThrow(() -> new UsernameNotFoundException("Invalid credentials"));

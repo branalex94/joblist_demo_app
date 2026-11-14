@@ -73,6 +73,8 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 | GET | `/admin/accounts` | Moderador o administrador | Listar cuentas y su estado |
 | PATCH | `/admin/accounts/{id}/suspension` | Moderador o administrador | Suspensión temporal (`suspendedUntil`) o permanente (`null`), con motivo |
 | PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo |
+| GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes |
+| PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER` |
 | GET, POST | `/admin/categories` | Administrador | Listar o crear categorías |
 | PATCH | `/admin/categories/{id}` | Administrador | Renombrar categoría |
 | PATCH | `/admin/categories/{id}/deactivate` | Administrador | Desactivar sin borrar referencias históricas |
@@ -94,5 +96,39 @@ La aplicación permite configurar `JPA_DDL_AUTO`; el valor inicial es `update` p
 3. En la raíz, ejecuta `docker compose up --build`.
 4. Abre `http://localhost:4200`; la aplicación usa el proxy `/api` de Nginx. La API directa responde en `http://localhost:8080/api/public/health`.
 5. `docker compose down` apaga los servicios y conserva los datos. `docker compose up -d` vuelve a iniciarlos con los volúmenes existentes.
+
+### Códigos de verificación en local
+
+El perfil `local` no envía SMS: `LocalPhoneVerificationSender` escribe el código en el log del backend (nivel `DEBUG`, habilitado en `application-local.properties`). Con Docker Compose:
+
+```powershell
+docker compose logs backend | Select-String "Local verification code"
+```
+
+### Cuenta administradora local
+
+**Solo para el perfil `local`.** No existe aún un mecanismo de alta del primer administrador en producción; se define en el change `bootstrap-platform-admin`.
+
+1. Registra una cuenta y verifica su teléfono (desde `http://localhost:4200/register` o con `POST /auth/register` y `POST /auth/verify-phone`).
+2. Promuévela a `ADMIN` con el teléfono exactamente como se registró:
+
+   ```powershell
+   docker compose exec db psql -U postgres -d bolsa_trabajo -c "INSERT INTO account_roles (account_id, role) SELECT id, 'ADMIN' FROM user_accounts u WHERE u.phone = '+573001234567' AND u.phone_verified AND u.status = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id = u.id AND r.role = 'ADMIN');"
+   ```
+
+   Usa `'MODERATOR'` en lugar de `'ADMIN'` para crear un moderador. Si cambiaste `DB_USERNAME` o `DB_NAME` en `.env`, ajusta `-U` y `-d`. La salida `INSERT 0 1` confirma el cambio; `INSERT 0 0` indica que el teléfono no existe, no está verificado o ya era administrador.
+3. Inicia sesión de nuevo o renueva la sesión con `POST /auth/refresh`: los roles viajan en el access token y solo se actualizan al emitir uno nuevo.
+
+### Prueba de extremo a extremo de la API
+
+`scripts/e2e-api.ps1` recorre contra el stack local los flujos de registro, verificación, publicación, moderación, verificación de empresa, postulación, revelación de contacto, reportes, suspensión, apelación y cierre de sesión, con casos permitidos y denegados. Crea cuentas nuevas en cada ejecución (no modifica datos existentes) y aplica el procedimiento de cuenta administradora local descrito arriba.
+
+```powershell
+docker compose up -d --build
+.\scripts\e2e-api.ps1                     # flujos de la API
+.\scripts\e2e-api.ps1 -VerifyPersistence  # además reinicia el stack y comprueba que los datos se conservan
+```
+
+Termina con código `0` si todas las comprobaciones pasan. Si cambiaste `DB_USERNAME` o `DB_NAME`, usa `-DbUser` y `-DbName`.
 
 Para ejecutar las aplicaciones con herramientas locales, consulta [backend/README.md](../backend/README.md) y [frontend/README.md](../frontend/README.md). Las pruebas se ejecutan con `backend/mvnw.cmd test` y `cd frontend; npm test -- --watch=false --browsers=ChromeHeadless`.

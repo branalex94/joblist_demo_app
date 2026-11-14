@@ -1,0 +1,83 @@
+package co.brandon.bolsatrabajo.auth;
+
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import co.brandon.bolsatrabajo.auth.api.AdminAccountController;
+import co.brandon.bolsatrabajo.auth.application.AccountAdministrationService;
+import co.brandon.bolsatrabajo.auth.domain.AccountRole;
+import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
+import co.brandon.bolsatrabajo.auth.domain.UserAccount;
+import co.brandon.bolsatrabajo.auth.dto.AccountManagementResponse;
+import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
+import co.brandon.bolsatrabajo.security.ClockConfig;
+import co.brandon.bolsatrabajo.security.JwtAuthFilter;
+import co.brandon.bolsatrabajo.security.JwtService;
+import co.brandon.bolsatrabajo.security.LocalRsaKeyConfig;
+import co.brandon.bolsatrabajo.security.SecurityErrorWriter;
+import co.brandon.bolsatrabajo.security.WebSecurityConfig;
+
+@WebMvcTest(AdminAccountController.class)
+@Import({WebSecurityConfig.class, JwtAuthFilter.class, SecurityErrorWriter.class,
+        JwtService.class, ClockConfig.class, LocalRsaKeyConfig.class})
+@ActiveProfiles("local")
+class AdminAccountControllerTest {
+    @MockitoBean private UserAccountRepository accounts;
+    @MockitoBean private AccountAdministrationService administration;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JwtService jwtService;
+
+    @BeforeEach
+    void activeAccountForSignedRequests() {
+        UserAccount account = org.mockito.Mockito.mock(UserAccount.class);
+        when(account.getStatus()).thenReturn(AccountStatus.ACTIVE);
+        when(accounts.findById(123L)).thenReturn(Optional.of(account));
+    }
+
+    @Test
+    void anonymousRequestIsRejected() throws Exception {
+        mockMvc.perform(get("/api/admin/accounts")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(administration);
+    }
+
+    @Test
+    void regularUserAndEmployerCannotListAccounts() throws Exception {
+        for (String role : List.of("USER", "EMPLOYER")) {
+            mockMvc.perform(get("/api/admin/accounts").header("Authorization", bearer(role)))
+                    .andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(administration);
+    }
+
+    @Test
+    void moderatorAndAdminCanListAccounts() throws Exception {
+        when(administration.all()).thenReturn(List.of(new AccountManagementResponse(7L, "Ana Torres",
+                "+573001234567", true, AccountStatus.ACTIVE, Set.of(AccountRole.USER), null, null)));
+        for (String role : List.of("MODERATOR", "ADMIN")) {
+            mockMvc.perform(get("/api/admin/accounts").header("Authorization", bearer(role)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[0].id").value(7))
+                    .andExpect(jsonPath("$[0].status").value("ACTIVE"));
+        }
+    }
+
+    private String bearer(String role) {
+        return "Bearer " + jwtService.createAccessToken("123", List.of(role));
+    }
+}

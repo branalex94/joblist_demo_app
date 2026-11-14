@@ -18,7 +18,15 @@ El sistema SHALL permitir que moderadores revisen, aprueben, rechacen, oculten, 
 - **THEN** el sistema registra el motivo y lo comunica al autor
 
 ### Requirement: Revisión preventiva
-El sistema SHALL poder marcar para revisión publicaciones reportadas, primeras publicaciones, publicaciones editadas, contenido que coincida con reglas de palabras sensibles y publicaciones de categorías que requieran control adicional.
+El sistema SHALL someter a revisión previa las publicaciones nuevas y las publicaciones activas o inactivas que su autor edite, y SHALL marcar para revisión las publicaciones que alcancen el umbral de reportes.
+
+#### Scenario: Publicación nueva
+- **WHEN** un autor habilitado crea una publicación
+- **THEN** el sistema la deja pendiente de revisión y no la muestra públicamente hasta que sea aprobada
+
+#### Scenario: Publicación editada
+- **WHEN** el autor edita una publicación activa o inactiva
+- **THEN** el sistema la devuelve a revisión pendiente
 
 #### Scenario: Publicación marcada
 - **WHEN** una publicación cumple un criterio de revisión

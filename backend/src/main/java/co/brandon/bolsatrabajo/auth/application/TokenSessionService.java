@@ -84,7 +84,7 @@ public class TokenSessionService {
             repository.revokeAllBySubject(current.getSubject());
             throw new InvalidRefreshTokenException();
         }
-        var account = accounts.findById(accountId).orElse(null);
+        var account = accounts.findWithRolesById(accountId).orElse(null);
         if (account != null && account.restoreExpiredSuspension(now)) accounts.save(account);
         if (account == null || account.getStatus() != AccountStatus.ACTIVE || !account.isPhoneVerified()) {
             repository.revokeAllBySubject(current.getSubject());
