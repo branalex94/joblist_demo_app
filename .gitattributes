@@ -1,0 +1,3 @@
+# Los scripts de operación se ejecutan con psql, incluso dentro de contenedores Linux:
+# un CR al final de una línea de meta-comandos se leería como parte del argumento.
+ops/sql/*.sql text eol=lf
