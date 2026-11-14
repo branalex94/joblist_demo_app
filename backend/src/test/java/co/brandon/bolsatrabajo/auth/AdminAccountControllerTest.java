@@ -26,6 +26,7 @@ import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.dto.AccountManagementResponse;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
+import co.brandon.bolsatrabajo.common.error.ApiErrorFactory;
 import co.brandon.bolsatrabajo.security.ClockConfig;
 import co.brandon.bolsatrabajo.security.JwtAuthFilter;
 import co.brandon.bolsatrabajo.security.JwtService;
@@ -34,7 +35,7 @@ import co.brandon.bolsatrabajo.security.SecurityErrorWriter;
 import co.brandon.bolsatrabajo.security.WebSecurityConfig;
 
 @WebMvcTest(AdminAccountController.class)
-@Import({WebSecurityConfig.class, JwtAuthFilter.class, SecurityErrorWriter.class,
+@Import({WebSecurityConfig.class, JwtAuthFilter.class, SecurityErrorWriter.class, ApiErrorFactory.class,
         JwtService.class, ClockConfig.class, LocalRsaKeyConfig.class})
 @ActiveProfiles("local")
 class AdminAccountControllerTest {

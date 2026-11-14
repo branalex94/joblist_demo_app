@@ -21,10 +21,11 @@ import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import java.util.List;
 
+import co.brandon.bolsatrabajo.common.error.ApiErrorFactory;
 import co.brandon.bolsatrabajo.publicapi.PublicHealthController;
 
 @WebMvcTest(PublicHealthController.class)
-@Import({WebSecurityConfig.class, JwtAuthFilter.class, SecurityErrorWriter.class,
+@Import({WebSecurityConfig.class, JwtAuthFilter.class, SecurityErrorWriter.class, ApiErrorFactory.class,
         JwtService.class, ClockConfig.class, LocalRsaKeyConfig.class})
 @ActiveProfiles("local")
 class WebSecurityConfigTest {
@@ -46,8 +47,15 @@ class WebSecurityConfigTest {
     void apiRequiresAuthenticationByDefaultAndReturnsJson401() throws Exception {
         mockMvc.perform(get("/api/me"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(content().contentTypeCompatibleWith("application/json"))
-                .andExpect(jsonPath("$.message").value("Authentication required"));
+                .andExpect(content().contentType("application/json;charset=UTF-8"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("Unauthorized"))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"))
+                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.path").value("/api/me"))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(jsonPath("$.details").isArray())
+                .andExpect(jsonPath("$.details").isEmpty());
     }
 
     @Test
@@ -55,7 +63,7 @@ class WebSecurityConfigTest {
         mockMvc.perform(get("/api/admin/moderation")
                         .header("Authorization", "Bearer " + jwtService.createAccessToken("123")))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message").value("Access denied"));
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         mockMvc.perform(get("/api/admin/categories")
                         .header("Authorization", "Bearer " + jwtService.createAccessToken("123", List.of("USER"))))
                 .andExpect(status().isForbidden());
@@ -101,13 +109,13 @@ class WebSecurityConfigTest {
     void privateOfferAndApplicationEndpointsRequireAuthentication() throws Exception {
         mockMvc.perform(get("/api/offers/90/applications"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Authentication required"));
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         mockMvc.perform(get("/api/applications/mine"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Authentication required"));
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
         mockMvc.perform(get("/api/offers/mine"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value("Authentication required"));
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     @Test
