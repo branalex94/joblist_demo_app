@@ -99,11 +99,13 @@ El esquema lo crean las migraciones de Flyway (`backend/src/main/resources/db/mi
 
 ### Códigos de verificación en local
 
-El perfil `local` no envía SMS: `LocalPhoneVerificationSender` escribe el código en el log del backend (nivel `DEBUG`, habilitado en `application-local.properties`). Con Docker Compose:
+El backend no envía SMS todavía. El canal de entrega se elige con `app.verification.sender` (variable `APP_VERIFICATION_SENDER`); el único valor disponible es `log`, que escribe en el log del backend, a nivel `INFO`, una línea `VERIFICATION_CODE phone=<teléfono> code=<código>`. El perfil `local` lo selecciona en `application-local.properties`, así que en desarrollo no hace falta configurar nada. Con Docker Compose:
 
 ```powershell
-docker compose logs backend | Select-String "Local verification code"
+docker compose logs backend | Select-String "VERIFICATION_CODE"
 ```
+
+Fuera del perfil `local` la variable es obligatoria; sin ella el backend no inicia. El procedimiento para entregar los códigos a mano en un despliegue está en [deploy-render.md](deploy-render.md).
 
 ### Cuenta administradora local
 

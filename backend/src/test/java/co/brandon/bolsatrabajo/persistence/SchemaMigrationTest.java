@@ -17,17 +17,13 @@ import org.flywaydb.core.api.MigrationState;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.context.annotation.Bean;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-
-import co.brandon.bolsatrabajo.auth.application.PhoneVerificationSender;
 
 /**
  * Arranca la aplicación completa sobre un PostgreSQL vacío con un perfil distinto de {@code local}:
@@ -55,6 +51,7 @@ class SchemaMigrationTest {
         Path publicKey = writePem(directory.resolve("public_key.pem"), "PUBLIC KEY", keyPair.getPublic().getEncoded());
         registry.add("security.jwt.private-key-location", () -> privateKey.toUri().toString());
         registry.add("security.jwt.public-key-location", () -> publicKey.toUri().toString());
+        registry.add("app.verification.sender", () -> "log");
     }
 
     @Test
@@ -73,13 +70,5 @@ class SchemaMigrationTest {
         Files.writeString(path, "-----BEGIN " + type + "-----\n" + body + "\n-----END " + type + "-----\n");
         path.toFile().deleteOnExit();
         return path;
-    }
-
-    @TestConfiguration
-    static class NoSmsConfig {
-        @Bean
-        PhoneVerificationSender phoneVerificationSender() {
-            return (phone, code) -> { };
-        }
     }
 }
