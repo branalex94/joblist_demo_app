@@ -17,6 +17,6 @@
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Con un perfil distinto de `local` y sin `APP_VERIFICATION_SENDER`, iniciar el backend y verificar que falla con el mensaje que nombra la variable y los valores admitidos.
-- [ ] 3.2 Con `APP_VERIFICATION_SENDER=log` y el mismo perfil, iniciar el backend contra PostgreSQL, verificar la advertencia de arranque, registrar una cuenta, encontrar la línea `VERIFICATION_CODE` en el log y completar `POST /auth/verify-phone` con ese código.
-- [ ] 3.3 Ejecutar `openspec validate add-placeholder-verification-sender --strict` y la suite completa del backend; verificar que ambas pasan.
+- [x] 3.1 Con un perfil distinto de `local` y sin `APP_VERIFICATION_SENDER`, iniciar el backend y verificar que falla con el mensaje que nombra la variable y los valores admitidos.
+- [x] 3.2 Con `APP_VERIFICATION_SENDER=log` y el mismo perfil, iniciar el backend contra PostgreSQL, verificar la advertencia de arranque, registrar una cuenta, encontrar la línea `VERIFICATION_CODE` en el log y completar `POST /auth/verify-phone` con ese código.
+- [x] 3.3 Ejecutar `openspec validate add-placeholder-verification-sender --strict` y la suite completa del backend; verificar que ambas pasan.

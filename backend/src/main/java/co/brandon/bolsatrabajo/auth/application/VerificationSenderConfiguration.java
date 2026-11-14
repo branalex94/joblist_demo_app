@@ -33,8 +33,7 @@ public class VerificationSenderConfiguration {
         if (CHANNEL_LOG.equals(channel.trim())) {
             if (!localProfile) {
                 log.warn("Canal de verificación provisional '{}' activo: los códigos se escriben en el log "
-                        + "(prefijo {}) y NO se entregan automáticamente al usuario.",
-                        CHANNEL_LOG, LoggingPhoneVerificationSender.LOG_PREFIX);
+                        + "y NO se entregan automáticamente al usuario.", CHANNEL_LOG);
             }
             return new LoggingPhoneVerificationSender();
         }

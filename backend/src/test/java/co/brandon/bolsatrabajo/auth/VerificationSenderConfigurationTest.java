@@ -53,7 +53,8 @@ class VerificationSenderConfigurationTest {
     void warnsAtStartupWhenLogChannelIsUsedOutsideLocalProfile(CapturedOutput output) {
         VerificationSenderConfiguration.create("log", false);
 
-        assertThat(output.getOut()).contains("WARN").contains(WARNING).contains("VERIFICATION_CODE");
+        assertThat(output.getOut()).contains("WARN").contains(WARNING).contains("NO se entregan automáticamente")
+                .doesNotContain("VERIFICATION_CODE");
     }
 
     @Test
