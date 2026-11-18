@@ -14,4 +14,16 @@ export const authRoutes: Routes = [
     canActivate: [guestGuard],
     title: 'Crear cuenta',
   },
+  {
+    path: 'recovery',
+    loadComponent: () => import('./pages/recovery-request/recovery-request-page.component').then((module) => module.RecoveryRequestPageComponent),
+    canActivate: [guestGuard],
+    title: 'Recuperar contraseña',
+  },
+  {
+    path: 'recovery/confirm',
+    loadComponent: () => import('./pages/recovery-confirm/recovery-confirm-page.component').then((module) => module.RecoveryConfirmPageComponent),
+    canActivate: [guestGuard],
+    title: 'Nueva contraseña',
+  },
 ];

@@ -6,6 +6,10 @@ import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-s
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
 import { SessionService } from '../../../../core/auth/session.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
+import { LoginNavigationState } from '../../recovery.constants';
+
+/** Destino tras iniciar sesión sin ruta de origen: la lista pública de ofertas, hasta que exista el landing en `/`. */
+const DEFAULT_DESTINATION = '/offers';
 
 @Component({
   selector: 'app-login-page',
@@ -21,6 +25,9 @@ export class LoginPageComponent {
   private readonly route = inject(ActivatedRoute);
   readonly submitting = signal(false);
   readonly errorMessage = signal<string | null>(null);
+  /** Solo se muestra cuando se llega desde una recuperación exitosa; el estado de navegación no va en la URL. */
+  readonly passwordRecovered = signal(
+    ((this.router.getCurrentNavigation()?.extras.state ?? history.state ?? {}) as LoginNavigationState).passwordRecovered === true);
   readonly form = this.fb.group({
     phone: ['', [Validators.required, Validators.pattern(/^\+?[1-9]\d{7,14}$/)]],
     password: ['', [Validators.required, Validators.maxLength(72)]],
@@ -32,7 +39,7 @@ export class LoginPageComponent {
     this.submitting.set(true);
     this.session.login(this.form.getRawValue()).subscribe({
       next: () => {
-        const destination = this.route.snapshot.queryParamMap.get('returnUrl') || '/account';
+        const destination = this.route.snapshot.queryParamMap.get('returnUrl') || DEFAULT_DESTINATION;
         void this.router.navigateByUrl(destination);
       },
       error: (error: unknown) => {

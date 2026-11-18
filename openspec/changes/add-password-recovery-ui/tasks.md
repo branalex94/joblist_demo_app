@@ -20,9 +20,9 @@
 
 ## 4. Rutas e inicio de sesión
 
-- [ ] 4.1 Registrar `recovery` y `recovery/confirm` en `auth.routes.ts` con `loadComponent`, `canActivate: [guestGuard]` y títulos; verificar con una prueba de rutas (o el spec de las páginas) que un visitante con sesión es redirigido y uno sin sesión accede.
-- [ ] 4.2 En `login-page`: agregar el enlace «¿Olvidaste tu contraseña?» a `/recovery`; leer `passwordRecovered` del estado de navegación y mostrar el aviso de éxito con `role="status"` solo en esa llegada, que indique que la contraseña cambió y que se cerraron las sesiones en todos los dispositivos; verificar con `ng test --include=**/login-page.component.spec.ts`.
-- [ ] 4.3 En `login-page`: cambiar el destino por defecto de `/account` a `/offers`, conservando `returnUrl` con prioridad; verificar en `login-page.component.spec.ts` los casos sin `returnUrl` (navega a `/offers`) y con `returnUrl` (navega a esa ruta).
+- [x] 4.1 Registrar `recovery` y `recovery/confirm` en `auth.routes.ts` con `loadComponent`, `canActivate: [guestGuard]` y títulos; verificar con una prueba de rutas (o el spec de las páginas) que un visitante con sesión es redirigido y uno sin sesión accede.
+- [x] 4.2 En `login-page`: agregar el enlace «¿Olvidaste tu contraseña?» a `/recovery`; leer `passwordRecovered` del estado de navegación y mostrar el aviso de éxito con `role="status"` solo en esa llegada, que indique que la contraseña cambió y que se cerraron las sesiones en todos los dispositivos; verificar con `ng test --include=**/login-page.component.spec.ts`.
+- [x] 4.3 En `login-page`: cambiar el destino por defecto de `/account` a `/offers`, conservando `returnUrl` con prioridad; verificar en `login-page.component.spec.ts` los casos sin `returnUrl` (navega a `/offers`) y con `returnUrl` (navega a esa ruta).
 
 ## 5. Documentación
 
