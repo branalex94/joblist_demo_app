@@ -26,8 +26,8 @@
 
 ## 5. Documentación
 
-- [ ] 5.1 Actualizar `docs/ops-admin-recovery.md` (paso 4 del primer administrador): reemplazar la nota «hasta que `add-password-recovery-ui` esté desplegada…» por el uso de «¿Olvidaste tu contraseña?», y mencionar que quien ya tiene el código puede entrar directo a `/recovery/confirm`; verificar releyendo que el procedimiento no cite endpoints como vía principal.
-- [ ] 5.2 En `docs/orden-de-implementacion.md`: marcar el #1 como hecho al terminar y anotar en el #9 (`add-public-and-user-dashboards`) que debe mover el destino por defecto del login de `/offers` a `/`; verificar que ambas anotaciones aparecen y que el diagrama de olas sigue coherente.
+- [x] 5.1 Actualizar `docs/ops-admin-recovery.md` (paso 4 del primer administrador): reemplazar la nota «hasta que `add-password-recovery-ui` esté desplegada…» por el uso de «¿Olvidaste tu contraseña?», y mencionar que quien ya tiene el código puede entrar directo a `/recovery/confirm`; verificar releyendo que el procedimiento no cite endpoints como vía principal.
+- [x] 5.2 En `docs/orden-de-implementacion.md`: marcar el #1 como hecho al terminar y anotar en el #9 (`add-public-and-user-dashboards`) que debe mover el destino por defecto del login de `/offers` a `/`; verificar que ambas anotaciones aparecen y que el diagrama de olas sigue coherente.
 
 ## 6. Verificación
 

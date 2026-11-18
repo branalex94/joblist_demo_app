@@ -1,6 +1,6 @@
 # Orden de implementación de los changes
 
-Guía del orden natural en que conviene implementar los changes de OpenSpec de BolsaTrabajo. Parte de las dependencias que declaran los `proposal.md`, del código existente y de las decisiones tomadas hasta ahora. Fecha del análisis: 2026-11-14.
+Guía del orden natural en que conviene implementar los changes de OpenSpec de BolsaTrabajo. Parte de las dependencias que declaran los `proposal.md`, del código existente y de las decisiones tomadas hasta ahora. Fecha del análisis: 2026-11-14. Última actualización del estado: 2026-11-18.
 
 > **Qué está decidido y qué es sugerencia.** Las siguientes decisiones están confirmadas: el primer hito es un **piloto cerrado y funcional en Puerto Asís** (moderación manual); el proveedor de SMS real se pospone y el piloto usa el canal provisional por log; la recuperación de contraseña entra en el MVP porque es la vía del primer administrador; el MFA (TOTP) es solo para `ADMIN` y obligatorio antes de abrir al público; las sesiones de `ADMIN` y `MODERATOR` vencen a los 15 minutos de inactividad; y el **contrato de la API** (errores y respuestas uniformes) es **urgente** y obligatorio para endpoints existentes y nuevos: está declarado como regla en `openspec/config.yaml` y se resuelve en la Ola 0. El resto del orden es una propuesta basada en dependencias: puedes reordenar las olas, pero respeta las dependencias "duras" de la tabla de cada ola.
 
@@ -12,15 +12,18 @@ Guía del orden natural en que conviene implementar los changes de OpenSpec de B
 | `add-placeholder-verification-sender` | ✅ Archivado |
 | `bootstrap-platform-admin` | ✅ Implementado y archivado |
 | `standardize-api-errors` (U1) | ✅ Implementado y archivado (2026-11-18); creó el spec `api-contract` |
-| `standardize-api-responses` (U2) | 🔧 Implementado (backend, frontend, script de extremo a extremo y documentación); pendiente de archivar. Reemplaza el error plano de U1 por el sobre `ApiResponse<T>` |
-| Los otros 30 | 📝 Solo tienen `proposal.md`, incluidos los últimos creados: `harden-admin-sessions`, `add-admin-mfa-totp` y `fix-profile-search-without-query` |
+| `standardize-api-responses` (U2) | ✅ Implementado y archivado (2026-11-18). Reemplazó el error plano de U1 por el sobre `ApiResponse<T>`. **La Ola 0 está completa** |
+| `fix-profile-search-without-query` (U3) | ✅ Implementado y archivado (2026-11-18) |
+| `add-profile-search-ui` (#27) | ✅ Implementado y archivado (2026-11-18). Se hizo sin #6 ni #7: la búsqueda no ofrece contacto (solo se expone al postularse), así que esa dependencia dejó de aplicar |
+| `add-profile-search-filters` | ✅ Implementado y archivado (2026-11-18). Etiquetas en el perfil laboral y filtros por etiqueta en «Buscar trabajadores»; sincronizó `job-seeker-profiles` |
+| Los otros 28 | 📝 Solo tienen `proposal.md`, incluidos los últimos creados: `harden-admin-sessions` y `add-admin-mfa-totp`. **Siguiente: Ola 1** (`add-logout-ui`; `add-password-recovery-ui` está implementado y pendiente de archivar) |
 
 Un change con solo `proposal.md` necesita `/opsx:propose <nombre>` (genera specs, diseño y tareas) antes de `/opsx:apply <nombre>`.
 
 ## Vista general
 
 ```
-OLA 0  Contrato de la API (URGENTE, antes de construir mas pantallas)
+OLA 0  Contrato de la API  [COMPLETA]
  U1 standardize-api-errors --> U2 standardize-api-responses      U3 fix-profile-search-without-query
         |
         v
@@ -43,20 +46,22 @@ OLA 4  Sanciones                   OLA 5  Calidad de publicacion        OLA 6  A
         +---- HITO B: moderacion operativa +                                   +---- HITO C: abrir al publico
 
 OLA 7  Crecimiento (en cualquier momento tras el hito A, segun prioridad)
- profile-search-ui   admin-metrics   support-per-entity-deployment
+ admin-metrics   support-per-entity-deployment   (profile-search-ui: hecho)
 ```
 
 ## Hitos
 
 | Hito | Se alcanza al terminar | Qué permite |
 |---|---|---|
-| **A. Piloto funcional** | Olas 0, 1 y 2 (la Ola 0 va primero: cada pantalla nueva se construye sobre el contrato de la API) | Un grupo cerrado y conocido se registra, una empresa se verifica, publica, otras personas se postulan y se contactan por WhatsApp. El operador entrega los códigos a mano y modera con la interfaz actual. |
+| **A. Piloto funcional** | Olas 0 (✅ completa), 1 y 2 (la Ola 0 iba primero: cada pantalla nueva se construye sobre el contrato de la API) | Un grupo cerrado y conocido se registra, una empresa se verifica, publica, otras personas se postulan y se contactan por WhatsApp. El operador entrega los códigos a mano y modera con la interfaz actual. |
 | **B. Moderación operativa** | Olas 3 y 4 | Cualquier usuario reporta, las ofertas muy reportadas pasan a revisión, los avisos llegan al afectado y hay sanciones progresivas auditables. |
 | **C. Abrir al público** | Ola 6 (más las olas 3 a 5 recomendadas) | Códigos por SMS reales, MFA obligatorio para administradores y apelaciones para suspendidos sin sesión. |
 
 ---
 
-## Ola 0 · Contrato de la API (urgente)
+## Ola 0 · Contrato de la API ✅ completa
+
+Estado: U1, U2 y U3 están implementados y archivados (2026-11-18). El spec `api-contract` rige para todo endpoint nuevo o existente. Lo que sigue en esta sección se conserva como contexto de por qué se hizo primero.
 
 Objetivo: que toda respuesta del backend, de error o de éxito, tenga una forma única y predecible, de modo que el frontend no adivine nada. Una auditoría del backend en ejecución (2026-11-14) mostró que hoy no ocurre: los errores de servicios llegan sin mensaje, hay dos formas de cuerpo de error, la paginación expone la estructura interna de Spring y hay endpoints con códigos y cuerpos distintos para acciones equivalentes.
 
@@ -65,13 +70,13 @@ Objetivo: que toda respuesta del backend, de error o de éxito, tenga una forma 
 | # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
 |---|---|---|---|---|
 | U1 ✅ | `standardize-api-errors` | Ninguna | — | Archivado. Su cuerpo de error plano lo reemplaza el sobre de U2 |
-| U2 🔧 | `standardize-api-responses` | **U1 archivado** (el spec `api-contract` nace en U1) | — | Ninguna: todas las colecciones se paginan, las acciones de estado devuelven el recurso, las acciones sin resultado responden `200` con `data` nulo y la verificación de empresa responde `201` |
-| U3 | `fix-profile-search-without-query` | Ninguna | — | Ninguna |
+| U2 ✅ | `standardize-api-responses` | **U1 archivado** (el spec `api-contract` nace en U1) | — | Archivado. Todas las colecciones se paginan, las acciones de estado devuelven el recurso, las acciones sin resultado responden `200` con `data` nulo y la verificación de empresa responde `201` |
+| U3 ✅ | `fix-profile-search-without-query` | Ninguna | — | Archivado |
 
 Notas:
 - **U1 primero.** Define el cuerpo de error y el catálogo de códigos que usará todo lo demás; incluye el cambio del interceptor del frontend. Es la pieza con más impacto: hoy casi todo error de negocio se muestra como "Ocurrió un error al procesar la solicitud."
 - **U2 después de archivar U1.** Completa el spec `api-contract`: un sobre único `ApiResponse<T>` `{ data, code, msg, details, timestamp, path }` para éxito y error, con el estado solo en la cabecera; toda colección paginada; `201` al crear; acciones de estado que devuelven el recurso; acciones sin resultado con `200` y `data` nulo (no hay `204`); tipos coherentes; `id` y `roles` en `GET /me`.
-- **U3 es independiente y pequeño:** `GET /api/profiles` sin `q` responde 500 hoy. Puede hacerse en cualquier momento de la Ola 0 y debe estar antes de `add-profile-search-ui`.
+- **U3 era independiente y pequeño:** `GET /api/profiles` sin `q` respondía 500. Se corrigió antes de `add-profile-search-ui`.
 - **Efecto en los demás changes.** `add-password-recovery-ui` (códigos inválidos o vencidos), `add-report-ui` (409 y 400 con campos) y las demás pantallas deben leer `code` y `details` en lugar de adivinar por el estado HTTP. `add-admin-moderation-history-ui` debe usar el cuerpo de paginación de U2.
 - Backend y frontend se despliegan juntos: ambos cambios rompen la forma anterior, que solo consume este frontend.
 
@@ -82,12 +87,13 @@ Objetivo: que el operador pueda crear al primer administrador y que este pueda e
 | # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
 |---|---|---|---|---|
 | — | `bootstrap-platform-admin` ✅ archivado | `add-placeholder-verification-sender` ✅ | — | Quién es el operador técnico |
-| 1 | `add-password-recovery-ui` | Canal de entrega de códigos ✅ | `bootstrap-platform-admin`, **U1** (lee `code` en los errores de código inválido o vencido) | Ninguna |
+| 1 🔧 | `add-password-recovery-ui` | Canal de entrega de códigos ✅ | `bootstrap-platform-admin`, **U1** (lee `code` en los errores de código inválido o vencido) | Ninguna |
 | 2 | `add-logout-ui` | Ninguna | `add-public-and-user-dashboards` (layout) | Ninguna. Si el layout global no existe, el botón va temporalmente en `account-page` |
 | 3 | `harden-admin-sessions` | Ninguna | `bootstrap-platform-admin` | Tope absoluto (8 h), si `MODERATOR` lleva los mismos valores y el margen del token de acceso |
 
 Notas:
-- Sin el #1 el primer administrador solo puede entrar por la API. Despliégalo antes de crear al administrador en producción.
+- Sin el #1 el primer administrador solo puede entrar por la API. Despliégalo antes de crear al administrador en producción. Está implementado (pantallas `/recovery` y `/recovery/confirm`) y pendiente de archivar.
+- El #1 cambia el destino por defecto del login de `/account` a `/offers` (aplica a todos los inicios de sesión). Cuando el #9 cree el landing en `/`, debe mover ese destino a `/`.
 - El #3 agrega una columna a `refresh_tokens`: es una migración Flyway.
 
 ## Ola 2 · Flujo principal (hito A)
@@ -101,7 +107,7 @@ Objetivo: el recorrido registro → verificar empresa → publicar → postulars
 | 6 | `add-whatsapp-contact` | Ninguna | #5 | ¿`contactEmail` por oferta o en un perfil de empresa? |
 | 7 | `add-service-offer-contact` | **#6** (reutiliza `contact-channel`) | — | Límite diario de contactos revelados |
 | 8 | `add-offer-close-ui` | Ninguna | — | ¿Qué pasa con las postulaciones abiertas al cerrar? ¿Se puede cerrar una oferta `INACTIVE`? |
-| 9 | `add-public-and-user-dashboards` | #2 (el botón de cerrar sesión vive en su layout) | #4 a #8 | Qué muestra el dashboard público; si se conserva la guía de diseño. **Sugerido para que el MVP sea presentable:** hoy la ruta raíz muestra la guía de estilos |
+| 9 | `add-public-and-user-dashboards` | #2 (el botón de cerrar sesión vive en su layout) | #4 a #8 | Qué muestra el dashboard público; si se conserva la guía de diseño. **Sugerido para que el MVP sea presentable:** hoy la ruta raíz muestra la guía de estilos. **Debe mover el destino por defecto del login de `/offers` a `/`** (lo fijó el #1) |
 
 Notas:
 - **Orden peligroso:** si el #5 llega antes que el #4, nadie puede publicar ofertas `JOB`, porque nadie llega a `EMPLOYER`.
@@ -171,7 +177,7 @@ Pueden hacerse en cualquier momento después del hito A, según prioridad.
 
 | # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
 |---|---|---|---|---|
-| 27 | `add-profile-search-ui` | #6 y #7 (`contact-channel`), **U3** (sin él la búsqueda sin texto da 500) | #4, U2 (paginación estable) | Quiénes son los "usuarios autorizados"; si una empresa contacta sin postulación |
+| 27 ✅ | `add-profile-search-ui` | — (archivado) | — | Archivado el 2026-11-18. Decidido: cualquier usuario autenticado busca; la búsqueda no ofrece contacto (la iniciativa es siempre del trabajador); el nombre se recorta en el backend. Ya no depende de #6 ni #7 |
 | 28 | `add-admin-metrics` | Ninguna | Olas 3 y 4 (más datos) | Qué métricas son imprescindibles; si hay una versión pública; si se exporta a CSV |
 | 29 | `support-per-entity-deployment` | `bootstrap-platform-admin` ✅ | #23 (credenciales SMS por entidad), #9 (layout con marca), #24 (emisor y clave de MFA por entidad) | La marca se define por variables de entorno o desde la interfaz. **Adelántalo si ya hay una segunda entidad esperando** |
 
@@ -181,8 +187,8 @@ Pueden hacerse en cualquier momento después del hito A, según prioridad.
 
 ```
 standardize-api-errors --> standardize-api-responses      (el spec api-contract nace en el primero)
-fix-profile-search-without-query --> add-profile-search-ui
 standardize-api-errors / -responses --> (suave) toda pantalla nueva: leen code, details y el cuerpo paginado
+(hechos: fix-profile-search-without-query --> add-profile-search-ui --> add-profile-search-filters)
 
 add-placeholder-verification-sender (hecho)
    +--> bootstrap-platform-admin (hecho) --+--> add-admin-company-verification-ui --> clarify-publisher-eligibility
@@ -191,7 +197,6 @@ add-placeholder-verification-sender (hecho)
    +--> add-password-recovery-ui ----------+--> add-admin-mfa-totp
 
 add-whatsapp-contact --> add-service-offer-contact
-add-whatsapp-contact --> add-profile-search-ui
 add-logout-ui --> add-public-and-user-dashboards
 add-user-warnings --> add-automatic-temporary-suspension
 add-sms-verification-provider --> add-appeal-ui --> add-admin-appeals-ui
