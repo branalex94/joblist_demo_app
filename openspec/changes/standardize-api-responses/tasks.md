@@ -38,10 +38,10 @@
 
 ## 6. Postulaciones y perfiles (backend)
 
-- [ ] 6.1 Hacer que `JobApplicationController` devuelva `ApiResponse` (`apply` con 201, `updateStatus`, `contact`) y paginar `GET /api/applications/mine`; verificar con pruebas de contrato de cada forma y de `ALREADY_APPLIED` (409) y `APPLICATION_NOT_FOUND` (404)
-- [ ] 6.2 Paginar `GET /api/offers/{offerId}/applications` y adaptar `JobApplicationService` para consultar por `Pageable`; verificar con `JobApplicationServiceTest` actualizado y una prueba de contrato de la forma paginada y de una oferta ajena
-- [ ] 6.3 Hacer que `JobSeekerProfileController` devuelva `ApiResponse` (`search` con `PageResponse`, `me`, `save`); verificar con pruebas de contrato y con `JobSeekerProfileServiceTest`
-- [ ] 6.4 Documentar las respuestas y el orden de esos endpoints en `docs/api.md`; verificar que coinciden con las listas blancas del código
+- [x] 6.1 Hacer que `JobApplicationController` devuelva `ApiResponse` (`apply` con 201, `updateStatus`, `contact`) y paginar `GET /api/applications/mine`; verificar con pruebas de contrato de cada forma y de `ALREADY_APPLIED` (409) y `APPLICATION_NOT_FOUND` (404)
+- [x] 6.2 Paginar `GET /api/offers/{offerId}/applications` y adaptar `JobApplicationService` para consultar por `Pageable`; verificar con `JobApplicationServiceTest` actualizado y una prueba de contrato de la forma paginada y de una oferta ajena
+- [x] 6.3 Hacer que `JobSeekerProfileController` devuelva `ApiResponse` (`search` con `PageResponse`, `me`, `save`); verificar con pruebas de contrato y con `JobSeekerProfileServiceTest`
+- [x] 6.4 Documentar las respuestas y el orden de esos endpoints en `docs/api.md`; verificar que coinciden con las listas blancas del código
 
 ## 7. Moderación, reportes y apelaciones (backend)
 

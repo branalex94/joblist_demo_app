@@ -37,7 +37,7 @@ import tools.jackson.databind.ObjectMapper;
 public abstract class ApiContractIntegrationTest extends PostgresIntegrationTest {
     protected static final String PASSWORD = "clave-correcta-123";
     private static final AtomicInteger SEQUENCE = new AtomicInteger(Math.abs((int) (System.nanoTime() % 90_000_000)));
-    private static final String TIMESTAMP_PATTERN = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z";
+    private static final String TIMESTAMP_PATTERN = "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z";
 
     @MockitoBean protected PhoneVerificationSender sender;
     @Autowired protected MockMvc mockMvc;

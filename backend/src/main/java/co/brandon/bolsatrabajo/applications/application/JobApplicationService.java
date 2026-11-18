@@ -1,16 +1,16 @@
 package co.brandon.bolsatrabajo.applications.application;
 
 import java.time.Clock;
-import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import co.brandon.bolsatrabajo.common.error.ApiException;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.applications.domain.JobApplication;
-import co.brandon.bolsatrabajo.applications.dto.ApplicationResponse;
 import co.brandon.bolsatrabajo.applications.dto.ApplicantApplicationResponse;
 import co.brandon.bolsatrabajo.applications.dto.ApplicantContactResponse;
 import co.brandon.bolsatrabajo.applications.dto.CreateApplicationRequest;
@@ -44,7 +44,7 @@ public class JobApplicationService {
     }
 
     @Transactional
-    public ApplicationResponse apply(String subject, CreateApplicationRequest request) {
+    public ApplicantApplicationResponse apply(String subject, CreateApplicationRequest request) {
         UserAccount applicant = findApplicant(subject);
         if (applicant.getStatus() != AccountStatus.ACTIVE || !applicant.isPhoneVerified()) {
             throw new ApiException(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_APPLY);
@@ -70,20 +70,20 @@ public class JobApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public List<ApplicantApplicationResponse> ownApplications(String subject) {
+    public Page<ApplicantApplicationResponse> ownApplications(String subject, Pageable pageable) {
         UserAccount applicant = findApplicant(subject);
-        return applications.findAllByApplicant_IdOrderByAppliedAtDesc(applicant.getId()).stream()
-                .map(JobApplicationService::applicantResponse).toList();
+        return applications.findAllByApplicant_Id(applicant.getId(), pageable)
+                .map(JobApplicationService::response);
     }
 
     @Transactional(readOnly = true)
-    public List<EmployerApplicationResponse> applicationsForOffer(String subject, long offerId) {
+    public Page<EmployerApplicationResponse> applicationsForOffer(String subject, long offerId, Pageable pageable) {
         UserAccount owner = findApplicant(subject);
         offers.findByIdAndAuthor_Id(offerId, owner.getId())
                 .orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND));
         boolean contactAvailable = isVerifiedEmployer(owner);
-        return applications.findAllByOffer_IdAndOffer_Author_IdOrderByAppliedAtDesc(offerId, owner.getId()).stream()
-                .map(application -> employerResponse(application, contactAvailable)).toList();
+        return applications.findAllByOffer_IdAndOffer_Author_Id(offerId, owner.getId(), pageable)
+                .map(application -> employerResponse(application, contactAvailable));
     }
 
     @Transactional
@@ -121,12 +121,8 @@ public class JobApplicationService {
         }
     }
 
-    private static ApplicationResponse response(JobApplication application) {
-        return new ApplicationResponse(application.getId(), application.getOffer().getId(),
-                application.getOffer().getTitle(), application.getStatus(), application.getAppliedAt());
-    }
-
-    private static ApplicantApplicationResponse applicantResponse(JobApplication application) {
+    /** La postulación tal como la ve quien la hizo; es el mismo objeto al crearla y al consultarla. */
+    private static ApplicantApplicationResponse response(JobApplication application) {
         return new ApplicantApplicationResponse(application.getId(), application.getOffer().getId(),
                 application.getOffer().getTitle(), application.getStatus(), application.getAppliedAt());
     }

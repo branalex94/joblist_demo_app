@@ -18,6 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
@@ -99,6 +102,26 @@ class JobApplicationServiceTest {
     }
 
     @Test
+    void ownApplicationsArePagedByTheRepositoryForTheApplicantOnly() {
+        UserAccount applicant = account(11L, true);
+        JobApplication application = new JobApplication(activeOffer(90L, account(22L, true)), applicant, NOW);
+        ReflectionTestUtils.setField(application, "id", 101L);
+        Pageable pageable = PageRequest.of(1, 5);
+        when(accounts.findById(11L)).thenReturn(Optional.of(applicant));
+        when(applications.findAllByApplicant_Id(11L, pageable))
+                .thenReturn(new PageImpl<>(java.util.List.of(application), pageable, 6));
+
+        var page = service.ownApplications("11", pageable);
+
+        assertThat(page.getTotalElements()).isEqualTo(6);
+        assertThat(page.getNumber()).isEqualTo(1);
+        assertThat(page.getContent()).singleElement().satisfies(item -> {
+            assertThat(item.id()).isEqualTo(101L);
+            assertThat(item.offerId()).isEqualTo(90L);
+        });
+    }
+
+    @Test
     void offerOwnerCanReviewApplicationsButAnotherAccountCannotReadThem() {
         UserAccount owner = account(22L, true);
         UserAccount applicant = account(11L, true);
@@ -110,10 +133,13 @@ class JobApplicationServiceTest {
         when(accounts.findById(22L)).thenReturn(Optional.of(owner));
         when(companyVerifications.findByAccount_Id(22L)).thenReturn(Optional.of(verifiedCompany));
         when(offers.findByIdAndAuthor_Id(90L, 22L)).thenReturn(Optional.of(offer));
-        when(applications.findAllByOffer_IdAndOffer_Author_IdOrderByAppliedAtDesc(90L, 22L))
-                .thenReturn(java.util.List.of(application));
+        Pageable pageable = PageRequest.of(0, 20);
+        when(applications.findAllByOffer_IdAndOffer_Author_Id(90L, 22L, pageable))
+                .thenReturn(new PageImpl<>(java.util.List.of(application), pageable, 1));
 
-        var result = service.applicationsForOffer("22", 90L);
+        var page = service.applicationsForOffer("22", 90L, pageable);
+        var result = page.getContent();
+        assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(result).hasSize(1);
         assertThat(result.get(0).applicantName()).isEqualTo("Ana Torres");
         assertThat(result.get(0).contactAvailable()).isTrue();
@@ -122,9 +148,9 @@ class JobApplicationServiceTest {
 
         when(accounts.findById(33L)).thenReturn(Optional.of(account(33L, true)));
         when(offers.findByIdAndAuthor_Id(90L, 33L)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> service.applicationsForOffer("33", 90L))
+        assertThatThrownBy(() -> service.applicationsForOffer("33", 90L, pageable))
                 .satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_NOT_FOUND));
-        verify(applications, never()).findAllByOffer_IdAndOffer_Author_IdOrderByAppliedAtDesc(90L, 33L);
+        verify(applications, never()).findAllByOffer_IdAndOffer_Author_Id(90L, 33L, pageable);
     }
 
     @Test

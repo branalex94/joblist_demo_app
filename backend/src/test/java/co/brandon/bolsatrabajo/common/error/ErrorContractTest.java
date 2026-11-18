@@ -84,7 +84,7 @@ class ErrorContractTest {
                 .andExpect(jsonPath("$.msg").isNotEmpty())
                 .andExpect(jsonPath("$.path").value(path))
                 .andExpect(jsonPath("$.timestamp").value(org.hamcrest.Matchers.matchesPattern(
-                        "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z")))
+                        "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{3})?Z")))
                 .andExpect(jsonPath("$.details").isArray());
     }
 

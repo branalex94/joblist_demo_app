@@ -1,7 +1,9 @@
 package co.brandon.bolsatrabajo.profiles.api;
 
-import org.springframework.data.domain.Page;
+import java.util.Set;
+
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -10,36 +12,43 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import co.brandon.bolsatrabajo.common.web.ApiResponse;
+import co.brandon.bolsatrabajo.common.web.PageRequests;
+import co.brandon.bolsatrabajo.common.web.PageResponse;
 import co.brandon.bolsatrabajo.profiles.application.JobSeekerProfileService;
 import co.brandon.bolsatrabajo.profiles.dto.JobSeekerProfileResponse;
 import co.brandon.bolsatrabajo.profiles.dto.PublicJobSeekerProfileResponse;
 import co.brandon.bolsatrabajo.profiles.dto.SaveJobSeekerProfileRequest;
-import co.brandon.bolsatrabajo.common.web.SortWhitelist;
 import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/profiles")
 public class JobSeekerProfileController {
     /** Propiedades por las que se puede ordenar la búsqueda de perfiles. */
-    static final java.util.Set<String> SORTABLE = java.util.Set.of("updatedAt");
+    static final Set<String> SORTABLE = Set.of("updatedAt");
 
     private final JobSeekerProfileService profiles;
 
-    public JobSeekerProfileController(JobSeekerProfileService profiles) { this.profiles = profiles; }
+    public JobSeekerProfileController(JobSeekerProfileService profiles) {
+        this.profiles = profiles;
+    }
 
     @GetMapping
-    public Page<PublicJobSeekerProfileResponse> search(@RequestParam(required = false) String q, Pageable pageable) {
-        return profiles.search(q, SortWhitelist.require(pageable, SORTABLE));
+    public ApiResponse<PageResponse<PublicJobSeekerProfileResponse>> search(
+            @RequestParam(required = false) String q, Pageable pageable) {
+        // La consulta ya ordena por actualización descendente; aquí solo se garantiza el desempate por id.
+        return ApiResponse.ok(PageResponse.of(
+                profiles.search(q, PageRequests.resolve(pageable, Sort.by("id"), SORTABLE))));
     }
 
     @GetMapping("/me")
-    public JobSeekerProfileResponse me(Authentication authentication) {
-        return profiles.ownProfile(authentication.getName());
+    public ApiResponse<JobSeekerProfileResponse> me(Authentication authentication) {
+        return ApiResponse.ok(profiles.ownProfile(authentication.getName()));
     }
 
     @PutMapping("/me")
-    public JobSeekerProfileResponse save(Authentication authentication,
+    public ApiResponse<JobSeekerProfileResponse> save(Authentication authentication,
             @Valid @RequestBody SaveJobSeekerProfileRequest request) {
-        return profiles.save(authentication.getName(), request);
+        return ApiResponse.ok(profiles.save(authentication.getName(), request));
     }
 }

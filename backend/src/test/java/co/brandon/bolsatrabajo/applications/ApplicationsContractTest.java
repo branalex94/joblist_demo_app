@@ -1,0 +1,226 @@
+package co.brandon.bolsatrabajo.applications;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+
+import org.junit.jupiter.api.Test;
+
+import co.brandon.bolsatrabajo.ApiContractIntegrationTest;
+import tools.jackson.databind.JsonNode;
+
+/** Contrato de postulaciones y perfiles laborales: éxito, creación, paginación y errores. */
+class ApplicationsContractTest extends ApiContractIntegrationTest {
+    /** Una oferta activa de una empresa verificada, con su administrador para operar sobre ella. */
+    private record Scenario(String admin, String employer, long offerId) {}
+
+    private Scenario activeOffer() throws Exception {
+        String admin = adminToken();
+        long categoryId = dataOf(json(post("/api/admin/categories"), admin, """
+                {"name":"Categoría postulación %d"}""".formatted(System.nanoTime() % 1_000_000))).get("id").asLong();
+        categoryIds.add(categoryId);
+        String employerPhone = verifiedAccount();
+        String employer = tokenOf(employerPhone);
+        long offerId = dataOf(json(post("/api/offers"), employer, """
+                {"type":"JOB","categoryId":%d,"title":"Oferta de postulación","description":"Descripción",
+                 "responsibilities":"Responsabilidades","municipality":"Puerto Asís","salaryMin":null,
+                 "salaryMax":null,"address":null}""".formatted(categoryId))).get("id").asLong();
+        json(patch("/api/admin/offers/" + offerId + "/review"), admin, """
+                {"approved":true,"reason":"Cumple las reglas"}""");
+        return new Scenario(admin, employer, offerId);
+    }
+
+    /** Verifica la empresa de {@code employer} para que pueda ver el contacto de los postulantes. */
+    private String verifiedCompanyToken(Scenario scenario) throws Exception {
+        long verificationId = dataOf(json(post("/api/me/company-verification"), scenario.employer(), """
+                {"companyName":"Empresa contrato","taxId":"900123456-7"}""")).get("id").asLong();
+        json(patch("/api/admin/company-verifications/" + verificationId), scenario.admin(), """
+                {"approved":true,"reason":"Documentos válidos"}""");
+        return scenario.employer();
+    }
+
+    private JsonNode apply(String token, long offerId) throws Exception {
+        return dataOf(json(post("/api/applications"), token, """
+                {"offerId":%d}""".formatted(offerId)));
+    }
+
+    // ---- postulaciones ------------------------------------------------------------------------------------
+
+    @Test
+    void applyingIs201WithTheApplication() throws Exception {
+        Scenario scenario = activeOffer();
+        String applicant = tokenOf(verifiedAccount());
+
+        expectOk(json(post("/api/applications"), applicant, """
+                {"offerId":%d}""".formatted(scenario.offerId())), 201, "/api/applications")
+                .andExpect(jsonPath("$.data.id").isNumber())
+                .andExpect(jsonPath("$.data.offerId").value(scenario.offerId()))
+                .andExpect(jsonPath("$.data.offerTitle").value("Oferta de postulación"))
+                .andExpect(jsonPath("$.data.status").value("SUBMITTED"))
+                .andExpect(jsonPath("$.data.appliedAt").isNotEmpty());
+    }
+
+    @Test
+    void creationAndOwnListingReturnTheSameFields() throws Exception {
+        Scenario scenario = activeOffer();
+        String applicant = tokenOf(verifiedAccount());
+        JsonNode created = apply(applicant, scenario.offerId());
+
+        JsonNode listed = dataOf(send(get("/api/applications/mine"), applicant)).get("content").get(0);
+
+        assertThat(created.propertyNames()).containsExactlyElementsOf(listed.propertyNames());
+        assertThat(created.get("id")).isEqualTo(listed.get("id"));
+    }
+
+    @Test
+    void applicationErrorsUseTheEnvelopeWithTheirCatalogCode() throws Exception {
+        Scenario scenario = activeOffer();
+        String applicant = tokenOf(verifiedAccount());
+        apply(applicant, scenario.offerId());
+
+        expectError(json(post("/api/applications"), applicant, """
+                {"offerId":%d}""".formatted(scenario.offerId())), 409, "ALREADY_APPLIED", "/api/applications");
+        expectError(json(post("/api/applications"), scenario.employer(), """
+                {"offerId":%d}""".formatted(scenario.offerId())), 409, "CANNOT_APPLY_TO_OWN_OFFER",
+                "/api/applications");
+        expectError(json(post("/api/applications"), applicant, """
+                {"offerId":999999999}"""), 404, "OFFER_NOT_FOUND", "/api/applications");
+        expectError(json(post("/api/applications"), applicant, "{}"), 400, "VALIDATION_FAILED",
+                "/api/applications");
+    }
+
+    @Test
+    void ownApplicationsArePaginatedAndRejectInvalidSort() throws Exception {
+        Scenario first = activeOffer();
+        Scenario second = activeOffer();
+        String applicant = tokenOf(verifiedAccount());
+        long firstApplication = apply(applicant, first.offerId()).get("id").asLong();
+        long secondApplication = apply(applicant, second.offerId()).get("id").asLong();
+
+        expectOk(send(get("/api/applications/mine?size=1"), applicant), 200, "/api/applications/mine")
+                .andExpect(jsonPath("$.data.content.length()").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(secondApplication))
+                .andExpect(jsonPath("$.data.page.totalElements").value(2))
+                .andExpect(jsonPath("$.data.page.totalPages").value(2))
+                .andExpect(jsonPath("$.data.pageable").doesNotExist());
+        expectOk(send(get("/api/applications/mine?size=1&page=1"), applicant), 200, "/api/applications/mine")
+                .andExpect(jsonPath("$.data.content[0].id").value(firstApplication));
+        expectError(send(get("/api/applications/mine?sort=applicant"), applicant), 400, "INVALID_PARAMETER",
+                "/api/applications/mine");
+    }
+
+    @Test
+    void anEmptyOwnListIsAnEmptyPageWith200() throws Exception {
+        expectOk(send(get("/api/applications/mine"), tokenOf(verifiedAccount())), 200, "/api/applications/mine")
+                .andExpect(jsonPath("$.data.content").isEmpty())
+                .andExpect(jsonPath("$.data.page.totalElements").value(0));
+    }
+
+    // ---- empresa titular ----------------------------------------------------------------------------------
+
+    @Test
+    void theOwnerSeesApplicantsPaginatedAndWithoutPhones() throws Exception {
+        Scenario scenario = activeOffer();
+        apply(tokenOf(verifiedAccount()), scenario.offerId());
+        apply(tokenOf(verifiedAccount()), scenario.offerId());
+        String path = "/api/offers/" + scenario.offerId() + "/applications";
+
+        expectOk(send(get(path + "?size=1"), scenario.employer()), 200, path)
+                .andExpect(jsonPath("$.data.content.length()").value(1))
+                .andExpect(jsonPath("$.data.content[0].applicantName").value("Ana Torres"))
+                .andExpect(jsonPath("$.data.content[0].contactAvailable").value(false))
+                .andExpect(jsonPath("$.data.content[0].phone").doesNotExist())
+                .andExpect(jsonPath("$.data.page.totalElements").value(2));
+    }
+
+    @Test
+    void anotherAccountCannotListApplicantsOfSomeoneElsesOffer() throws Exception {
+        Scenario scenario = activeOffer();
+        String path = "/api/offers/" + scenario.offerId() + "/applications";
+
+        expectError(send(get(path), tokenOf(verifiedAccount())), 404, "OFFER_NOT_FOUND", path);
+    }
+
+    @Test
+    void updatingTheStatusReturnsTheApplicationAndAnInvalidTransitionIs409() throws Exception {
+        Scenario scenario = activeOffer();
+        long applicationId = apply(tokenOf(verifiedAccount()), scenario.offerId()).get("id").asLong();
+        String path = "/api/applications/" + applicationId + "/status";
+
+        expectOk(json(patch(path), scenario.employer(), """
+                {"status":"IN_REVIEW"}"""), 200, path)
+                .andExpect(jsonPath("$.data.id").value(applicationId))
+                .andExpect(jsonPath("$.data.status").value("IN_REVIEW"))
+                .andExpect(jsonPath("$.data.applicantName").value("Ana Torres"));
+        expectError(json(patch(path), scenario.employer(), """
+                {"status":"SUBMITTED"}"""), 409, "APPLICATION_STATUS_INVALID", path);
+        expectError(json(patch("/api/applications/999999999/status"), scenario.employer(), """
+                {"status":"ACCEPTED"}"""), 404, "APPLICATION_NOT_FOUND", "/api/applications/999999999/status");
+    }
+
+    @Test
+    void contactIsRevealedOnlyToAVerifiedCompany() throws Exception {
+        Scenario scenario = activeOffer();
+        long applicationId = apply(tokenOf(verifiedAccount()), scenario.offerId()).get("id").asLong();
+        String path = "/api/applications/" + applicationId + "/contact";
+
+        expectError(send(get(path), scenario.employer()), 403, "VERIFIED_COMPANY_REQUIRED", path);
+
+        String verified = verifiedCompanyToken(scenario);
+        expectOk(send(get(path), verified), 200, path)
+                .andExpect(jsonPath("$.data.phone").isNotEmpty());
+    }
+
+    // ---- perfiles laborales -------------------------------------------------------------------------------
+
+    private static final String PROFILE = """
+            {"skills":"Soldadura y carpintería","experience":"Cinco años en obra civil",
+             "bio":"Trabajador responsable","available":true,"publiclyVisible":true}""";
+
+    @Test
+    void anAccountWithoutProfileGetsNullDataWith200() throws Exception {
+        expectOk(send(get("/api/profiles/me"), tokenOf(verifiedAccount())), 200, "/api/profiles/me")
+                .andExpect(jsonPath("$.data").value((Object) null));
+    }
+
+    @Test
+    void savingAndReadingTheOwnProfileReturnTheSameObject() throws Exception {
+        String token = tokenOf(verifiedAccount());
+
+        expectOk(json(put("/api/profiles/me"), token, PROFILE), 200, "/api/profiles/me")
+                .andExpect(jsonPath("$.data.skills").value("Soldadura y carpintería"))
+                .andExpect(jsonPath("$.data.available").value(true))
+                .andExpect(jsonPath("$.data.updatedAt").isNotEmpty());
+        JsonNode saved = dataOf(json(put("/api/profiles/me"), token, PROFILE));
+        JsonNode read = dataOf(send(get("/api/profiles/me"), token));
+
+        assertThat(saved.propertyNames()).containsExactlyElementsOf(read.propertyNames());
+        assertThat(saved.get("skills")).isEqualTo(read.get("skills"));
+    }
+
+    @Test
+    void anInvalidProfileIs400WithFieldDetails() throws Exception {
+        expectError(json(put("/api/profiles/me"), tokenOf(verifiedAccount()), """
+                {"skills":"","experience":"","bio":"","available":true,"publiclyVisible":true}"""), 400,
+                "VALIDATION_FAILED", "/api/profiles/me").andExpect(jsonPath("$.details[?(@.field=='skills')].code").value("NOT_BLANK"));
+    }
+
+    @Test
+    void profileSearchIsAPaginatedCollectionWithoutPhones() throws Exception {
+        String token = tokenOf(verifiedAccount());
+        json(put("/api/profiles/me"), token, PROFILE);
+
+        expectOk(send(get("/api/profiles?q=Soldadura&size=5"), token), 200, "/api/profiles")
+                .andExpect(jsonPath("$.data.content").isArray())
+                .andExpect(jsonPath("$.data.content[0].skills").value("Soldadura y carpintería"))
+                .andExpect(jsonPath("$.data.content[0].phone").doesNotExist())
+                .andExpect(jsonPath("$.data.page.size").value(5))
+                .andExpect(jsonPath("$.data.pageable").doesNotExist());
+        expectOk(send(get("/api/profiles?q=" + System.nanoTime()), token), 200, "/api/profiles")
+                .andExpect(jsonPath("$.data.content").isEmpty());
+        expectError(send(get("/api/profiles?sort=zzz"), token), 400, "INVALID_PARAMETER", "/api/profiles");
+    }
+}

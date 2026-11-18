@@ -32,8 +32,8 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 | PATCH | `/offers/{offerId}` | Titular | Editar oferta propia; responde `200` con la oferta actualizada |
 | POST | `/offers/{offerId}/close` | Titular | Cerrar oferta propia; responde `200` con la oferta cerrada |
 | GET | `/offers/mine` | Cuenta activa | Consultar ofertas propias; paginado, de la más reciente a la más antigua |
-| GET | `/profiles?q=&page=&size=` | Cuenta autenticada | Buscar perfiles laborales públicos |
-| GET, PUT | `/profiles/me` | Titular | Consultar y editar perfil laboral propio |
+| GET | `/profiles?q=&page=&size=` | Cuenta autenticada | Buscar perfiles laborales públicos; paginado |
+| GET, PUT | `/profiles/me` | Titular | Consultar y editar perfil laboral propio; `200` con el perfil, o con `data` `null` si la cuenta aún no tiene perfil |
 
 La búsqueda pública de ofertas devuelve DTOs sin teléfono ni dirección. Los perfiles públicos tampoco muestran teléfono, documento ni dirección exacta.
 
@@ -41,11 +41,11 @@ La búsqueda pública de ofertas devuelve DTOs sin teléfono ni dirección. Los 
 
 | Método | Ruta | Acceso | Uso |
 |---|---|---|---|
-| POST | `/applications` | Postulante activo con teléfono verificado | Postularse a una oferta disponible; cuerpo `{ "offerId": 123 }` |
-| GET | `/applications/mine` | Titular | Historial de postulaciones |
-| GET | `/offers/{offerId}/applications` | Empresa titular de la oferta | Ver postulantes, sin sus teléfonos |
-| PATCH | `/applications/{applicationId}/status` | Empresa titular | Actualizar estado del proceso |
-| GET | `/applications/{applicationId}/contact` | Empresa verificada titular | Revelar teléfono solo para esa postulación |
+| POST | `/applications` | Postulante activo con teléfono verificado | Postularse a una oferta disponible; cuerpo `{ "offerId": 123 }`. Responde `201` con la postulación `{ id, offerId, offerTitle, status, appliedAt }` |
+| GET | `/applications/mine` | Titular | Historial de postulaciones; paginado, de la más reciente a la más antigua. Mismo objeto que devuelve `POST /applications` |
+| GET | `/offers/{offerId}/applications` | Empresa titular de la oferta | Ver postulantes, sin sus teléfonos; paginado, de la más reciente a la más antigua |
+| PATCH | `/applications/{applicationId}/status` | Empresa titular | Actualizar estado del proceso; responde `200` con la postulación `{ id, offerId, offerTitle, applicantName, status, appliedAt, contactAvailable }` |
+| GET | `/applications/{applicationId}/contact` | Empresa verificada titular | Revelar teléfono solo para esa postulación; `200` con `data` `{ phone }` |
 
 El servidor vuelve a comprobar la empresa verificada, titularidad y postulación al revelar el contacto. El cliente no puede otorgarse acceso usando el indicador `contactAvailable`.
 
@@ -118,7 +118,7 @@ Toda respuesta de la API, de éxito o de error, usa el mismo sobre JSON con `Con
 | `code` | `OK` en todo éxito. En un error, el código del catálogo de [Errores](#errores). |
 | `msg` | Texto descriptivo en español. En un éxito es informativo: el cliente no debe depender de él ni mostrarlo como copy propio. |
 | `details` | Lista vacía en todo éxito. En un error de validación trae un elemento por campo inválido. |
-| `timestamp` | Instante de la respuesta en ISO-8601 UTC, con milisegundos. |
+| `timestamp` | Instante de la respuesta en ISO-8601 UTC, truncado a milisegundos (la fracción se omite cuando es cero). |
 | `path` | Ruta solicitada. |
 
 **El estado vive solo en la cabecera HTTP.** El cuerpo no incluye `status`, `statusCode` ni `error`; el cliente decide por el estado de la cabecera y, en un error, por `code`.
@@ -159,7 +159,7 @@ El estado HTTP (en este ejemplo, `409`) viaja solo en la cabecera; el cuerpo no 
 | `code` | Identificador estable en MAYÚSCULAS_CON_GUION_BAJO del catálogo de abajo. **Es lo que el cliente debe usar para decidir qué hacer**; un `code` no cambia ni se reutiliza. |
 | `msg` | Texto legible en español, apto para mostrarse. No incluye datos sensibles ni texto de excepciones internas y puede cambiar sin aviso. |
 | `details` | Lista de `{ "field", "code", "msg" }`. Solo trae elementos en los `400` de validación (`VALIDATION_FAILED`) y en parámetros inválidos (`INVALID_PARAMETER`); en el resto es una lista vacía, nunca se omite. |
-| `timestamp` | Instante del error en ISO-8601 UTC, con milisegundos. |
+| `timestamp` | Instante del error en ISO-8601 UTC, truncado a milisegundos (la fracción se omite cuando es cero). |
 | `path` | Ruta solicitada. |
 
 Ejemplo de validación (`POST /api/auth/register` con `{}`): `400`, `code` `VALIDATION_FAILED` y un elemento de `details` por campo, por ejemplo `{ "field": "phone", "code": "NOT_BLANK", "msg": "..." }`. El `code` de cada detalle es el nombre de la restricción incumplida (`NOT_BLANK`, `NOT_NULL`, `SIZE`, `PATTERN`, `ASSERT_TRUE`, …).
@@ -277,6 +277,7 @@ Toda colección es paginada y acepta `page` (entero ≥ 0, por defecto 0), `size
 | `GET /categories`, `GET /admin/categories` | `name`, `id` (por defecto `name` ascendente) |
 | `GET /offers/mine` | `createdAt`, `id` (por defecto `createdAt` descendente) |
 | `GET /admin/offers/pending` | `createdAt`, `id` (por defecto `createdAt` ascendente) |
+| `GET /applications/mine`, `GET /offers/{offerId}/applications` | `appliedAt`, `id` (por defecto `appliedAt` descendente) |
 | `GET /admin/company-verifications/pending` | `submittedAt`, `id` (por defecto `submittedAt` ascendente) |
 
 Cualquier otra propiedad responde `400` con `code` `INVALID_PARAMETER` y `details[0].field` igual a `sort`.
