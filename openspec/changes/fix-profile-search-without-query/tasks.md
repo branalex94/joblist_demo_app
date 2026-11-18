@@ -13,9 +13,9 @@
 
 ## 3. Pruebas de integración de ofertas en PostgreSQL
 
-- [ ] 3.1 Crear una prueba de `searchPublic` con `text`, `categoryId`, `type` y `municipality` ausentes o vacíos: ninguna combinación responde 500; verificar con la nueva prueba de integración de ofertas
-- [ ] 3.2 Cubrir cada filtro solo y combinado, y que solo aparecen ofertas activas; verificar con la misma prueba
-- [ ] 3.3 Si alguna prueba de ofertas falla, corregir `OfferService` o `JobOfferRepository` con el mismo patrón y dejar la prueba como regresión; verificar que la prueba pasa tras la corrección
+- [x] 3.1 Crear una prueba de `searchPublic` con `text`, `categoryId`, `type` y `municipality` ausentes o vacíos: ninguna combinación responde 500; verificar con la nueva prueba de integración de ofertas
+- [x] 3.2 Cubrir cada filtro solo y combinado, y que solo aparecen ofertas activas; verificar con la misma prueba
+- [x] 3.3 Si alguna prueba de ofertas falla, corregir `OfferService` o `JobOfferRepository` con el mismo patrón y dejar la prueba como regresión; verificar que la prueba pasa tras la corrección
 
 ## 4. Verificación
 
