@@ -16,7 +16,8 @@ Guía del orden natural en que conviene implementar los changes de OpenSpec de B
 | `fix-profile-search-without-query` (U3) | ✅ Implementado y archivado (2026-11-18) |
 | `add-profile-search-ui` (#27) | ✅ Implementado y archivado (2026-11-18). Se hizo sin #6 ni #7: la búsqueda no ofrece contacto (solo se expone al postularse), así que esa dependencia dejó de aplicar |
 | `add-profile-search-filters` | ✅ Implementado y archivado (2026-11-18). Etiquetas en el perfil laboral y filtros por etiqueta en «Buscar trabajadores»; sincronizó `job-seeker-profiles` |
-| Los otros 28 | 📝 Solo tienen `proposal.md`, incluidos los últimos creados: `harden-admin-sessions` y `add-admin-mfa-totp`. **Siguiente: Ola 1** (`add-logout-ui`; `add-password-recovery-ui` está implementado y pendiente de archivar) |
+| `add-password-recovery-ui` (#1) | ✅ Implementado y archivado (2026-11-18); sincronizó `user-auth` |
+| Los otros 27 | 📝 Solo tienen `proposal.md`, incluidos los últimos creados: `harden-admin-sessions` y `add-admin-mfa-totp`. **Siguiente: Ola 1** (`add-logout-ui`) |
 
 Un change con solo `proposal.md` necesita `/opsx:propose <nombre>` (genera specs, diseño y tareas) antes de `/opsx:apply <nombre>`.
 
@@ -87,12 +88,12 @@ Objetivo: que el operador pueda crear al primer administrador y que este pueda e
 | # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
 |---|---|---|---|---|
 | — | `bootstrap-platform-admin` ✅ archivado | `add-placeholder-verification-sender` ✅ | — | Quién es el operador técnico |
-| 1 🔧 | `add-password-recovery-ui` | Canal de entrega de códigos ✅ | `bootstrap-platform-admin`, **U1** (lee `code` en los errores de código inválido o vencido) | Ninguna |
+| 1 ✅ | `add-password-recovery-ui` | Canal de entrega de códigos ✅ | `bootstrap-platform-admin`, **U1** (lee `code` en los errores de código inválido o vencido) | Ninguna |
 | 2 | `add-logout-ui` | Ninguna | `add-public-and-user-dashboards` (layout) | Ninguna. Si el layout global no existe, el botón va temporalmente en `account-page` |
 | 3 | `harden-admin-sessions` | Ninguna | `bootstrap-platform-admin` | Tope absoluto (8 h), si `MODERATOR` lleva los mismos valores y el margen del token de acceso |
 
 Notas:
-- Sin el #1 el primer administrador solo puede entrar por la API. Despliégalo antes de crear al administrador en producción. Está implementado (pantallas `/recovery` y `/recovery/confirm`) y pendiente de archivar.
+- Sin el #1 el primer administrador solo puede entrar por la API. Despliégalo antes de crear al administrador en producción. Está implementado y archivado (2026-11-18): pantallas `/recovery` y `/recovery/confirm`; el recorrido visual en el navegador quedó sin confirmar.
 - El #1 cambia el destino por defecto del login de `/account` a `/offers` (aplica a todos los inicios de sesión). Cuando el #9 cree el landing en `/`, debe cambiar la constante `DEFAULT_DESTINATION` (`core/navigation/default-destination.ts`) a `/`: la usan el login, `guestGuard`, `adminGuard` y la ruta `**`.
 - El #3 agrega una columna a `refresh_tokens`: es una migración Flyway.
 
