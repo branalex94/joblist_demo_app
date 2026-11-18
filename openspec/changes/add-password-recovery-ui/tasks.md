@@ -7,9 +7,9 @@
 
 ## 2. Página de solicitud (`/recovery`)
 
-- [ ] 2.1 Crear `features/auth/pages/recovery-request/` con `.ts`, `.html` y `.css`: formulario de teléfono con el patrón `^\+?[1-9]\d{7,14}$`, `app-button`, `app-error-state`, `app-loading-state`, campos y acción deshabilitados con `aria-busy` mientras la solicitud está en curso; verificar con `ng build` sin errores de importación.
-- [ ] 2.2 Al responder `200`, mostrar el mensaje genérico (con `role="status"`) sin afirmar que se envió un código, y ofrecer continuar a `/recovery/confirm` con `navigate(..., { state: { phone } })`; agregar el enlace «Ya tengo un código» que navega sin enviar nada; verificar con `ng test --include=**/recovery-request-page.component.spec.ts`.
-- [ ] 2.3 Escribir el spec de la página (`recovery-request-page.component.spec.ts`): teléfono inválido no llama al servicio, el mensaje es idéntico para cualquier respuesta `200`, el estado de carga deshabilita el formulario, un error del servicio se muestra sin bloquear, y «Ya tengo un código» no emite ninguna petición; verificar con el mismo comando.
+- [x] 2.1 Crear `features/auth/pages/recovery-request/` con `.ts`, `.html` y `.css`: formulario de teléfono con el patrón `^\+?[1-9]\d{7,14}$`, `app-button`, `app-error-state`, `app-loading-state`, campos y acción deshabilitados con `aria-busy` mientras la solicitud está en curso; verificar con `ng build` sin errores de importación.
+- [x] 2.2 Al responder `200`, mostrar el mensaje genérico (con `role="status"`) sin afirmar que se envió un código, y ofrecer continuar a `/recovery/confirm` con `navigate(..., { state: { phone } })`; agregar el enlace «Ya tengo un código» que navega sin enviar nada; verificar con `ng test --include=**/recovery-request-page.component.spec.ts`.
+- [x] 2.3 Escribir el spec de la página (`recovery-request-page.component.spec.ts`): teléfono inválido no llama al servicio, el mensaje es idéntico para cualquier respuesta `200`, el estado de carga deshabilita el formulario, un error del servicio se muestra sin bloquear, y «Ya tengo un código» no emite ninguna petición; verificar con el mismo comando.
 
 ## 3. Página de confirmación (`/recovery/confirm`)
 
