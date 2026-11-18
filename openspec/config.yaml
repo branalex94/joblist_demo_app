@@ -16,32 +16,99 @@ context: |
     - Estados de error: 400 entrada inválida (cuerpo malformado, validación, tipo o parámetro inválido, orden o paginación desconocidos; nunca 500), 401 sin sesión válida, 403 sin permiso, 404 recurso inexistente, 409 conflicto con el estado actual, 429 límite de uso, 500 solo para fallos inesperados con code INTERNAL_ERROR y sin detalles internos.
     - Tipos: los ids son numéricos (también targetId), los estados y tipos cerrados son texto y las fechas ISO-8601; un recurso tiene un único DTO, el mismo al crearlo y al consultarlo.
     - Todo endpoint nuevo o modificado declara ApiResponse<T> en la firma del controlador y cumple este contrato desde su diseño; una prueba que recorre todos los endpoints hace fallar el build si alguno devuelve otra forma.
+    - Cómo se hace cumplir (usar estos mecanismos, no crear otros): el controlador devuelve ApiResponse.ok(data) o ApiResponse.empty() y los 201 se declaran con @ResponseStatus(CREATED); el timestamp y el path los completa ResponseBodyAdvice, no el controlador. Toda colección se arma con PageResponse.of(Page) sobre una consulta paginada en la base de datos (nunca se pagina en memoria sobre findAll) y con PageRequests.resolve, que aplica el orden por defecto más id y rechaza con 400 un sort fuera de la lista blanca. Todo error es un ApiException con una constante de ErrorCode (estado y code), documentada en docs/api.md. EnvelopeCoverageTest recorre los handlers y ApiResponseShapeContractTest verifica la forma por tipo de respuesta.
+    - El frontend lee el sobre solo en ApiHttpService (desenvuelve data; getAllPages para listas completas) y en api-error.interceptor (code, msg, details); los modelos y servicios de core/* y scripts/e2e-api.ps1 se alinean en el mismo change que modifica un endpoint, para que backend y frontend no queden desalineados.
 
 rules:
   proposal:
     - >-
+      Cumplimiento de estándares: el change debe cumplir los estándares, patrones de diseño y contratos vigentes del
+      proyecto (el contrato de la API, docs/frontend_conventions.md, los specs en openspec/specs y los patrones ya
+      usados en el código) y los que el propio change defina o modifique, y los que otros changes activos definan y
+      lo afecten. Listar qué estándares aplican y cuáles define o modifica; si define o modifica alguno, el proposal
+      lo declara como alcance y dice dónde se documenta (spec, docs o este archivo).
+    - >-
       Si el change agrega o modifica endpoints, listar cuáles son y declarar que cumplen el contrato de la API
       (errores y respuestas) definido en el contexto del proyecto.
+    - >-
+      Si el change corrige un fallo de un endpoint, indicar el estado y el code que devolvía y los que debe devolver
+      según el contrato, y revisar si otros endpoints comparten la causa.
+    - >-
+      Si el change agrega o modifica endpoints, declarar su impacto en el frontend (modelos, servicios de core/* y
+      pantallas), en scripts/e2e-api.ps1 y en docs/api.md, o decir explícitamente que no los afecta.
   specs:
+    - >-
+      Un estándar, patrón o contrato que el change defina o modifique se escribe como requisito verificable en el
+      spec que lo gobierna (por ejemplo api-contract), con escenarios, y se aplica a todo lo que el change toque, no
+      solo a lo nuevo. Los escenarios no contradicen los estándares vigentes; si lo hacen, el change declara la
+      excepción y modifica el estándar.
     - >-
       Los escenarios de todo endpoint nuevo o modificado deben indicar el estado HTTP y la forma del cuerpo de éxito,
       y para cada error el estado y el code estable, conforme al contrato de la API; no se describen respuestas
       fuera de ese contrato.
+    - >-
+      Cada escenario de éxito nombra el sobre ApiResponse completo (data, code OK, msg, details vacío, timestamp y
+      path) y, si devuelve una colección, la página { content, page: { size, number, totalElements, totalPages } }.
+      Cada escenario de error nombra el estado, el code del catálogo y data null; los de validación incluyen details
+      con { field, code, msg }.
+    - >-
+      Todo endpoint nuevo o modificado cubre además los errores que le aplican por contrato, aunque el change no los
+      cambie: 401 UNAUTHENTICATED si requiere sesión, 403 si requiere rol, 404 si busca un recurso por id, 400
+      INVALID_PARAMETER (o VALIDATION_FAILED en cuerpos) para sort, paginación, tipos o parámetros inválidos, y 409 si
+      puede chocar con el estado actual. Un escenario no puede decir «deniega o devuelve»: fija un único resultado.
   design:
+    - >-
+      Antes de decidir, el diseño revisa los estándares, patrones y contratos vigentes que aplican (contexto de este
+      archivo, specs, docs/frontend_conventions.md y el código existente) y los de otros changes activos que lo
+      afecten, y reutiliza el patrón existente en lugar de crear otro. Incluye una sección «Cumplimiento» que lista
+      cada estándar aplicable y cómo se cumple, y justifica cualquier desviación. Un patrón nuevo que el diseño
+      introduzca se documenta como estándar y se aplica en todo el alcance del change.
     - Cada archivo de lógica de negocio debe tener un archivo de prueba correspondiente.
     - >-
       Todo endpoint nuevo o modificado debe cumplir el contrato de la API (toda respuesta es ApiResponse<T>, con
       code estable en los errores, entradas inválidas como 400, toda colección paginada dentro de data, 201 al
       crear y 200 con data null en acciones sin resultado). Si el diseño necesita apartarse de él, debe justificarlo
       y actualizar el contrato en el spec api-contract.
+    - >-
+      Por cada endpoint nuevo o modificado el diseño declara: el tipo de retorno ApiResponse<T>; si es colección, su
+      orden por defecto (con id como desempate), su lista blanca de sort y que la consulta se pagina en la base de
+      datos; los ErrorCode que puede emitir (reutilizando los existentes y creando solo los que falten, con su
+      estado); y los cambios en el frontend. Si una consulta tiene parámetros opcionales, el diseño indica cómo se
+      evita pasar nulos sin tipo a funciones de texto en PostgreSQL.
   tasks:
+    - >-
+      Las tareas incluyen el trabajo necesario para cumplir cada estándar listado en el proposal y el diseño: la
+      adopción del patrón en todo el código afectado, la prueba que lo verifica y la actualización del documento o
+      spec donde el estándar vive cuando el change lo define o modifica. Ninguna tarea se da por completa si deja
+      código del alcance fuera del estándar.
     - >-
       Cada endpoint nuevo o modificado incluye una prueba de contrato que verifique la forma del cuerpo de éxito y la de
       cada error que puede producir (estado, code y details cuando aplique).
+    - >-
+      La prueba de contrato verifica los seis campos del sobre (data, code, msg, details, timestamp, path) y la
+      ausencia de status, statusCode y error. Si el endpoint depende de una consulta con parámetros opcionales,
+      incluye una prueba de integración contra PostgreSQL real (Testcontainers) con cada parámetro ausente, vacío y
+      presente, porque las pruebas unitarias y los mocks no detectan estos fallos.
+    - >-
+      Cada tarea termina con una verificación concreta («verificar con…» y el nombre de la prueba o comando). Una
+      tarea que agrega o modifica endpoints incluye, en el mismo commit de su sección: la documentación en
+      docs/api.md (respuesta, orden por defecto y lista blanca de sort), las constantes nuevas de ErrorCode con su
+      fila en el catálogo (ErrorCatalogDocTest), y la alineación del frontend (modelos, servicios y sus specs) y de
+      scripts/e2e-api.ps1 cuando cambia la forma que consumen.
+    - >-
+      La sección final de verificación ejecuta la suite completa del backend (EnvelopeCoverageTest incluida) y la del
+      frontend (ng test y ng build) sin pruebas omitidas, y comprueba que ningún controlador devuelve Page, List,
+      void ni ResponseEntity sin ApiResponse. Si el change modifica el contrato, actualiza el spec api-contract y el
+      bloque de contrato de este archivo.
 
 operations:
   apply:
     guidance:
+      - >-
+        Antes de implementar cada sección, releer los estándares, patrones y contratos que el change cita (proposal,
+        design y specs) y los vigentes del proyecto; el código nuevo y el modificado deben cumplirlos. Si la
+        implementación exige apartarse de uno, detenerse y actualizar el design o el spec del change antes de
+        continuar, en lugar de desviarse en silencio.
       - Al completar una sección numerada de tasks.md, agrupar el código, las pruebas y la documentación relacionados en un commit.
       - Usar mensajes de commit breves que indiquen el número de sección y el cambio realizado.
 # Project context (optional)
