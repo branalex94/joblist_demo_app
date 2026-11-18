@@ -78,9 +78,9 @@
 
 ## 12. Verificación integral
 
-- [ ] 12.1 Ejecutar la suite completa del backend (`./mvnw test`) y la del frontend (`ng test` y `ng build`); verificar que pasan sin pruebas omitidas
-- [ ] 12.2 Levantar el stack con Compose y recorrer el flujo completo (registro, verificación, publicación, postulación, moderación) con el script de extremo a extremo; verificar que no hay 500 ni formas distintas del sobre
-- [ ] 12.3 Buscar en el código que no queden `MessageResponse`, `ApiErrorResponse`, `PagedResult`, retornos `void` en acciones de estado ni controladores sin `ApiResponse`; verificar que `/api/public/health` responde 200 para el health check de Render
+- [x] 12.1 Ejecutar la suite completa del backend (`./mvnw test`) y la del frontend (`ng test` y `ng build`); verificar que pasan sin pruebas omitidas
+- [x] 12.2 Levantar el stack con Compose y recorrer el flujo completo (registro, verificación, publicación, postulación, moderación) con el script de extremo a extremo; verificar que no hay 500 ni formas distintas del sobre
+- [x] 12.3 Buscar en el código que no queden `MessageResponse`, `ApiErrorResponse`, `PagedResult`, retornos `void` en acciones de estado ni controladores sin `ApiResponse`; verificar que `/api/public/health` responde 200 para el health check de Render
 
 ## Workflow follow-up
 
