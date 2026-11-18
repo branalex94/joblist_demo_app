@@ -3,13 +3,17 @@ package co.brandon.bolsatrabajo.moderation.application;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import co.brandon.bolsatrabajo.common.error.ApiException;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
+import co.brandon.bolsatrabajo.auth.application.AccountAdministrationService;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
+import co.brandon.bolsatrabajo.auth.dto.AccountManagementResponse;
 import co.brandon.bolsatrabajo.auth.persistence.RefreshTokenRepository;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import co.brandon.bolsatrabajo.moderation.domain.*;
@@ -47,23 +51,25 @@ public class ModerationService {
     }
 
     @Transactional
-    public void suspendAccount(String actor,long accountId,Instant until,String reason) {
+    public AccountManagementResponse suspendAccount(String actor,long accountId,Instant until,String reason) {
         String normalized=requiredReason(reason); UserAccount account=findAccount(accountId); Instant now=clock.instant();
         if (until != null && !until.isAfter(now)) throw new ApiException(ErrorCode.SUSPENSION_END_INVALID);
         protectAdministrator(actor,account);
         account.suspend(now,until,normalized); sessions.revokeAllBySubject(String.valueOf(accountId));
         actions.save(new ModerationAction(actor,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now,until));
         notice(account,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now);
+        return AccountAdministrationService.response(account);
     }
 
     @Transactional
-    public void restoreAccount(String actor,long accountId,String reason) {
+    public AccountManagementResponse restoreAccount(String actor,long accountId,String reason) {
         String normalized=requiredReason(reason); UserAccount account=findAccount(accountId); Instant now=clock.instant(); account.setStatus(AccountStatus.ACTIVE,now);
         audit(actor,"USER",String.valueOf(accountId),"RESTORED",normalized,now); notice(account,"USER",String.valueOf(accountId),"RESTORED",normalized,now);
+        return AccountAdministrationService.response(account);
     }
 
     @Transactional
-    public void resolveReport(String actor,long reportId,String decision,String reason) {
+    public ReportManagementResponse resolveReport(String actor,long reportId,String decision,String reason) {
         String normalized=requiredReason(reason); ReportStatus status=switch(decision){case "RESOLVE"->ReportStatus.RESOLVED;case "DISMISS"->ReportStatus.DISMISSED;default->throw new ApiException(ErrorCode.REPORT_DECISION_INVALID);};
         ModerationReport report=reports.findById(reportId).orElseThrow(() -> new ApiException(ErrorCode.REPORT_NOT_FOUND));
         
@@ -71,6 +77,7 @@ public class ModerationService {
         audit(actor,"REPORT",String.valueOf(reportId),decision,normalized,clock.instant());
         // Notify only the reporter. This communicates resolution without exposing reporter identity to the target.
         notice(report.getReporter(),"REPORT",String.valueOf(reportId),decision,normalized,clock.instant());
+        return reportResponse(report);
     }
 
     @Transactional
@@ -87,13 +94,13 @@ public class ModerationService {
     }
 
     @Transactional(readOnly=true)
-    public List<ModerationAppealResponse> appealQueue(){return appeals.findAllByStatusOrderByCreatedAtAsc("OPEN").stream().map(ModerationService::appealResponse).toList();}
+    public Page<ModerationAppealResponse> appealQueue(Pageable pageable){return appeals.findAllByStatus("OPEN",pageable).map(ModerationService::appealResponse);}
 
     @Transactional(readOnly=true)
-    public List<ModerationActionResponse> actionHistory(){return actions.findAllByOrderByCreatedAtDesc().stream().map(a->new ModerationActionResponse(a.getId(),a.getActorId(),a.getTargetType(),a.getTargetId(),a.getAction(),a.getReason(),a.getCreatedAt())).toList();}
+    public Page<ModerationActionResponse> actionHistory(Pageable pageable){return actions.findAll(pageable).map(a->new ModerationActionResponse(a.getId(),a.getActorId(),ModerationTargetType.valueOf(a.getTargetType()),Long.parseLong(a.getTargetId()),a.getAction(),a.getReason(),a.getCreatedAt()));}
 
     @Transactional(readOnly=true)
-    public List<ReportManagementResponse> reportQueue(){return reports.findAllByStatusOrderByCreatedAtAsc(ReportStatus.OPEN).stream().map(r->new ReportManagementResponse(r.getId(),r.getTargetType(),r.getTargetId(),r.getCategory(),r.getExplanation(),r.getStatus(),r.getCreatedAt())).toList();}
+    public Page<ReportManagementResponse> reportQueue(Pageable pageable){return reports.findAllByStatus(ReportStatus.OPEN,pageable).map(ModerationService::reportResponse);}
 
     @Transactional
     public ModerationAppealResponse resolveAppeal(String actor,long appealId,String decision,String reason) {
@@ -110,7 +117,7 @@ public class ModerationService {
     }
 
     @Transactional(readOnly=true)
-    public List<ModerationNoticeResponse> notices(String subject){UserAccount account=findSubject(subject); return notices.findAllByRecipient_IdOrderByCreatedAtDesc(account.getId()).stream().map(n->new ModerationNoticeResponse(n.getId(),n.getTargetType(),n.getTargetId(),n.getAction(),n.getReason(),n.getCreatedAt(),n.getReadAt())).toList();}
+    public Page<ModerationNoticeResponse> notices(String subject,Pageable pageable){UserAccount account=findSubject(subject); return notices.findAllByRecipient_Id(account.getId(),pageable).map(n->new ModerationNoticeResponse(n.getId(),ModerationTargetType.valueOf(n.getTargetType()),Long.parseLong(n.getTargetId()),n.getAction(),n.getReason(),n.getCreatedAt(),n.getReadAt()));}
 
     /**
      * Protege el acceso administrativo: solo un administrador suspende a otro, y nunca a la única cuenta
@@ -135,5 +142,6 @@ public class ModerationService {
     private UserAccount findAccount(long id){return accounts.findById(id).orElseThrow(()->new ApiException(ErrorCode.ACCOUNT_NOT_FOUND));}
     private UserAccount findSubject(String subject){try{return findAccount(Long.parseLong(subject));}catch(NumberFormatException ex){throw new ApiException(ErrorCode.ACCOUNT_NOT_FOUND);}}
     private static String requiredReason(String reason){if(reason==null||reason.isBlank())throw new ApiException(ErrorCode.REASON_REQUIRED);return reason.trim();}
-    private static ModerationAppealResponse appealResponse(ModerationAppeal a){return new ModerationAppealResponse(a.getId(),a.getAppellant().getId(),a.getTargetType(),a.getTargetId(),a.getExplanation(),a.getStatus(),a.getCreatedAt(),a.getReviewedAt(),a.getResolutionReason());}
+    private static ModerationAppealResponse appealResponse(ModerationAppeal a){return new ModerationAppealResponse(a.getId(),a.getAppellant().getId(),ModerationTargetType.valueOf(a.getTargetType()),Long.parseLong(a.getTargetId()),a.getExplanation(),AppealStatus.valueOf(a.getStatus()),a.getCreatedAt(),a.getReviewedAt(),a.getResolutionReason());}
+    private static ReportManagementResponse reportResponse(ModerationReport r){return new ReportManagementResponse(r.getId(),r.getTargetType(),r.getTargetId(),r.getCategory(),r.getExplanation(),r.getStatus(),r.getCreatedAt());}
 }

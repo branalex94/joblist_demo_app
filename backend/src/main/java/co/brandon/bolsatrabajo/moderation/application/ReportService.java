@@ -1,11 +1,10 @@
 package co.brandon.bolsatrabajo.moderation.application;
 
 import java.time.Clock;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import co.brandon.bolsatrabajo.common.error.ApiException;
@@ -82,16 +81,13 @@ public class ReportService {
     }
 
     @Transactional(readOnly = true)
-    public List<ModerationQueueItem> reviewQueue() {
-        Map<String, QueueCount> grouped = new LinkedHashMap<>();
-        for (ModerationReport report : reports.findAllByStatusOrderByCreatedAtAsc(ReportStatus.OPEN)) {
-            String key = report.getTargetType().name() + ":" + report.getTargetId();
-            grouped.compute(key, (ignored, current) -> current == null
-                    ? new QueueCount(report.getTargetType(), report.getTargetId(), 1)
-                    : new QueueCount(current.type(), current.targetId(), current.count() + 1));
-        }
-        return grouped.values().stream().map(item -> new ModerationQueueItem(item.type(), item.targetId(),
-                item.count(), item.type() == ReportTargetType.OFFER && item.count() >= REVIEW_THRESHOLD)).toList();
+    public Page<ModerationQueueItem> reviewQueue(Pageable pageable) {
+        return reports.openQueue(pageable).map(row -> {
+            ReportTargetType type = ReportTargetType.valueOf(row.getTargetType());
+            long count = row.getReportCount();
+            return new ModerationQueueItem(type, row.getTargetId(), count,
+                    type == ReportTargetType.OFFER && count >= REVIEW_THRESHOLD);
+        });
     }
 
     private void validateTarget(UserAccount reporter, CreateReportRequest request) {
@@ -143,5 +139,4 @@ public class ReportService {
         return new ReportResponse(report.getId(), report.getTargetType(), report.getTargetId(),
                 report.getCategory(), report.getStatus(), report.getCreatedAt());
     }
-    private record QueueCount(ReportTargetType type, Long targetId, long count) {}
 }

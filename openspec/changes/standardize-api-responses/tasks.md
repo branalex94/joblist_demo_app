@@ -45,12 +45,12 @@
 
 ## 7. Moderación, reportes y apelaciones (backend)
 
-- [ ] 7.1 Hacer que `POST /api/reports` y `POST /api/appeals` respondan 201 con `ApiResponse` (corrige el 200 de apelaciones) y paginar `GET /api/notifications/mine`; verificar con pruebas de contrato del 201 y de los errores de cada uno
-- [ ] 7.2 Cambiar `moderateOffer`, `suspend`, `restore` y `resolveReport` en `ModerationService` y `AdminModerationController` para que dejen de ser `void` y devuelvan la oferta, la cuenta o el reporte actualizado en `ApiResponse`; verificar con `ModerationServiceTest` actualizado y pruebas de contrato del éxito, de 404 y de los 409 por estado inválido
-- [ ] 7.3 Paginar `GET /api/admin/reports`, `GET /api/admin/appeals/queue` y `GET /api/admin/actions` con `PageResponse` y orden por defecto (colas ascendentes por fecha, historial descendente); verificar con pruebas de contrato de la forma paginada y de que el historial ya no entrega todo de una vez
-- [ ] 7.4 Reemplazar la agregación en memoria de `ReportService.reviewQueue` por una consulta agrupada con conteo y paginar `GET /api/admin/reports/queue`; verificar con `ReportServiceTest` actualizado que el conteo por objetivo, el umbral de revisión y el total de páginas son correctos
-- [ ] 7.5 Unificar los tipos de los DTO de moderación: `targetId` numérico en `ModerationActionResponse`, `ModerationAppealResponse` y `ModerationNoticeResponse`; `status` de apelación, `targetType` y `action` como enums; `actorId` como texto; antes de implementarlo, comprobar con una consulta de solo lectura que no hay valores históricos fuera del enum; verificar con pruebas de contrato de los tipos y con `ModerationServiceTest`
-- [ ] 7.6 Documentar las respuestas, los tipos y el orden de esos endpoints en `docs/api.md`; verificar que coinciden con los DTO y las listas blancas del código
+- [x] 7.1 Hacer que `POST /api/reports` y `POST /api/appeals` respondan 201 con `ApiResponse` (corrige el 200 de apelaciones) y paginar `GET /api/notifications/mine`; verificar con pruebas de contrato del 201 y de los errores de cada uno
+- [x] 7.2 Cambiar `moderateOffer`, `suspend`, `restore` y `resolveReport` en `ModerationService` y `AdminModerationController` para que dejen de ser `void` y devuelvan la oferta, la cuenta o el reporte actualizado en `ApiResponse`; verificar con `ModerationServiceTest` actualizado y pruebas de contrato del éxito, de 404 y de los 409 por estado inválido
+- [x] 7.3 Paginar `GET /api/admin/reports`, `GET /api/admin/appeals/queue` y `GET /api/admin/actions` con `PageResponse` y orden por defecto (colas ascendentes por fecha, historial descendente); verificar con pruebas de contrato de la forma paginada y de que el historial ya no entrega todo de una vez
+- [x] 7.4 Reemplazar la agregación en memoria de `ReportService.reviewQueue` por una consulta agrupada con conteo y paginar `GET /api/admin/reports/queue`; verificar con `ReportServiceTest` actualizado que el conteo por objetivo, el umbral de revisión y el total de páginas son correctos
+- [x] 7.5 Unificar los tipos de los DTO de moderación: `targetId` numérico en `ModerationActionResponse`, `ModerationAppealResponse` y `ModerationNoticeResponse`; `status` de apelación, `targetType` y `action` como enums; `actorId` como texto; antes de implementarlo, comprobar con una consulta de solo lectura que no hay valores históricos fuera del enum; verificar con pruebas de contrato de los tipos y con `ModerationServiceTest`
+- [x] 7.6 Documentar las respuestas, los tipos y el orden de esos endpoints en `docs/api.md`; verificar que coinciden con los DTO y las listas blancas del código
 
 ## 8. Salud y cumplimiento verificable
 

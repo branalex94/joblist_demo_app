@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -20,6 +21,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
@@ -33,6 +36,7 @@ import co.brandon.bolsatrabajo.moderation.domain.ReportTargetType;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationReport;
 import co.brandon.bolsatrabajo.moderation.dto.CreateReportRequest;
 import co.brandon.bolsatrabajo.moderation.persistence.ModerationReportRepository;
+import co.brandon.bolsatrabajo.moderation.persistence.ReportQueueRow;
 import co.brandon.bolsatrabajo.moderation.persistence.ModerationActionRepository;
 import co.brandon.bolsatrabajo.moderation.persistence.ModerationNoticeRepository;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationAction;
@@ -55,6 +59,32 @@ class ReportServiceTest {
 
     @BeforeEach
     void setUp() { service = new ReportService(reports, accounts, offers, Clock.fixed(NOW, ZoneOffset.UTC), actions, notices, sessions); }
+
+    private static ReportQueueRow row(String type, long targetId, long count) {
+        return new ReportQueueRow() {
+            @Override public String getTargetType() { return type; }
+            @Override public Long getTargetId() { return targetId; }
+            @Override public Long getReportCount() { return count; }
+        };
+    }
+
+    @Test
+    void reviewQueueIsPagedByTheRepositoryAndMarksOnlyOffersAtTheThreshold() {
+        var pageable = PageRequest.of(1, 3);
+        when(reports.openQueue(pageable)).thenReturn(new PageImpl<>(List.of(
+                row("OFFER", 5L, 10), row("OFFER", 6L, 9), row("USER", 7L, 40)), pageable, 8));
+
+        var page = service.reviewQueue(pageable);
+
+        assertThat(page.getTotalElements()).isEqualTo(8);
+        assertThat(page.getTotalPages()).isEqualTo(3);
+        assertThat(page.getNumber()).isEqualTo(1);
+        assertThat(page.getContent()).extracting("targetType", "targetId", "reportCount", "reviewRequired")
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(ReportTargetType.OFFER, 5L, 10L, true),
+                        org.assertj.core.groups.Tuple.tuple(ReportTargetType.OFFER, 6L, 9L, false),
+                        org.assertj.core.groups.Tuple.tuple(ReportTargetType.USER, 7L, 40L, false));
+    }
 
     @Test
     void tenDistinctReportersFlagAnOfferAndDuplicateReportsAreRejected() {

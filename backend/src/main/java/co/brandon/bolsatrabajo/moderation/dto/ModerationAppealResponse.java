@@ -1,3 +1,9 @@
 package co.brandon.bolsatrabajo.moderation.dto;
+
 import java.time.Instant;
-public record ModerationAppealResponse(Long id, Long appellantId, String targetType, String targetId, String explanation, String status, Instant createdAt, Instant reviewedAt, String resolutionReason) {}
+
+import co.brandon.bolsatrabajo.moderation.domain.AppealStatus;
+import co.brandon.bolsatrabajo.moderation.domain.ModerationTargetType;
+
+public record ModerationAppealResponse(long id, long appellantId, ModerationTargetType targetType, long targetId,
+        String explanation, AppealStatus status, Instant createdAt, Instant reviewedAt, String resolutionReason) {}

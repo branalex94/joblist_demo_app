@@ -53,18 +53,20 @@ El servidor vuelve a comprobar la empresa verificada, titularidad y postulación
 
 | Método | Ruta | Acceso | Uso |
 |---|---|---|---|
-| POST | `/reports` | Cuenta activa verificada | Reportar objetivo `OFFER` o `USER` |
-| GET | `/admin/reports/queue` | Moderador o administrador | Cola agrupada por objetivo |
-| GET | `/admin/reports` | Moderador o administrador | Reportes abiertos individuales |
-| PATCH | `/admin/reports/{id}/resolution` | Moderador o administrador | Cuerpo `{ "decision": "RESOLVE" o "DISMISS", "reason": "..." }` |
+| POST | `/reports` | Cuenta activa verificada | Reportar objetivo `OFFER` o `USER`; responde `201` con el reporte |
+| GET | `/admin/reports/queue` | Moderador o administrador | Cola agrupada por objetivo, `{ targetType, targetId, reportCount, reviewRequired }`; paginado, con orden fijo (el objetivo que más lleva esperando primero), sin `sort` |
+| GET | `/admin/reports` | Moderador o administrador | Reportes abiertos individuales; paginado, del más antiguo al más reciente |
+| PATCH | `/admin/reports/{id}/resolution` | Moderador o administrador | Cuerpo `{ "decision": "RESOLVE" o "DISMISS", "reason": "..." }`. Responde `200` con el reporte actualizado |
 | GET | `/admin/offers/pending` | Moderador o administrador | Ofertas pendientes; paginado, de la más antigua a la más reciente |
 | PATCH | `/admin/offers/{id}/review` | Moderador o administrador | Aprobar o rechazar con motivo; responde `200` con la oferta actualizada |
-| PATCH | `/admin/offers/{id}/moderation?action=HIDE\|RESTORE\|CLOSE` | Moderador o administrador | Ocultar, restaurar o cerrar con motivo |
-| POST | `/appeals` | Titular, incluso con cuenta suspendida | Apelar suspensión propia o decisión sobre oferta propia |
-| GET | `/admin/appeals/queue` | Moderador o administrador | Apelaciones pendientes |
-| PATCH | `/admin/appeals/{id}/resolution` | Moderador o administrador | Resolver apelación con decisión y motivo |
-| GET | `/notifications/mine` | Titular | Avisos de moderación propios |
-| GET | `/admin/actions` | Moderador o administrador | Historial auditable |
+| PATCH | `/admin/offers/{id}/moderation?action=HIDE\|RESTORE\|CLOSE` | Moderador o administrador | Ocultar, restaurar o cerrar con motivo. Responde `200` con la oferta actualizada; una acción desconocida es `400` `INVALID_PARAMETER` |
+| POST | `/appeals` | Titular, incluso con cuenta suspendida | Apelar suspensión propia o decisión sobre oferta propia; responde `201` con la apelación |
+| GET | `/admin/appeals/queue` | Moderador o administrador | Apelaciones pendientes; paginado, de la más antigua a la más reciente |
+| PATCH | `/admin/appeals/{id}/resolution` | Moderador o administrador | Resolver apelación con decisión y motivo; responde `200` con la apelación actualizada |
+| GET | `/notifications/mine` | Titular | Avisos de moderación propios; paginado, del más reciente al más antiguo |
+| GET | `/admin/actions` | Moderador o administrador | Historial auditable; paginado, del más reciente al más antiguo |
+
+En todas las respuestas de moderación `targetId` es un número, `targetType` es uno de `USER`, `OFFER`, `REPORT` o `APPEAL` (los reportes solo admiten `USER` y `OFFER`), el `status` de una apelación es `OPEN`, `ACCEPTED` o `REJECTED`, y `actorId` es texto porque puede ser el identificador de una cuenta o `SYSTEM`/`SYSTEM_BOOTSTRAP`. Los avisos, las apelaciones y el historial usan los mismos nombres de campo para el mismo concepto.
 
 Los reportantes no se exponen a las personas reportadas. La decisión y el motivo se comunican al afectado mediante notificaciones.
 
@@ -74,7 +76,7 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 |---|---|---|---|
 | GET | `/admin/accounts` | Moderador o administrador | Listar cuentas y su estado; paginado, con `roles` como lista de textos |
 | PATCH | `/admin/accounts/{id}/suspension` | Moderador o administrador | Suspensión temporal (`suspendedUntil`) o permanente (`null`), con motivo. Ver [protección de cuentas administradoras](#protección-de-cuentas-administradoras) |
-| PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo |
+| PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo. Responde `200` con la cuenta actualizada |
 | GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes; paginado, de la más antigua a la más reciente |
 | PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER`. Responde `200` con la solicitud actualizada |
 | GET, POST | `/admin/categories` | Administrador | Listar (paginado por nombre) o crear categorías; crear responde `201` con la categoría |
@@ -278,6 +280,9 @@ Toda colección es paginada y acepta `page` (entero ≥ 0, por defecto 0), `size
 | `GET /offers/mine` | `createdAt`, `id` (por defecto `createdAt` descendente) |
 | `GET /admin/offers/pending` | `createdAt`, `id` (por defecto `createdAt` ascendente) |
 | `GET /applications/mine`, `GET /offers/{offerId}/applications` | `appliedAt`, `id` (por defecto `appliedAt` descendente) |
+| `GET /admin/reports`, `GET /admin/appeals/queue` | `createdAt`, `id` (por defecto `createdAt` ascendente) |
+| `GET /admin/actions`, `GET /notifications/mine` | `createdAt`, `id` (por defecto `createdAt` descendente) |
+| `GET /admin/reports/queue` | No admite `sort`: cualquier valor es `400` `INVALID_PARAMETER` |
 | `GET /admin/company-verifications/pending` | `submittedAt`, `id` (por defecto `submittedAt` ascendente) |
 
 Cualquier otra propiedad responde `400` con `code` `INVALID_PARAMETER` y `details[0].field` igual a `sort`.
