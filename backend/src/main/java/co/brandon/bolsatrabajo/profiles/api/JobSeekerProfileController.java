@@ -36,9 +36,10 @@ public class JobSeekerProfileController {
     @GetMapping
     public ApiResponse<PageResponse<PublicJobSeekerProfileResponse>> search(
             @RequestParam(required = false) String q, Pageable pageable) {
-        // La consulta ya ordena por actualización descendente; aquí solo se garantiza el desempate por id.
-        return ApiResponse.ok(PageResponse.of(
-                profiles.search(q, PageRequests.resolve(pageable, Sort.by("id"), SORTABLE))));
+        // Orden por defecto: actualización descendente con id de desempate; la consulta no fija un orden propio
+        // para que el sort pedido (lista blanca SORTABLE) se respete.
+        return ApiResponse.ok(PageResponse.of(profiles.search(q,
+                PageRequests.resolve(pageable, Sort.by(Sort.Direction.DESC, "updatedAt"), SORTABLE))));
     }
 
     @GetMapping("/me")

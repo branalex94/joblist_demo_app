@@ -48,7 +48,7 @@ public class JobSeekerProfileService {
 
     @Transactional(readOnly = true)
     public Page<PublicJobSeekerProfileResponse> search(String text, Pageable pageable) {
-        return profiles.searchAvailable(cleanOptional(text), pageable).map(profile ->
+        return profiles.searchAvailable(searchText(text), pageable).map(profile ->
                 new PublicJobSeekerProfileResponse(profile.getAccount().getFullName(), profile.getSkills(),
                         profile.getExperience(), profile.getBio(), profile.getUpdatedAt()));
     }
@@ -63,7 +63,11 @@ public class JobSeekerProfileService {
     }
 
     private static String clean(String value) { return value.trim(); }
-    private static String cleanOptional(String value) { return value == null || value.isBlank() ? null : value.trim(); }
+    /**
+     * Texto de búsqueda opcional: ausente, vacío o en blanco es {@code ""}, nunca {@code null}. PostgreSQL recibe un
+     * parámetro nulo sin tipo (bytea) y rechaza {@code lower(bytea)}; la consulta lo compara con {@code ''}.
+     */
+    private static String searchText(String value) { return value == null ? "" : value.trim(); }
 
     private static JobSeekerProfileResponse ownerResponse(JobSeekerProfile profile) {
         return new JobSeekerProfileResponse(profile.getAccount().getFullName(), profile.getSkills(),

@@ -2,6 +2,7 @@ package co.brandon.bolsatrabajo.profiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -53,6 +54,18 @@ class JobSeekerProfileServiceTest {
         assertThat(result.available()).isFalse();
         assertThat(result.publiclyVisible()).isTrue();
         verify(profiles).save(any(JobSeekerProfile.class));
+    }
+
+    @Test
+    void searchWithoutTextAsksTheRepositoryWithAnEmptyStringNeverNull() {
+        var pageable = PageRequest.of(0, 10);
+        when(profiles.searchAvailable("", pageable)).thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+        service.search(null, pageable);
+        service.search("", pageable);
+        service.search("   ", pageable);
+
+        verify(profiles, times(3)).searchAvailable("", pageable);
     }
 
     @Test

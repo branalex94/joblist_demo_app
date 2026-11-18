@@ -12,7 +12,7 @@ public interface JobSeekerProfileRepository extends JpaRepository<JobSeekerProfi
     java.util.Optional<JobSeekerProfile> findByAccount_Id(Long accountId);
 
     @Query("select p from JobSeekerProfile p where p.available = true and p.publiclyVisible = true "
-            + "and (:text is null or lower(p.skills) like lower(concat('%', :text, '%')) "
-            + "or lower(p.experience) like lower(concat('%', :text, '%'))) order by p.updatedAt desc")
+            + "and (:text = '' or lower(p.skills) like lower(concat('%', :text, '%')) "
+            + "or lower(p.experience) like lower(concat('%', :text, '%')))")
     Page<JobSeekerProfile> searchAvailable(@Param("text") String text, Pageable pageable);
 }
