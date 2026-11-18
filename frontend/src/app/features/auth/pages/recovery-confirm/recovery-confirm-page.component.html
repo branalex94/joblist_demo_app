@@ -1,0 +1,29 @@
+<main class="auth-layout">
+  <a class="back-link" routerLink="/login">← Volver a iniciar sesión</a>
+  <section class="auth-card">
+    <p class="eyebrow">Recupera tu acceso</p>
+    <h1>Elige una contraseña nueva</h1>
+    <p class="subheading">Escribe el teléfono de tu cuenta, el código de seis dígitos y tu contraseña nueva. Al guardarla se cerrarán tus sesiones en todos los dispositivos.</p>
+    @if (errorMessage()) { <app-error-state [message]="errorMessage()!" /> }
+    @if (infoMessage()) { <p class="success-message" role="status">{{ infoMessage() }}</p> }
+    <form [formGroup]="form" (ngSubmit)="submit()" novalidate [attr.aria-busy]="submitting()">
+      <label for="phone">Teléfono</label>
+      <input id="phone" type="tel" autocomplete="tel" formControlName="phone" placeholder="+573001234567" />
+      @if (form.controls.phone.touched && form.controls.phone.invalid) { <span class="field-error">Ingresa un teléfono válido.</span> }
+      <label for="code">Código de verificación</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" formControlName="code" placeholder="000000" />
+      @if (form.controls.code.touched && form.controls.code.invalid) { <span class="field-error">Ingresa los seis dígitos.</span> }
+      <label for="newPassword">Contraseña nueva</label>
+      <input id="newPassword" type="password" autocomplete="new-password" formControlName="newPassword" />
+      @if (form.controls.newPassword.touched && form.controls.newPassword.invalid) { <span class="field-error">Usa entre 12 y 72 caracteres.</span> }
+      <label for="confirmPassword">Confirma la contraseña nueva</label>
+      <input id="confirmPassword" type="password" autocomplete="new-password" formControlName="confirmPassword" />
+      @if (form.controls.confirmPassword.touched && form.hasError('passwordMismatch')) { <span class="field-error">Las contraseñas no coinciden.</span> }
+      <app-button type="submit" [disabled]="submitting()">Cambiar contraseña</app-button>
+      <app-button type="button" variant="secondary" [disabled]="submitting() || secondsToResend() > 0" (click)="resend()">
+        {{ secondsToResend() > 0 ? 'Pedir otro código en ' + secondsToResend() + ' s' : 'Pedir otro código' }}
+      </app-button>
+      @if (submitting()) { <app-loading-state [message]="busyMessage()" /> }
+    </form>
+  </section>
+</main>
