@@ -32,7 +32,7 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 | PATCH | `/offers/{offerId}` | Titular | Editar oferta propia; responde `200` con la oferta actualizada |
 | POST | `/offers/{offerId}/close` | Titular | Cerrar oferta propia; responde `200` con la oferta cerrada |
 | GET | `/offers/mine` | Cuenta activa | Consultar ofertas propias; paginado, de la más reciente a la más antigua |
-| GET | `/profiles?q=&page=&size=` | Cuenta autenticada | Buscar perfiles laborales públicos; paginado |
+| GET | `/profiles?q=&page=&size=&sort=` | Cuenta autenticada | Buscar perfiles laborales públicos; paginado. Cada elemento trae `fullName` recortado (primer nombre e inicial de la segunda palabra, p. ej. `Carlos M.`), `skills`, `experience`, `bio` y `updatedAt`; sin id, teléfono ni otro dato de contacto, que solo se comparte al postularse |
 | GET, PUT | `/profiles/me` | Titular | Consultar y editar perfil laboral propio; `200` con el perfil, o con `data` `null` si la cuenta aún no tiene perfil |
 
 La búsqueda pública de ofertas devuelve DTOs sin teléfono ni dirección. Los perfiles públicos tampoco muestran teléfono, documento ni dirección exacta.

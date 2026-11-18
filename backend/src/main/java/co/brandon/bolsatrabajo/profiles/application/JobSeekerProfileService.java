@@ -49,7 +49,7 @@ public class JobSeekerProfileService {
     @Transactional(readOnly = true)
     public Page<PublicJobSeekerProfileResponse> search(String text, Pageable pageable) {
         return profiles.searchAvailable(searchText(text), pageable).map(profile ->
-                new PublicJobSeekerProfileResponse(profile.getAccount().getFullName(), profile.getSkills(),
+                new PublicJobSeekerProfileResponse(displayName(profile.getAccount().getFullName()), profile.getSkills(),
                         profile.getExperience(), profile.getBio(), profile.getUpdatedAt()));
     }
 
@@ -67,6 +67,21 @@ public class JobSeekerProfileService {
      * Texto de búsqueda opcional: ausente, vacío o en blanco es {@code ""}, nunca {@code null}. PostgreSQL recibe un
      * parámetro nulo sin tipo (bytea) y rechaza {@code lower(bytea)}; la consulta lo compara con {@code ''}.
      */
+    /**
+     * Nombre que ve quien busca perfiles: el primer nombre y la inicial de la segunda palabra («Carlos M.»), para
+     * que la búsqueda no revele la identidad completa. No distingue nombres compuestos de apellidos.
+     */
+    public static String displayName(String fullName) {
+        if (fullName == null || fullName.isBlank()) {
+            return "";
+        }
+        String[] words = fullName.trim().split("\\s+");
+        if (words.length == 1) {
+            return words[0];
+        }
+        return words[0] + " " + words[1].substring(0, words[1].offsetByCodePoints(0, 1)).toUpperCase() + ".";
+    }
+
     private static String searchText(String value) { return value == null ? "" : value.trim(); }
 
     private static JobSeekerProfileResponse ownerResponse(JobSeekerProfile profile) {

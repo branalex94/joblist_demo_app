@@ -69,6 +69,17 @@ class JobSeekerProfileServiceTest {
     }
 
     @Test
+    void displayNameKeepsTheFirstNameAndTheInitialOfTheSecondWord() {
+        assertThat(JobSeekerProfileService.displayName("Carlos Martínez Rojas")).isEqualTo("Carlos M.");
+        assertThat(JobSeekerProfileService.displayName("Juan Carlos Pérez")).isEqualTo("Juan C.");
+        assertThat(JobSeekerProfileService.displayName("  ana    torres  ")).isEqualTo("ana T.");
+        assertThat(JobSeekerProfileService.displayName("Álvaro Ñúñez")).isEqualTo("Álvaro Ñ.");
+        assertThat(JobSeekerProfileService.displayName("Carlos")).isEqualTo("Carlos");
+        assertThat(JobSeekerProfileService.displayName("   ")).isEmpty();
+        assertThat(JobSeekerProfileService.displayName(null)).isEmpty();
+    }
+
+    @Test
     void searchReturnsOnlyTheExplicitlyPublicProfileFields() {
         UserAccount account = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
         JobSeekerProfile profile = new JobSeekerProfile(account, "Ventas", "Dos años", "Puntual", true, true, NOW);
@@ -78,7 +89,7 @@ class JobSeekerProfileServiceTest {
         var result = service.search(" ventas ", pageable);
 
         assertThat(result.getTotalElements()).isEqualTo(1);
-        assertThat(result.getContent().get(0).fullName()).isEqualTo("Ana Torres");
+        assertThat(result.getContent().get(0).fullName()).isEqualTo("Ana T.");
         assertThat(Arrays.stream(PublicJobSeekerProfileResponse.class.getRecordComponents())
                 .map(component -> component.getName()).toList())
                 .doesNotContain("phone", "address", "document", "accountId");
