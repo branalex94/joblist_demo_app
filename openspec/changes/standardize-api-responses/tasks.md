@@ -10,10 +10,10 @@
 
 ## 2. Migración del error al sobre
 
-- [ ] 2.1 Renombrar `message` a `msg` en `ApiErrorDetail`, hacer que `ApiErrorFactory` devuelva `ApiResponse<Void>` (`data` nulo, `code` igual al nombre de `ErrorCode`, `msg`, `details`, `timestamp`, `path`) y eliminar `ApiErrorResponse`; verificar con `ApiErrorFactoryTest` actualizado que no hay `status` ni `error`, que `details` nunca es nulo y que `timestamp` sale en ISO-8601 UTC
-- [ ] 2.2 Adaptar `GlobalExceptionHandler`, `ApiErrorController` y `SecurityErrorWriter` al nuevo tipo de la fábrica sin cambiar estados ni códigos; verificar con `ApiErrorControllerTest` y `WebSecurityConfigTest` actualizados que 401, 403, 404 de ruta, 405 y 415 traen el sobre con el estado correcto en la cabecera
-- [ ] 2.3 Actualizar `ApiErrorAssertions`, `ErrorContractTest` y `ErrorEndpointsContractTest` al sobre (`msg`, `details[].msg`, ausencia de `status` y `error`); verificar que toda la suite de contrato de errores pasa con `./mvnw test`
-- [ ] 2.4 Documentar el sobre de error y la tabla de códigos como referencia para el frontend en la sección "Errores" de `docs/api.md`; verificar con `ErrorCatalogDocTest` que cada `ErrorCode` sigue apareciendo con su estado
+- [x] 2.1 Renombrar `message` a `msg` en `ApiErrorDetail`, hacer que `ApiErrorFactory` devuelva `ApiResponse<Void>` (`data` nulo, `code` igual al nombre de `ErrorCode`, `msg`, `details`, `timestamp`, `path`) y eliminar `ApiErrorResponse`; verificar con `ApiErrorFactoryTest` actualizado que no hay `status` ni `error`, que `details` nunca es nulo y que `timestamp` sale en ISO-8601 UTC
+- [x] 2.2 Adaptar `GlobalExceptionHandler`, `ApiErrorController` y `SecurityErrorWriter` al nuevo tipo de la fábrica sin cambiar estados ni códigos; verificar con `ApiErrorControllerTest` y `WebSecurityConfigTest` actualizados que 401, 403, 404 de ruta, 405 y 415 traen el sobre con el estado correcto en la cabecera
+- [x] 2.3 Actualizar `ApiErrorAssertions`, `ErrorContractTest` y `ErrorEndpointsContractTest` al sobre (`msg`, `details[].msg`, ausencia de `status` y `error`); verificar que toda la suite de contrato de errores pasa con `./mvnw test`
+- [x] 2.4 Documentar el sobre de error y la tabla de códigos como referencia para el frontend en la sección "Errores" de `docs/api.md`; verificar con `ErrorCatalogDocTest` que cada `ErrorCode` sigue apareciendo con su estado
 
 ## 3. Autenticación y sesión (backend)
 

@@ -133,10 +133,12 @@ class ErrorEndpointsContractTest extends PostgresIntegrationTest {
     private ResultActions expectError(ResultActions result, int status, String code, String path) throws Exception {
         return result.andExpect(status().is(status))
                 .andExpect(content().contentType("application/json;charset=UTF-8"))
-                .andExpect(jsonPath("$.status").value(status))
-                .andExpect(jsonPath("$.error").isNotEmpty())
+                .andExpect(jsonPath("$.status").doesNotExist())
+                .andExpect(jsonPath("$.statusCode").doesNotExist())
+                .andExpect(jsonPath("$.error").doesNotExist())
+                .andExpect(jsonPath("$.data").isEmpty())
                 .andExpect(jsonPath("$.code").value(code))
-                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.msg").isNotEmpty())
                 .andExpect(jsonPath("$.path").value(path))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty())
                 .andExpect(jsonPath("$.details").isArray());

@@ -28,6 +28,6 @@ public class SecurityErrorWriter {
         response.setStatus(code.status().value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
-        objectMapper.writeValue(response.getOutputStream(), errorFactory.create(request, code));
+        objectMapper.writeValue(response.getOutputStream(), errorFactory.create(request, code).body());
     }
 }

@@ -7,10 +7,11 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
+import co.brandon.bolsatrabajo.common.web.ApiResponse;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 
-/** Único constructor del cuerpo de error: lo usan el manejador global y los filtros de seguridad. */
+/** Único constructor del error: lo usan el manejador global y los filtros de seguridad. */
 @Component
 public class ApiErrorFactory {
     private final Clock clock;
@@ -19,21 +20,20 @@ public class ApiErrorFactory {
         this.clock = clock;
     }
 
-    public ApiErrorResponse create(HttpServletRequest request, ErrorCode code) {
+    public ErrorOutcome create(HttpServletRequest request, ErrorCode code) {
         return create(request, code, code.defaultMessage(), List.of());
     }
 
-    public ApiErrorResponse create(HttpServletRequest request, ApiException exception) {
+    public ErrorOutcome create(HttpServletRequest request, ApiException exception) {
         return create(request, exception.errorCode(), exception.getMessage(), exception.details());
     }
 
-    public ApiErrorResponse create(HttpServletRequest request, ErrorCode code, String message,
-            List<ApiErrorDetail> details) {
-        return build(pathOf(request), code.status(), code.name(), message, details);
+    public ErrorOutcome create(HttpServletRequest request, ErrorCode code, String msg, List<ApiErrorDetail> details) {
+        return build(pathOf(request), code.status(), code.name(), msg, details);
     }
 
     /** Para respuestas cuyo estado viene del framework y no tiene constante propia en el catálogo. */
-    public ApiErrorResponse create(HttpServletRequest request, HttpStatus status, ErrorCode code) {
+    public ErrorOutcome create(HttpServletRequest request, HttpStatus status, ErrorCode code) {
         return build(pathOf(request), status, code.name(), code.defaultMessage(), List.of());
     }
 
@@ -43,9 +43,8 @@ public class ApiErrorFactory {
         return original instanceof String path ? path : request.getRequestURI();
     }
 
-    private ApiErrorResponse build(String path, HttpStatus status, String code, String message,
-            List<ApiErrorDetail> details) {
-        return new ApiErrorResponse(clock.instant().truncatedTo(ChronoUnit.MILLIS), status.value(),
-                status.getReasonPhrase(), code, message, path, details);
+    private ErrorOutcome build(String path, HttpStatus status, String code, String msg, List<ApiErrorDetail> details) {
+        return new ErrorOutcome(status,
+                ApiResponse.error(code, msg, details, clock.instant().truncatedTo(ChronoUnit.MILLIS), path));
     }
 }

@@ -68,7 +68,7 @@ class ApiResponseTest {
         assertThat(json.get("data").isNull()).isTrue();
         assertThat(json.get("code").asString()).isEqualTo("VALIDATION_FAILED");
         assertThat(json.get("details")).hasSize(1);
-        assertThat(json.get("details").get(0).get("field").asString()).isEqualTo("title");
+        assertThat(json.get("details").get(0).propertyNames()).containsExactlyInAnyOrder("field", "code", "msg");
     }
 
     @Test

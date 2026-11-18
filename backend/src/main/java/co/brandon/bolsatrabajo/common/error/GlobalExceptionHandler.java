@@ -44,7 +44,7 @@ import jakarta.validation.ConstraintViolationException;
 
 /**
  * Manejo global de errores: todo fallo de controlador, de validación o inesperado sale con el cuerpo único
- * {@link ApiErrorResponse}. El {@code message} nunca se toma de excepciones del framework.
+ * {@link co.brandon.bolsatrabajo.common.web.ApiResponse}. El {@code msg} nunca se toma de excepciones del framework.
  */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
@@ -120,14 +120,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body, HttpHeaders headers,
             HttpStatusCode statusCode, WebRequest webRequest) {
         HttpServletRequest request = ((ServletWebRequest) webRequest).getRequest();
-        ApiErrorResponse response = classify(exception, statusCode, request);
-        if (response.status() >= 500) {
+        ErrorOutcome outcome = classify(exception, statusCode, request);
+        if (outcome.status().is5xxServerError()) {
             log.error("Unexpected error on {} {}", request.getMethod(), request.getRequestURI(), exception);
         }
-        return ResponseEntity.status(response.status()).headers(headers).contentType(JSON_UTF8).body(response);
+        return ResponseEntity.status(outcome.status()).headers(headers).contentType(JSON_UTF8).body(outcome.body());
     }
 
-    private ApiErrorResponse classify(Exception exception, HttpStatusCode statusCode, HttpServletRequest request) {
+    private ErrorOutcome classify(Exception exception, HttpStatusCode statusCode, HttpServletRequest request) {
         if (exception instanceof MethodArgumentNotValidException invalid) {
             List<ApiErrorDetail> details = new ArrayList<>();
             invalid.getBindingResult().getFieldErrors().forEach(error -> details.add(detail(error)));
@@ -183,7 +183,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 status.is4xxClientError() ? ErrorCode.INVALID_PARAMETER : ErrorCode.INTERNAL_ERROR);
     }
 
-    private ApiErrorResponse parameterError(HttpServletRequest request, String parameter) {
+    private ErrorOutcome parameterError(HttpServletRequest request, String parameter) {
         return errors.create(request, ErrorCode.INVALID_PARAMETER, ErrorCode.INVALID_PARAMETER.defaultMessage(),
                 List.of(new ApiErrorDetail(parameter, "INVALID_VALUE", "El valor del parámetro no es válido.")));
     }
@@ -223,7 +223,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return false;
     }
 
-    private static ResponseEntity<Object> respond(ApiErrorResponse body) {
-        return ResponseEntity.status(body.status()).contentType(JSON_UTF8).body(body);
+    private static ResponseEntity<Object> respond(ErrorOutcome outcome) {
+        return ResponseEntity.status(outcome.status()).contentType(JSON_UTF8).body(outcome.body());
     }
 }

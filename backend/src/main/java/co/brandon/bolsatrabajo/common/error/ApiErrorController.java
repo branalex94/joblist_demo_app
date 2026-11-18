@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import co.brandon.bolsatrabajo.common.web.ApiResponse;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -27,14 +28,14 @@ public class ApiErrorController implements ErrorController {
     }
 
     @RequestMapping("${server.error.path:${error.path:/error}}")
-    public ResponseEntity<ApiErrorResponse> error(HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<Void>> error(HttpServletRequest request) {
         Object attribute = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
         HttpStatus status = attribute instanceof Integer value ? HttpStatus.resolve(value) : null;
         if (status == null) {
             status = HttpStatus.INTERNAL_SERVER_ERROR;
         }
-        ApiErrorResponse body = errors.create(request, status, codeFor(status));
-        return ResponseEntity.status(status).contentType(JSON_UTF8).body(body);
+        ErrorOutcome outcome = errors.create(request, status, codeFor(status));
+        return ResponseEntity.status(outcome.status()).contentType(JSON_UTF8).body(outcome.body());
     }
 
     private static ErrorCode codeFor(HttpStatus status) {

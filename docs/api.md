@@ -2,7 +2,7 @@
 
 La API usa el prefijo `/api`. En desarrollo local responde en `http://localhost:8080/api`; con Docker Compose se accede a través de `http://localhost:4200/api` mediante el proxy de Nginx.
 
-Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint de login entrega un access token JWT de una hora y un refresh token opaco de siete días. El backend rota y revoca refresh tokens. Los errores usan un cuerpo JSON único con `code` estable; ver [Errores](#errores).
+Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint de login entrega un access token JWT de una hora y un refresh token opaco de siete días. El backend rota y revoca refresh tokens. Toda respuesta usa un sobre JSON único y los errores traen un `code` estable; ver [Respuestas](#respuestas) y [Errores](#errores).
 
 ## Cuentas y sesión
 
@@ -138,30 +138,31 @@ No existe el `204`, un cuerpo vacío ni un objeto `{ "message": ... }` como resp
 
 ## Errores
 
-Todo error de la API —de un controlador, de validación, de la capa de seguridad o inesperado— usa el mismo cuerpo JSON con `Content-Type: application/json;charset=UTF-8`:
+Todo error de la API —de un controlador, de validación, de la capa de seguridad o inesperado— usa el mismo sobre de [Respuestas](#respuestas), con `data` en `null`, y `Content-Type: application/json;charset=UTF-8`:
 
 ```json
 {
-  "timestamp": "2026-11-14T15:20:31.482Z",
-  "status": 409,
-  "error": "Conflict",
+  "data": null,
   "code": "PHONE_ALREADY_REGISTERED",
-  "message": "Ese teléfono ya está registrado.",
-  "path": "/api/auth/register",
-  "details": []
+  "msg": "Ese teléfono ya está registrado.",
+  "details": [],
+  "timestamp": "2026-11-14T15:20:31.482Z",
+  "path": "/api/auth/register"
 }
 ```
 
+El estado HTTP (en este ejemplo, `409`) viaja solo en la cabecera; el cuerpo no incluye `status` ni `error`.
+
 | Campo | Descripción |
 |---|---|
-| `timestamp` | Instante del error en ISO-8601 UTC, con milisegundos. |
-| `status`, `error` | Estado HTTP y su frase estándar. |
+| `data` | Siempre `null` en un error. |
 | `code` | Identificador estable en MAYÚSCULAS_CON_GUION_BAJO del catálogo de abajo. **Es lo que el cliente debe usar para decidir qué hacer**; un `code` no cambia ni se reutiliza. |
-| `message` | Texto legible en español, apto para mostrarse. No incluye datos sensibles ni texto de excepciones internas y puede cambiar sin aviso. |
+| `msg` | Texto legible en español, apto para mostrarse. No incluye datos sensibles ni texto de excepciones internas y puede cambiar sin aviso. |
+| `details` | Lista de `{ "field", "code", "msg" }`. Solo trae elementos en los `400` de validación (`VALIDATION_FAILED`) y en parámetros inválidos (`INVALID_PARAMETER`); en el resto es una lista vacía, nunca se omite. |
+| `timestamp` | Instante del error en ISO-8601 UTC, con milisegundos. |
 | `path` | Ruta solicitada. |
-| `details` | Lista de `{ "field", "code", "message" }`. Solo trae elementos en los `400` de validación (`VALIDATION_FAILED`) y en parámetros inválidos (`INVALID_PARAMETER`); en el resto es una lista vacía, nunca se omite. |
 
-Ejemplo de validación (`POST /api/auth/register` con `{}`): `400`, `code` `VALIDATION_FAILED` y un elemento de `details` por campo, por ejemplo `{ "field": "phone", "code": "NOT_BLANK", "message": "..." }`. El `code` de cada detalle es el nombre de la restricción incumplida (`NOT_BLANK`, `NOT_NULL`, `SIZE`, `PATTERN`, `ASSERT_TRUE`, …).
+Ejemplo de validación (`POST /api/auth/register` con `{}`): `400`, `code` `VALIDATION_FAILED` y un elemento de `details` por campo, por ejemplo `{ "field": "phone", "code": "NOT_BLANK", "msg": "..." }`. El `code` de cada detalle es el nombre de la restricción incumplida (`NOT_BLANK`, `NOT_NULL`, `SIZE`, `PATTERN`, `ASSERT_TRUE`, …).
 
 ### Estados HTTP de error
 

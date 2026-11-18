@@ -83,7 +83,7 @@ class PaginationContractTest {
         mockMvc.perform(get("/api/offers?" + query))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
-                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.status").doesNotExist())
                 .andExpect(jsonPath("$.path").value("/api/offers"))
                 .andExpect(jsonPath("$.details[0].field").value(parameter));
     }
