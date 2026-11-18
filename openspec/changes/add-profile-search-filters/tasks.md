@@ -14,7 +14,7 @@
 - [x] 3.1 Ampliar `searchAvailable` con `filterRanges`/`ranges` y `filterSkills`/`skills` (booleano más lista marcador, `exists` para los tipos) y agregar los parámetros `experienceRanges` y `skillTypes` (`List<Enum>`) a `JobSeekerProfileController.search`, sin pasar nunca un nulo a la consulta; verificar con `JobSeekerProfileServiceTest` (listas ausentes, vacías y presentes llegan al repositorio como booleano y lista no vacía)
 - [x] 3.2 Probar contra PostgreSQL real con `ProfileSearchIntegrationTest`: cada filtro ausente, vacío y presente, un rango, varios rangos (coma y parámetro repetido), varios tipos sin repetir perfiles ni inflar `totalElements`, filtros combinados con `q`, perfiles sin etiquetas excluidos con filtro activo e incluidos sin él, sin coincidencias (`content` `[]`), paginación y `sort=updatedAt,asc` con filtros sin repetir elementos entre páginas, y que los perfiles no disponibles o no visibles siguen ocultos
 - [x] 3.3 Probar los errores de `GET /api/profiles` con filtros: valor desconocido de `experienceRanges` o `skillTypes` es 400 `INVALID_PARAMETER` con `details[0].field` del parámetro, y sin sesión 401 `UNAUTHENTICATED`; verificar con `PaginationContractTest` y `ErrorEndpointsContractTest` ajustadas
-- [ ] 3.4 Documentar en `docs/api.md` los parámetros, los valores válidos de ambos enums, los campos nuevos de `/profiles` y `/profiles/me`, que `PUT /profiles/me` exige `skillTypes` (de uno a tres, `NONE` exclusivo) y que las etiquetas faltantes excluyen al perfil de la búsqueda filtrada; revisar `scripts/e2e-api.ps1` (hoy no usa `/profiles`) y ajustarlo solo si guarda o consulta perfiles; verificar leyendo la tabla de endpoints y ejecutando el script contra el backend local
+- [x] 3.4 Documentar en `docs/api.md` los parámetros, los valores válidos de ambos enums, los campos nuevos de `/profiles` y `/profiles/me`, que `PUT /profiles/me` exige `skillTypes` (de uno a tres, `NONE` exclusivo) y que las etiquetas faltantes excluyen al perfil de la búsqueda filtrada; revisar `scripts/e2e-api.ps1` (hoy no usa `/profiles`) y ajustarlo solo si guarda o consulta perfiles; verificar leyendo la tabla de endpoints y ejecutando el script contra el backend local
 
 ## 4. Frontend: componente de selección múltiple
 
@@ -31,8 +31,8 @@
 
 ## 7. Verificación final
 
-- [ ] 7.1 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` y `SchemaMigrationTest` incluidas) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
-- [ ] 7.2 Ejecutar `ng test` y `ng build` del frontend sin pruebas omitidas
+- [x] 7.1 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` y `SchemaMigrationTest` incluidas) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [x] 7.2 Ejecutar `ng test` y `ng build` del frontend sin pruebas omitidas
 - [ ] 7.3 Con el stack local reconstruido (`docker compose up -d --build`), comprobar manualmente que `V2` se aplica sobre el volumen existente, que un perfil etiquetado aparece al filtrar por sus etiquetas y uno sin etiquetas no, que guardar sin tipo de habilidad se bloquea y que «Sin habilidades destacadas» es exclusiva, y que los selectores se operan con teclado
 
 ## Workflow follow-up
