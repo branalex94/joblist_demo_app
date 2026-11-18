@@ -151,7 +151,7 @@ class ErrorEndpointsContractTest extends ApiContractIntegrationTest {
         String token = tokenOf(verifiedAccount());
         String body = """
                 {"companyName":"Comercial del Valle","taxId":"900123456-7"}""";
-        json(post("/api/me/company-verification"), token, body).andExpect(status().isAccepted());
+        json(post("/api/me/company-verification"), token, body).andExpect(status().isCreated());
 
         expectError(json(post("/api/me/company-verification"), token, body),
                 409, "VERIFICATION_REQUEST_ACTIVE", "/api/me/company-verification");

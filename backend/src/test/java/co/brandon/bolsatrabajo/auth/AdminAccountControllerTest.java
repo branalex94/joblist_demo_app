@@ -1,5 +1,6 @@
 package co.brandon.bolsatrabajo.auth;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -8,20 +9,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import co.brandon.bolsatrabajo.auth.api.AdminAccountController;
 import co.brandon.bolsatrabajo.auth.application.AccountAdministrationService;
-import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.dto.AccountManagementResponse;
@@ -68,13 +69,18 @@ class AdminAccountControllerTest {
 
     @Test
     void moderatorAndAdminCanListAccounts() throws Exception {
-        when(administration.all()).thenReturn(List.of(new AccountManagementResponse(7L, "Ana Torres",
-                "+573001234567", true, AccountStatus.ACTIVE, Set.of(AccountRole.USER), null, null)));
+        when(administration.all(any(Pageable.class))).thenAnswer(call -> new PageImpl<>(
+                List.of(new AccountManagementResponse(7L, "Ana Torres", "+573001234567", true, AccountStatus.ACTIVE,
+                        List.of("USER"), null, null)), call.<Pageable>getArgument(0), 1));
         for (String role : List.of("MODERATOR", "ADMIN")) {
             mockMvc.perform(get("/api/admin/accounts").header("Authorization", bearer(role)))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$[0].id").value(7))
-                    .andExpect(jsonPath("$[0].status").value("ACTIVE"));
+                    .andExpect(jsonPath("$.code").value("OK"))
+                    .andExpect(jsonPath("$.data.content[0].id").value(7))
+                    .andExpect(jsonPath("$.data.content[0].status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.data.content[0].roles[0]").value("USER"))
+                    .andExpect(jsonPath("$.data.page.totalElements").value(1))
+                    .andExpect(jsonPath("$.data.page.size").value(20));
         }
     }
 

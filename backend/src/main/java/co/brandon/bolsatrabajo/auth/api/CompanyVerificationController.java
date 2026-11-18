@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import co.brandon.bolsatrabajo.auth.application.CompanyVerificationService;
 import co.brandon.bolsatrabajo.auth.dto.CompanyVerificationRequest;
 import co.brandon.bolsatrabajo.auth.dto.CompanyVerificationResponse;
+import co.brandon.bolsatrabajo.common.web.ApiResponse;
 import jakarta.validation.Valid;
 
 @RestController
@@ -24,14 +25,14 @@ public class CompanyVerificationController {
     }
 
     @GetMapping
-    public CompanyVerificationResponse getOwn(Authentication authentication) {
-        return verifications.getOwn(authentication.getName());
+    public ApiResponse<CompanyVerificationResponse> getOwn(Authentication authentication) {
+        return ApiResponse.ok(verifications.getOwn(authentication.getName()));
     }
 
     @PostMapping
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public CompanyVerificationResponse request(Authentication authentication,
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<CompanyVerificationResponse> request(Authentication authentication,
             @Valid @RequestBody CompanyVerificationRequest request) {
-        return verifications.request(authentication.getName(), request);
+        return ApiResponse.created(verifications.request(authentication.getName(), request));
     }
 }

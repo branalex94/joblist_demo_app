@@ -1,8 +1,8 @@
 package co.brandon.bolsatrabajo.auth.application;
 
 import java.time.Clock;
-import java.util.List;
-
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import co.brandon.bolsatrabajo.common.error.ApiException;
@@ -60,9 +60,9 @@ public class CompanyVerificationService {
     }
 
     @Transactional(readOnly = true)
-    public List<CompanyVerificationResponse> pendingReviewQueue() {
-        return verifications.findAllByStatusOrderBySubmittedAtAsc(CompanyVerificationStatus.PENDING)
-                .stream().map(CompanyVerificationService::response).toList();
+    public Page<CompanyVerificationResponse> pendingReviewQueue(Pageable pageable) {
+        return verifications.findAllByStatus(CompanyVerificationStatus.PENDING, pageable)
+                .map(CompanyVerificationService::response);
     }
 
     @Transactional

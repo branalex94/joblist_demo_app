@@ -23,10 +23,10 @@
 
 ## 4. Verificación de empresa y administración de cuentas (backend)
 
-- [ ] 4.1 Hacer que `CompanyVerificationController` devuelva `ApiResponse` y que `POST /api/me/company-verification` responda 201 (en lugar de 202); verificar con una prueba de contrato del 201 y de los errores `VERIFICATION_REQUEST_ACTIVE` y `VALIDATION_FAILED`
-- [ ] 4.2 Paginar `GET /api/admin/company-verifications/pending` y `GET /api/admin/accounts` con `PageResponse`, orden por defecto y lista blanca, y hacer que `PATCH` de revisión devuelva `ApiResponse<CompanyVerificationResponse>`; verificar con pruebas de contrato de la forma paginada, de una página vacía y de `VERIFICATION_REQUEST_NOT_PENDING` y `REJECTION_REASON_REQUIRED`
-- [ ] 4.3 Cambiar `AccountAdministrationService` para que sus consultas reciban `Pageable` en el repositorio; verificar con `AccountAdministrationServiceTest` y `AdminAccountQueryTest` actualizados
-- [ ] 4.4 Documentar las respuestas y el orden de esos listados en `docs/api.md`; verificar que coinciden con las listas blancas del código
+- [x] 4.1 Hacer que `CompanyVerificationController` devuelva `ApiResponse` y que `POST /api/me/company-verification` responda 201 (en lugar de 202); verificar con una prueba de contrato del 201 y de los errores `VERIFICATION_REQUEST_ACTIVE` y `VALIDATION_FAILED`
+- [x] 4.2 Paginar `GET /api/admin/company-verifications/pending` y `GET /api/admin/accounts` con `PageResponse`, orden por defecto y lista blanca, y hacer que `PATCH` de revisión devuelva `ApiResponse<CompanyVerificationResponse>`; verificar con pruebas de contrato de la forma paginada, de una página vacía y de `VERIFICATION_REQUEST_NOT_PENDING` y `REJECTION_REASON_REQUIRED`
+- [x] 4.3 Cambiar `AccountAdministrationService` para que sus consultas reciban `Pageable` en el repositorio; verificar con `AccountAdministrationServiceTest` y `AdminAccountQueryTest` actualizados
+- [x] 4.4 Documentar las respuestas y el orden de esos listados en `docs/api.md`; verificar que coinciden con las listas blancas del código
 
 ## 5. Ofertas y categorías (backend)
 

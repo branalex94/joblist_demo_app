@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -15,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
@@ -57,6 +61,25 @@ class CompanyVerificationServiceTest {
 
         assertThat(response.status()).isEqualTo(CompanyVerificationStatus.PENDING);
         assertThat(account.getRoles()).contains(AccountRole.USER).doesNotContain(AccountRole.EMPLOYER);
+    }
+
+    @Test
+    void pendingQueueIsPagedByTheRepositoryAndMapsEachRequest() {
+        Pageable pageable = PageRequest.of(1, 2);
+        CompanyVerification verification = new CompanyVerification(activeAccount(42L), "Comercial del Valle",
+                "900123456-7", NOW);
+        ReflectionTestUtils.setField(verification, "id", 7L);
+        when(verifications.findAllByStatus(CompanyVerificationStatus.PENDING, pageable))
+                .thenReturn(new PageImpl<>(List.of(verification), pageable, 3));
+
+        var page = service.pendingReviewQueue(pageable);
+
+        assertThat(page.getTotalElements()).isEqualTo(3);
+        assertThat(page.getNumber()).isEqualTo(1);
+        assertThat(page.getContent()).singleElement().satisfies(item -> {
+            assertThat(item.id()).isEqualTo(7L);
+            assertThat(item.status()).isEqualTo(CompanyVerificationStatus.PENDING);
+        });
     }
 
     @Test

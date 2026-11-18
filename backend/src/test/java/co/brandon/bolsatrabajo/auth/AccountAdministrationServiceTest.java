@@ -5,12 +5,15 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import co.brandon.bolsatrabajo.auth.application.AccountAdministrationService;
@@ -35,13 +38,17 @@ class AccountAdministrationServiceTest {
         Instant until = NOW.plusSeconds(7 * 24 * 3600);
         suspended.suspend(NOW, until, "Reportes acumulados");
         UserAccount pending = account(3L, "Eva Ruiz", "+573009998877");
-        when(accounts.findAll()).thenReturn(List.of(active, suspended, pending));
+        Pageable pageable = PageRequest.of(0, 20);
+        when(accounts.findAll(pageable)).thenReturn(new PageImpl<>(List.of(active, suspended, pending), pageable, 3));
 
-        List<AccountManagementResponse> result = new AccountAdministrationService(accounts).all();
+        Page<AccountManagementResponse> page = new AccountAdministrationService(accounts).all(pageable);
+        List<AccountManagementResponse> result = page.getContent();
+
+        assertThat(page.getTotalElements()).isEqualTo(3);
 
         assertThat(result).extracting(AccountManagementResponse::id).containsExactly(1L, 2L, 3L);
         assertThat(result.get(0).status()).isEqualTo(AccountStatus.ACTIVE);
-        assertThat(result.get(0).roles()).isEqualTo(Set.of(AccountRole.USER, AccountRole.EMPLOYER));
+        assertThat(result.get(0).roles()).containsExactly("EMPLOYER", "USER");
         assertThat(result.get(1).status()).isEqualTo(AccountStatus.SUSPENDED);
         assertThat(result.get(1).suspendedUntil()).isEqualTo(until);
         assertThat(result.get(1).suspensionReason()).isEqualTo("Reportes acumulados");
