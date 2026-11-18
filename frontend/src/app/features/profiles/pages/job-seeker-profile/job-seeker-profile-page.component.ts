@@ -27,7 +27,7 @@ export class JobSeekerProfilePageComponent implements OnInit {
   readonly form = this.fb.group({ skills: ['', [Validators.required, Validators.maxLength(2000)]], experience: ['', [Validators.required, Validators.maxLength(4000)]], bio: ['', [Validators.required, Validators.maxLength(1200)]], available: [true], publiclyVisible: [false] });
 
   ngOnInit(): void {
-    this.api.get<JobProfile>('/profiles/me').subscribe({
+    this.api.get<JobProfile | null>('/profiles/me').subscribe({
       next: (profile) => { if (profile) this.form.patchValue(profile); },
       error: (failure: unknown) => { if (!(failure instanceof ApiFailure && failure.status === 404)) this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible cargar el perfil.'); },
       complete: () => this.loading.set(false),

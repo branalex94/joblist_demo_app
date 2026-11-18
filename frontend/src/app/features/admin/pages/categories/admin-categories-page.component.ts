@@ -44,9 +44,9 @@ export class AdminCategoriesPageComponent implements OnInit {
     this.creating.set(true);
     this.message.set('');
     this.api.createCategory(name).subscribe({
-      next: () => {
+      next: (created) => {
         this.name = '';
-        this.load();
+        this.categories.update((items) => [...items, created].sort((a, b) => a.name.localeCompare(b.name)));
       },
       error: () => {
         this.message.set('No fue posible crear la categoría.');
@@ -71,11 +71,12 @@ export class AdminCategoriesPageComponent implements OnInit {
       'No fue posible desactivar la categoría.');
   }
 
-  private updateCategory(categoryId: number, request: Observable<unknown>, error: string): void {
+  private updateCategory(categoryId: number, request: Observable<AdminCategory>, error: string): void {
     this.updatingCategoryId.set(categoryId);
     this.message.set('');
     request.subscribe({
-      next: () => this.load(),
+      next: (updated) => this.categories.update((items) =>
+        items.map((item) => item.id === updated.id ? updated : item).sort((a, b) => a.name.localeCompare(b.name))),
       error: () => {
         this.message.set(error);
         this.updatingCategoryId.set(null);

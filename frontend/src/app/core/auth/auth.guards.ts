@@ -1,6 +1,10 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
+import { AccountApiService } from './account-api.service';
 import { SessionService } from './session.service';
+
+const ADMINISTRATIVE_ROLES = ['ADMIN', 'MODERATOR'];
 
 export const authGuard: CanActivateFn = (_route, state) => {
   const session = inject(SessionService);
@@ -16,17 +20,16 @@ export const guestGuard: CanActivateFn = () => {
   return session.isAuthenticated() !== null ? router.createUrlTree(['/']) : true;
 };
 
+/** El rol administrativo se lee de `GET /me` (el servidor es la fuente de verdad), sin decodificar el token. */
 export const adminGuard: CanActivateFn = () => {
   const session = inject(SessionService);
   const router = inject(Router);
-  const token = session.getAccessToken();
-  if (!token) return router.createUrlTree(['/login']);
-  try {
-    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { roles?: string[] };
-    return payload.roles?.some((role) => role === 'ADMIN' || role === 'MODERATOR')
+  if (!session.getAccessToken()) return router.createUrlTree(['/login']);
+
+  return inject(AccountApiService).getProfile().pipe(
+    map((account) => account.roles.some((role) => ADMINISTRATIVE_ROLES.includes(role))
       ? true
-      : router.createUrlTree(['/']);
-  } catch {
-    return router.createUrlTree(['/']);
-  }
+      : router.createUrlTree(['/'])),
+    catchError(() => of(router.createUrlTree(['/']))),
+  );
 };

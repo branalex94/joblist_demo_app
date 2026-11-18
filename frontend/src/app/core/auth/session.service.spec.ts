@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
+import { apiOk } from '../http/api-envelope.testing';
 import { SessionService } from './session.service';
 
 describe('SessionService', () => {
@@ -21,9 +22,9 @@ describe('SessionService', () => {
 
   it('logs in, rotates the refresh token, and revokes it on logout', () => {
     session.login({ phone: '3001234567', password: 'secret' }).subscribe();
-    controller.expectOne('http://localhost:8080/api/auth/login').flush({
+    controller.expectOne('http://localhost:8080/api/auth/login').flush(apiOk({
       accessToken: 'access-1', refreshToken: 'refresh-1',
-    });
+    }));
     expect(session.getAccessToken()).toBe('access-1');
     expect(session.isAuthenticated()).toBe('access-1');
     expect(window.sessionStorage.getItem('bolsa-trabajo.refresh-token')).toBe('refresh-1');
@@ -32,14 +33,14 @@ describe('SessionService', () => {
     session.refreshAccessToken().subscribe((token) => renewedToken = token);
     const refresh = controller.expectOne('http://localhost:8080/api/auth/refresh');
     expect(refresh.request.body).toEqual({ refreshToken: 'refresh-1' });
-    refresh.flush({ accessToken: 'access-2', refreshToken: 'refresh-2' });
+    refresh.flush(apiOk({ accessToken: 'access-2', refreshToken: 'refresh-2' }));
     expect(renewedToken).toBe('access-2');
     expect(window.sessionStorage.getItem('bolsa-trabajo.refresh-token')).toBe('refresh-2');
 
     session.logout().subscribe();
     const logout = controller.expectOne('http://localhost:8080/api/auth/logout');
     expect(logout.request.body).toEqual({ refreshToken: 'refresh-2' });
-    logout.flush(null);
+    logout.flush(apiOk(null));
     expect(session.getAccessToken()).toBeNull();
     expect(window.sessionStorage.getItem('bolsa-trabajo.refresh-token')).toBeNull();
   });
@@ -50,7 +51,7 @@ describe('SessionService', () => {
 
     const refresh = controller.expectOne('http://localhost:8080/api/auth/refresh');
     expect(refresh.request.body).toEqual({ refreshToken: 'refresh-before-reload' });
-    refresh.flush({ accessToken: 'restored-access', refreshToken: 'rotated-refresh' });
+    refresh.flush(apiOk({ accessToken: 'restored-access', refreshToken: 'rotated-refresh' }));
 
     expect(session.getAccessToken()).toBe('restored-access');
     expect(window.sessionStorage.getItem('bolsa-trabajo.refresh-token')).toBe('rotated-refresh');

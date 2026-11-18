@@ -45,10 +45,10 @@ export class AdminReportsPageComponent implements OnInit {
     this.resolvingReportId.set(report.id);
     this.message.set('');
     this.api.resolveReport(report.id, decision, reason).subscribe({
-      next: () => {
+      next: (resolved) => {
         this.message.set('Reporte actualizado.');
         this.reason.set('');
-        this.load();
+        this.reports.update((items) => items.filter((item) => item.id !== resolved.id));
       },
       error: () => {
         this.message.set('No fue posible actualizar el reporte.');

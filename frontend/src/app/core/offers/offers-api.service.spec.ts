@@ -1,0 +1,71 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { apiOk, apiPage } from '../http/api-envelope.testing';
+import { Page } from '../models/page.model';
+import { OfferCategory, OffersApiService, OwnOffer, PublicOffer } from './offers-api.service';
+
+describe('OffersApiService', () => {
+  let service: OffersApiService;
+  let controller: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(OffersApiService);
+    controller = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => controller.verify());
+
+  it('returns the nested page for the public search, keeping the filters and the page size', () => {
+    let result: Page<PublicOffer> | undefined;
+    service.search({ q: ' soldador ', page: 2 }).subscribe((value) => result = value);
+
+    const request = controller.expectOne((r) => r.url === 'http://localhost:8080/api/offers');
+    expect(request.request.params.get('q')).toBe('soldador');
+    expect(request.request.params.get('page')).toBe('2');
+    expect(request.request.params.get('size')).toBe('12');
+    request.flush(apiOk({
+      content: [{ id: 1 } as PublicOffer],
+      page: { size: 12, number: 2, totalElements: 25, totalPages: 3 },
+    }));
+
+    expect(result?.content.length).toBe(1);
+    expect(result?.page.totalPages).toBe(3);
+  });
+
+  it('loads every category through the paginated catalog', () => {
+    let result: OfferCategory[] | undefined;
+    service.categories().subscribe((value) => result = value);
+
+    const request = controller.expectOne((r) => r.url === 'http://localhost:8080/api/categories');
+    expect(request.request.params.get('size')).toBe('100');
+    request.flush(apiPage([{ id: 1, name: 'Comercio' }, { id: 2, name: 'Servicios' }]));
+
+    expect(result).toEqual([{ id: 1, name: 'Comercio' }, { id: 2, name: 'Servicios' }]);
+  });
+
+  it('loads every own offer across pages', () => {
+    let result: OwnOffer[] | undefined;
+    service.mine().subscribe((value) => result = value);
+
+    controller.expectOne((r) => r.url === 'http://localhost:8080/api/offers/mine')
+      .flush(apiPage([{ id: 7 } as OwnOffer]));
+
+    expect(result?.map((offer) => offer.id)).toEqual([7]);
+  });
+
+  it('returns the created offer from create', () => {
+    let result: OwnOffer | undefined;
+    service.create({
+      type: 'JOB', categoryId: 1, title: 'Cocinero', description: 'd', responsibilities: 'r',
+      municipality: 'Puerto Asís', salaryMin: null, salaryMax: null, address: null,
+    }).subscribe((value) => result = value);
+
+    const request = controller.expectOne('http://localhost:8080/api/offers');
+    expect(request.request.method).toBe('POST');
+    request.flush(apiOk({ id: 9, title: 'Cocinero' } as OwnOffer), { status: 201, statusText: 'Created' });
+
+    expect(result?.id).toBe(9);
+  });
+});

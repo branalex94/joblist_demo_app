@@ -1,7 +1,8 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { OffersApiService, OfferCategory, OfferType, PagedResult, PublicOffer } from '../../../../core/offers/offers-api.service';
+import { Page } from '../../../../core/models/page.model';
+import { OffersApiService, OfferCategory, OfferType, PublicOffer } from '../../../../core/offers/offers-api.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
 import { ButtonComponent } from '../../../../shared/ui/button/button.component';
@@ -17,7 +18,7 @@ import { LoadingStateComponent } from '../../../../shared/ui/request-state/loadi
 export class OffersPageComponent implements OnInit {
   private readonly api = inject(OffersApiService);
   readonly categories = signal<OfferCategory[]>([]);
-  readonly results = signal<PagedResult<PublicOffer> | null>(null);
+  readonly results = signal<Page<PublicOffer> | null>(null);
   readonly loading = signal(false);
   readonly error = signal<string | null>(null);
   q = ''; municipality = ''; categoryId: number | null = null; type: OfferType | null = null;

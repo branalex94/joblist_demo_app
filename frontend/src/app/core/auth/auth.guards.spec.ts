@@ -6,6 +6,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { routes } from '../../app.routes';
 import { LoginPageComponent } from '../../features/auth/pages/login/login-page.component';
+import { apiOk } from '../http/api-envelope.testing';
 import { SessionService } from './session.service';
 
 describe('authentication route guards', () => {
@@ -32,15 +33,15 @@ describe('authentication route guards', () => {
 
   it('allows an authenticated session to visit a protected route', async () => {
     TestBed.inject(SessionService).login({ phone: '3001234567', password: 'secret' }).subscribe();
-    controller.expectOne('http://localhost:8080/api/auth/login').flush({
+    controller.expectOne('http://localhost:8080/api/auth/login').flush(apiOk({
       accessToken: 'access', refreshToken: 'refresh',
-    });
+    }));
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/account');
-    controller.expectOne('http://localhost:8080/api/me').flush({
-      fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE',
-    });
+    controller.expectOne('http://localhost:8080/api/me').flush(apiOk({
+      id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
+    }));
 
     expect(TestBed.inject(Router).url).toBe('/account');
     expect(harness.routeNativeElement?.textContent).toContain('Mi perfil');

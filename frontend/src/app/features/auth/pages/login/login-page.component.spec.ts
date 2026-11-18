@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
+import { apiError } from '../../../../core/http/api-envelope.testing';
 import { LoginPageComponent } from './login-page.component';
 
 describe('LoginPageComponent', () => {
@@ -40,10 +41,10 @@ describe('LoginPageComponent', () => {
     expect(page.submitting()).toBeTrue();
     const request = controller.expectOne('http://localhost:8080/api/auth/login');
     expect(request.request.body).toEqual({ phone: '+573001234567', password: 'valid-password' });
-    request.flush({ message: 'Invalid phone or password' }, { status: 401, statusText: 'Unauthorized' });
+    request.flush(apiError('INVALID_CREDENTIALS', 'Teléfono o contraseña incorrectos.'), { status: 401, statusText: 'Unauthorized' });
     fixture.detectChanges();
 
     expect(page.submitting()).toBeFalse();
-    expect(fixture.nativeElement.textContent).toContain('Invalid phone or password');
+    expect(fixture.nativeElement.textContent).toContain('Teléfono o contraseña incorrectos.');
   });
 });

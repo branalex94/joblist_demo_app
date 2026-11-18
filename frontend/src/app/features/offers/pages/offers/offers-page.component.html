@@ -13,14 +13,14 @@
       </app-card>
       @if (loading()) { <app-loading-state message="Buscando oportunidades…" /> }
       @if (error()) { <app-error-state [message]="error()!" /> }
-      @if (results(); as page) {
-        <p class="count">{{ page.totalElements }} oportunidades encontradas</p>
+      @if (results(); as result) {
+        <p class="count">{{ result.page.totalElements }} oportunidades encontradas</p>
         <section class="grid">
-          @for (offer of page.content; track offer.id) {
+          @for (offer of result.content; track offer.id) {
             <app-card><div class="top"><span class="type">{{ offer.type === 'JOB' ? 'Empleo' : 'Servicio' }}</span><span>{{ offer.categoryName }}</span></div><h2>{{ offer.title }}</h2><p class="place">{{ offer.municipality }} · {{ offer.authorName }}</p><p class="description">{{ offer.description }}</p><a class="details" [routerLink]="['/offers', offer.id]">Ver detalles →</a></app-card>
           } @empty { @if (!loading()) { <p>No hay ofertas activas con esos filtros.</p> } }
         </section>
-        @if (page.totalPages > 1) { <nav class="pagination" aria-label="Paginación"><app-button variant="secondary" [disabled]="loading() || page.number === 0" (click)="search(page.number - 1)">Anterior</app-button><span>Página {{ page.number + 1 }} de {{ page.totalPages }}</span><app-button variant="secondary" [disabled]="loading() || page.number + 1 >= page.totalPages" (click)="search(page.number + 1)">Siguiente</app-button></nav> }
+        @if (result.page.totalPages > 1) { <nav class="pagination" aria-label="Paginación"><app-button variant="secondary" [disabled]="loading() || result.page.number === 0" (click)="search(result.page.number - 1)">Anterior</app-button><span>Página {{ result.page.number + 1 }} de {{ result.page.totalPages }}</span><app-button variant="secondary" [disabled]="loading() || result.page.number + 1 >= result.page.totalPages" (click)="search(result.page.number + 1)">Siguiente</app-button></nav> }
       }
     </main>
 

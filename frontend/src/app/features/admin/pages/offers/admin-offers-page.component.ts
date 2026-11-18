@@ -44,10 +44,10 @@ export class AdminOffersPageComponent implements OnInit {
     this.reviewingOfferId.set(offer.id);
     this.message.set('');
     this.api.reviewOffer(offer.id, approved, reason).subscribe({
-      next: () => {
+      next: (reviewed) => {
         this.message.set('Decisión registrada.');
         this.reason.set('');
-        this.load();
+        this.offers.update((items) => items.filter((item) => item.id !== reviewed.id));
       },
       error: () => {
         this.message.set('No fue posible guardar la decisión.');

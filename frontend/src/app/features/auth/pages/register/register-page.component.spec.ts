@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
+import { apiOk } from '../../../../core/http/api-envelope.testing';
 import { RegisterPageComponent } from './register-page.component';
 
 describe('RegisterPageComponent', () => {
@@ -41,8 +42,7 @@ describe('RegisterPageComponent', () => {
     page.register();
     expect(page.submitting()).toBeTrue();
     const request = controller.expectOne('http://localhost:8080/api/auth/register');
-    request.flush({ message: 'Verification code sent', status: 'PENDING_VERIFICATION' },
-      { status: 201, statusText: 'Created' });
+    request.flush(apiOk({ status: 'PENDING_VERIFICATION' }), { status: 201, statusText: 'Created' });
     fixture.detectChanges();
 
     expect(page.awaitingCode()).toBeTrue();

@@ -15,8 +15,8 @@ export class ApplicationsApiService {
   private readonly api = inject(ApiHttpService);
 
   apply(offerId: number) { return this.api.post<ApplicantApplication, { offerId: number }>('/applications', { offerId }); }
-  mine() { return this.api.get<ApplicantApplication[]>('/applications/mine'); }
-  forOffer(offerId: number) { return this.api.get<EmployerApplication[]>(`/offers/${offerId}/applications`); }
+  mine() { return this.api.getAllPages<ApplicantApplication>('/applications/mine'); }
+  forOffer(offerId: number) { return this.api.getAllPages<EmployerApplication>(`/offers/${offerId}/applications`); }
   updateStatus(applicationId: number, status: ApplicationStatus) {
     return this.api.patch<EmployerApplication, { status: ApplicationStatus }>(`/applications/${applicationId}/status`, { status });
   }

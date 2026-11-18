@@ -47,10 +47,10 @@ export class AdminUsersPageComponent implements OnInit {
       ? this.api.suspendAccount(account.id, reason)
       : this.api.restoreAccount(account.id, reason);
     request.subscribe({
-      next: () => {
+      next: (updated) => {
         this.message.set('Cuenta actualizada.');
         this.reason.set('');
-        this.load();
+        this.accounts.update((items) => items.map((item) => item.id === updated.id ? updated : item));
       },
       error: () => {
         this.message.set('No fue posible actualizar la cuenta.');

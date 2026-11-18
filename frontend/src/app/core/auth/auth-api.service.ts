@@ -11,10 +11,12 @@ export interface RegisterRequest {
 }
 
 export interface AccountStatusResponse {
+  id: number;
   fullName: string;
   phone: string;
   phoneVerified: boolean;
   status: string;
+  roles: string[];
 }
 
 export interface CompanyVerificationRequest {
@@ -43,15 +45,15 @@ export class AuthApiService {
   }
 
   register(request: RegisterRequest) {
-    return this.api.post<{ message: string; status: string }, RegisterRequest>('/auth/register', request);
+    return this.api.post<{ status: string }, RegisterRequest>('/auth/register', request);
   }
 
   verifyPhone(request: { phone: string; code: string }) {
-    return this.api.post<{ message: string }, { phone: string; code: string }>('/auth/verify-phone', request);
+    return this.api.post<null, { phone: string; code: string }>('/auth/verify-phone', request);
   }
 
   resendVerification(phone: string) {
-    return this.api.post<{ message: string }, { phone: string }>('/auth/resend-verification', { phone });
+    return this.api.post<null, { phone: string }>('/auth/resend-verification', { phone });
   }
 
   refresh(refreshToken: string) {
@@ -59,6 +61,6 @@ export class AuthApiService {
   }
 
   logout(refreshToken: string) {
-    return this.api.post<void, { refreshToken: string }>('/auth/logout', { refreshToken });
+    return this.api.post<null, { refreshToken: string }>('/auth/logout', { refreshToken });
   }
 }

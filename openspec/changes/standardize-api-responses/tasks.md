@@ -66,9 +66,9 @@
 
 ## 10. Frontend: servicios y pantallas
 
-- [ ] 10.1 Alinear los modelos y servicios de `core/offers`, `core/applications` y `core/auth` con los DTO nuevos (`Page<T>` en lugar de `PagedResult`, `register` solo con `status`, `logout` y verificaciones sin `message`, `me` con `id` y `roles`) y usar `getAllPages` donde la pantalla muestra la lista completa; verificar con los specs de servicios y `ng build` sin errores de tipos
-- [ ] 10.2 Alinear `core/admin` con los DTO nuevos (acciones de estado que devuelven el recurso, listados paginados con `getAllPages`) y hacer que las pantallas de administración actualicen su lista con el recurso devuelto; verificar con los specs de las pantallas de ofertas, reportes, usuarios y categorías
-- [ ] 10.3 Sustituir en las pantallas los textos de éxito que venían del servidor (`message`) por copy propio y leer el rol y el id desde `GET /api/me` en lugar de decodificar el token donde aplique; verificar con los specs de `register`, `login`, `account` y `company-verification` y que `ng test` pasa por completo
+- [x] 10.1 Alinear los modelos y servicios de `core/offers`, `core/applications` y `core/auth` con los DTO nuevos (`Page<T>` en lugar de `PagedResult`, `register` solo con `status`, `logout` y verificaciones sin `message`, `me` con `id` y `roles`) y usar `getAllPages` donde la pantalla muestra la lista completa; verificar con los specs de servicios y `ng build` sin errores de tipos
+- [x] 10.2 Alinear `core/admin` con los DTO nuevos (acciones de estado que devuelven el recurso, listados paginados con `getAllPages`) y hacer que las pantallas de administración actualicen su lista con el recurso devuelto; verificar con los specs de las pantallas de ofertas, reportes, usuarios y categorías
+- [x] 10.3 Sustituir en las pantallas los textos de éxito que venían del servidor (`message`) por copy propio y leer el rol y el id desde `GET /api/me` en lugar de decodificar el token donde aplique; verificar con los specs de `register`, `login`, `account` y `company-verification` y que `ng test` pasa por completo
 
 ## 11. Script de extremo a extremo y configuración
 
