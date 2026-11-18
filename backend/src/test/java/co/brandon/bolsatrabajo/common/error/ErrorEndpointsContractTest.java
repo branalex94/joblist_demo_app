@@ -228,6 +228,22 @@ class ErrorEndpointsContractTest extends ApiContractIntegrationTest {
     }
 
     @Test
+    void unknownProfileFilterValuesAre400OnThatParameter() throws Exception {
+        String token = tokenOf(verifiedAccount());
+
+        expectError(send(get("/api/profiles?experienceRanges=MUCHOS"), token), 400, "INVALID_PARAMETER", "/api/profiles")
+                .andExpect(jsonPath("$.details[0].field").value("experienceRanges"));
+        expectError(send(get("/api/profiles?skillTypes=NINGUNO"), token), 400, "INVALID_PARAMETER", "/api/profiles")
+                .andExpect(jsonPath("$.details[0].field").value("skillTypes"));
+    }
+
+    @Test
+    void profileFiltersWithoutASessionAre401() throws Exception {
+        expectError(send(get("/api/profiles?skillTypes=BEAUTY&experienceRanges=OVER_FIVE"), null), 401,
+                "UNAUTHENTICATED", "/api/profiles");
+    }
+
+    @Test
     void commonUserCannotUseAdminCategories() throws Exception {
         String token = tokenOf(verifiedAccount());
 

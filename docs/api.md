@@ -32,8 +32,8 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 | PATCH | `/offers/{offerId}` | Titular | Editar oferta propia; responde `200` con la oferta actualizada |
 | POST | `/offers/{offerId}/close` | Titular | Cerrar oferta propia; responde `200` con la oferta cerrada |
 | GET | `/offers/mine` | Cuenta activa | Consultar ofertas propias; paginado, de la más reciente a la más antigua |
-| GET | `/profiles?q=&page=&size=&sort=` | Cuenta autenticada | Buscar perfiles laborales públicos; paginado. Cada elemento trae `fullName` recortado (primer nombre e inicial de la segunda palabra, p. ej. `Carlos M.`), `skills`, `experience`, `bio` y `updatedAt`; sin id, teléfono ni otro dato de contacto, que solo se comparte al postularse |
-| GET, PUT | `/profiles/me` | Titular | Consultar y editar perfil laboral propio; `200` con el perfil, o con `data` `null` si la cuenta aún no tiene perfil |
+| GET | `/profiles?q=&experienceRanges=&skillTypes=&page=&size=&sort=` | Cuenta autenticada | Buscar perfiles laborales públicos; paginado; filtros por etiqueta en [Etiquetas del perfil laboral](#etiquetas-del-perfil-laboral). Cada elemento trae `fullName` recortado (primer nombre e inicial de la segunda palabra, p. ej. `Carlos M.`), `skills`, `experience`, `bio`, `experienceRange`, `skillTypes` y `updatedAt`; sin id, teléfono ni otro dato de contacto, que solo se comparte al postularse |
+| GET, PUT | `/profiles/me` | Titular | Consultar y editar perfil laboral propio; el `PUT` exige `skillTypes` (de uno a tres) y acepta `experienceRange` opcional; `200` con el perfil, o con `data` `null` si la cuenta aún no tiene perfil |
 
 La búsqueda pública de ofertas devuelve DTOs sin teléfono ni dirección. Los perfiles públicos tampoco muestran teléfono, documento ni dirección exacta.
 
@@ -266,6 +266,20 @@ Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si es
 | `APPEAL_ALREADY_OPEN` | 409 | Ya existe una apelación abierta. |
 | `APPEAL_TARGET_INVALID` | 400 | Solo se puede apelar sobre una cuenta o una oferta. |
 | `APPEAL_DECISION_INVALID` | 400 | La decisión debe ser ACCEPT o REJECT. |
+
+## Etiquetas del perfil laboral
+
+El perfil laboral guarda dos etiquetas estructuradas, enumeraciones cerradas del backend (el texto en español vive en el frontend, `core/profiles/profile-labels.ts`):
+
+| Campo | Valores válidos |
+|---|---|
+| `experienceRange` (opcional, una opción) | `UNDER_1`, `ONE_TO_THREE`, `THREE_TO_FIVE`, `OVER_FIVE` |
+| `skillTypes` (obligatorio, de uno a tres) | `FOOD_KITCHEN`, `CONSTRUCTION`, `CUSTOMER_SERVICE_SALES`, `TRANSPORT_DELIVERY`, `TECHNICAL_TRADES`, `CARE_HOME`, `ADMIN_ACCOUNTING`, `BEAUTY`, `SECURITY`, `EDUCATION`, `OTHER`, `NONE` |
+
+- `PUT /profiles/me` exige `skillTypes`: ausente, nulo, vacío, con más de tres tipos distintos, o `NONE` («Sin habilidades destacadas») junto a otro tipo responde `400` `VALIDATION_FAILED` con `details[].field` igual a `skillTypes`. Los tipos repetidos se colapsan. Un valor fuera de las listas responde `400` `MALFORMED_REQUEST`. La respuesta y `GET /profiles/me` devuelven `experienceRange` (`null` si falta) y `skillTypes` (ordenados según la lista anterior).
+- `GET /profiles` acepta `experienceRanges` y `skillTypes`, cada uno con varios valores separados por coma o con el parámetro repetido. Dentro de un filtro los valores se combinan con «o»; entre filtros y con `q`, con «y». Un valor vacío equivale a ausente; un valor desconocido responde `400` `INVALID_PARAMETER` con el parámetro en `details[0].field`.
+- Los perfiles anteriores a las etiquetas quedan con `experienceRange` `null` y `skillTypes` `[]`: aparecen en la búsqueda sin filtros y por texto, pero un filtro de etiqueta los excluye hasta que su titular guarde el perfil con un tipo de habilidad.
+- Añadir un valor exige cambiar el enum y su restricción `CHECK` en una migración nueva, y la lista del frontend.
 
 ## Paginación y orden
 

@@ -2,6 +2,7 @@ package co.brandon.bolsatrabajo.common.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,6 +40,8 @@ import co.brandon.bolsatrabajo.offers.application.OfferService;
 import co.brandon.bolsatrabajo.offers.dto.PublicOfferResponse;
 import co.brandon.bolsatrabajo.profiles.api.JobSeekerProfileController;
 import co.brandon.bolsatrabajo.profiles.application.JobSeekerProfileService;
+import co.brandon.bolsatrabajo.profiles.domain.ExperienceRange;
+import co.brandon.bolsatrabajo.profiles.domain.SkillType;
 import co.brandon.bolsatrabajo.profiles.dto.PublicJobSeekerProfileResponse;
 import co.brandon.bolsatrabajo.security.ClockConfig;
 import co.brandon.bolsatrabajo.security.JwtAuthFilter;
@@ -138,6 +141,27 @@ class PaginationContractTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
                 .andExpect(jsonPath("$.details[0].field").value("sort"));
+    }
+
+    @Test
+    void profileFiltersReachTheServiceAsLists() throws Exception {
+        mockMvc.perform(get("/api/profiles?experienceRanges=THREE_TO_FIVE,OVER_FIVE&skillTypes=BEAUTY&skillTypes=SECURITY")
+                .header("Authorization", bearer())).andExpect(status().isOk());
+
+        verify(profiles).search(isNull(), eq(List.of(ExperienceRange.THREE_TO_FIVE, ExperienceRange.OVER_FIVE)),
+                eq(List.of(SkillType.BEAUTY, SkillType.SECURITY)), any());
+    }
+
+    @Test
+    void unknownProfileFilterValuesAre400NamingTheParameter() throws Exception {
+        mockMvc.perform(get("/api/profiles?skillTypes=NINGUNO").header("Authorization", bearer()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
+                .andExpect(jsonPath("$.details[0].field").value("skillTypes"));
+        mockMvc.perform(get("/api/profiles?experienceRanges=MUCHOS").header("Authorization", bearer()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
+                .andExpect(jsonPath("$.details[0].field").value("experienceRanges"));
     }
 
     @Test

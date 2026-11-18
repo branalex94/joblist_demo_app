@@ -167,16 +167,163 @@ class ProfileSearchIntegrationTest extends ApiContractIntegrationTest {
         assertThat(seen).hasSize(5).doesNotHaveDuplicates();
     }
 
+    // ---- filtros por etiqueta -----------------------------------------------------------------------------
+
+    private List<String> search(String query) throws Exception {
+        String separator = query.isEmpty() ? "" : "&";
+        return mine(dataOf(expectOk(send(get("/api/profiles?size=100" + separator + query), token), 200,
+                "/api/profiles")).get("content"));
+    }
+
+    private void labelled(String name, String range, String... types) throws Exception {
+        profile(marker + name, true, true, "2026-01-01T10:00:00Z", range, types);
+    }
+
+    @Test
+    void absentEmptyAndPresentFiltersAllWork() throws Exception {
+        labelled("-a", "OVER_FIVE", "CONSTRUCTION");
+        labelled("-b", "UNDER_1", "BEAUTY");
+        labelled("-sin", null);
+
+        assertThat(search("")).containsExactlyInAnyOrder(marker + "-a", marker + "-b", marker + "-sin");
+        assertThat(search("skillTypes=&experienceRanges=")).containsExactlyInAnyOrder(marker + "-a", marker + "-b",
+                marker + "-sin");
+        assertThat(search("experienceRanges=OVER_FIVE")).containsExactly(marker + "-a");
+        assertThat(search("skillTypes=BEAUTY")).containsExactly(marker + "-b");
+    }
+
+    @Test
+    void severalRangesCombineWithOrAsCommaOrRepeatedParameter() throws Exception {
+        labelled("-a", "THREE_TO_FIVE", "BEAUTY");
+        labelled("-b", "OVER_FIVE", "BEAUTY");
+        labelled("-c", "UNDER_1", "BEAUTY");
+
+        assertThat(search("experienceRanges=THREE_TO_FIVE,OVER_FIVE"))
+                .containsExactlyInAnyOrder(marker + "-a", marker + "-b");
+        assertThat(search("experienceRanges=THREE_TO_FIVE&experienceRanges=OVER_FIVE"))
+                .containsExactlyInAnyOrder(marker + "-a", marker + "-b");
+    }
+
+    @Test
+    void severalTypesDoNotRepeatProfilesNorInflateTheTotal() throws Exception {
+        labelled("-ambos", null, "FOOD_KITCHEN", "BEAUTY");
+        labelled("-uno", null, "BEAUTY");
+        labelled("-otro", null, "SECURITY");
+
+        assertThat(search("skillTypes=FOOD_KITCHEN,BEAUTY")).containsExactlyInAnyOrder(marker + "-ambos", marker + "-uno");
+        expectOk(send(get("/api/profiles?q=" + marker + "&skillTypes=FOOD_KITCHEN,BEAUTY"), token), 200,
+                "/api/profiles").andExpect(jsonPath("$.data.page.totalElements").value(2));
+    }
+
+    @Test
+    void filtersCombineWithAndBetweenThemselvesAndWithTheText() throws Exception {
+        labelled("-soldadura-a", "OVER_FIVE", "CONSTRUCTION");
+        labelled("-soldadura-b", "UNDER_1", "CONSTRUCTION");
+        labelled("-soldadura-c", "OVER_FIVE", "BEAUTY");
+        labelled("-otro", "OVER_FIVE", "CONSTRUCTION");
+
+        assertThat(search("q=" + marker + "-soldadura&skillTypes=CONSTRUCTION&experienceRanges=OVER_FIVE"))
+                .containsExactly(marker + "-soldadura-a");
+    }
+
+    @Test
+    void profilesWithoutLabelsAreExcludedByAFilterAndIncludedWithoutOne() throws Exception {
+        labelled("-con", "OVER_FIVE", "CONSTRUCTION");
+        labelled("-sin", null);
+
+        assertThat(search("skillTypes=CONSTRUCTION")).containsExactly(marker + "-con");
+        assertThat(search("experienceRanges=OVER_FIVE")).containsExactly(marker + "-con");
+        assertThat(search("")).containsExactlyInAnyOrder(marker + "-con", marker + "-sin");
+    }
+
+    @Test
+    void aFilterWithoutMatchesIs200WithAnEmptyPage() throws Exception {
+        labelled("-a", "OVER_FIVE", "CONSTRUCTION");
+
+        expectOk(send(get("/api/profiles?q=" + marker + "&skillTypes=EDUCATION"), token), 200, "/api/profiles")
+                .andExpect(jsonPath("$.data.content").isEmpty())
+                .andExpect(jsonPath("$.data.page.totalElements").value(0));
+    }
+
+    @Test
+    void filteredPagesWithAscendingSortDoNotRepeatNorSkipProfiles() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            profile(marker + "-" + i, true, true, "2026-01-0" + (i % 2 + 1) + "T10:00:00Z", "OVER_FIVE",
+                    i % 2 == 0 ? new String[] {"CONSTRUCTION", "BEAUTY"} : new String[] {"CONSTRUCTION"});
+        }
+        profile(marker + "-fuera", true, true, "2026-01-01T10:00:00Z", "OVER_FIVE", "SECURITY");
+
+        List<String> seen = new ArrayList<>();
+        for (int page = 0; page < 3; page++) {
+            JsonNode content = dataOf(expectOk(send(get("/api/profiles?q=" + marker
+                    + "&skillTypes=CONSTRUCTION,BEAUTY&sort=updatedAt,asc&size=2&page=" + page), token), 200,
+                    "/api/profiles")).get("content");
+            seen.addAll(mine(content));
+        }
+
+        assertThat(seen).hasSize(5).doesNotHaveDuplicates().doesNotContain(marker + "-fuera");
+    }
+
+    @Test
+    void unavailableAndHiddenProfilesStayHiddenWithFilters() throws Exception {
+        profile(marker + "-ok", true, true, "2026-01-01T10:00:00Z", "OVER_FIVE", "BEAUTY");
+        profile(marker + "-no-disponible", false, true, "2026-01-02T10:00:00Z", "OVER_FIVE", "BEAUTY");
+        profile(marker + "-oculto", true, false, "2026-01-03T10:00:00Z", "OVER_FIVE", "BEAUTY");
+
+        assertThat(search("skillTypes=BEAUTY&experienceRanges=OVER_FIVE")).containsExactly(marker + "-ok");
+    }
+
+    @Test
+    void publicProfilesExposeTheirLabels() throws Exception {
+        labelled("-a", "ONE_TO_THREE", "BEAUTY", "SECURITY");
+        labelled("-sin", null);
+
+        JsonNode content = dataOf(expectOk(send(get("/api/profiles?size=100&q=" + marker), token), 200,
+                "/api/profiles")).get("content");
+        for (JsonNode item : content) {
+            if (item.get("skills").asString().equals(marker + "-a")) {
+                assertThat(item.get("experienceRange").asString()).isEqualTo("ONE_TO_THREE");
+                assertThat(item.get("skillTypes").valueStream().map(JsonNode::asString).toList())
+                        .containsExactlyInAnyOrder("BEAUTY", "SECURITY");
+            } else {
+                assertThat(item.get("experienceRange").isNull()).isTrue();
+                assertThat(item.get("skillTypes")).isEmpty();
+            }
+        }
+    }
+
+    @Test
+    void anUnknownFilterValueIs400OnThatParameterAndWithoutASessionIs401() throws Exception {
+        expectError(send(get("/api/profiles?skillTypes=NINGUNO"), token), 400, "INVALID_PARAMETER", "/api/profiles")
+                .andExpect(jsonPath("$.details[0].field").value("skillTypes"));
+        expectError(send(get("/api/profiles?experienceRanges=MUCHOS"), token), 400, "INVALID_PARAMETER",
+                "/api/profiles").andExpect(jsonPath("$.details[0].field").value("experienceRanges"));
+        expectError(send(get("/api/profiles?skillTypes=BEAUTY"), null), 401, "UNAUTHENTICATED", "/api/profiles");
+    }
+
     // ---- ayudas -------------------------------------------------------------------------------------------
 
     /** Crea una cuenta con su perfil; las habilidades son el texto dado y la experiencia lo repite con un prefijo. */
     private void profile(String skills, boolean available, boolean visible, String updatedAt) throws Exception {
+        profile(skills, available, visible, updatedAt, null);
+    }
+
+    /** Igual que arriba, con etiquetas: {@code range} puede ser {@code null} y {@code types} puede ir vacío. */
+    private void profile(String skills, boolean available, boolean visible, String updatedAt, String range,
+            String... types) throws Exception {
         String phone = newPhone();
         register(phone);
         Long accountId = jdbc.queryForObject("select id from user_accounts where phone = ?", Long.class, phone);
         jdbc.update("insert into job_seeker_profiles (account_id, skills, experience, bio, available, publicly_visible,"
-                + " updated_at, version) values (?, ?, ?, 'Responsable', ?, ?, cast(? as timestamptz), 0)",
-                accountId, skills, "exp-" + skills, available, visible, updatedAt);
+                + " updated_at, version, experience_range) values (?, ?, ?, 'Responsable', ?, ?,"
+                + " cast(? as timestamptz), 0, ?)",
+                accountId, skills, "exp-" + skills, available, visible, updatedAt, range);
+        Long profileId = jdbc.queryForObject("select id from job_seeker_profiles where account_id = ?", Long.class,
+                accountId);
+        for (String type : types) {
+            jdbc.update("insert into job_seeker_profile_skill_types (profile_id, skill_type) values (?, ?)", profileId,
+                    type);
+        }
     }
 
     /** Las habilidades de los perfiles de esta prueba, en el orden en que llegaron. */
