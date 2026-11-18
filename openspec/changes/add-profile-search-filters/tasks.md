@@ -18,7 +18,7 @@
 
 ## 4. Frontend: componente de selección múltiple
 
-- [ ] 4.1 Crear `shared/ui/multi-select/` (`.ts`, `.html`, `.css`) con etiqueta, opciones, selección, `max` opcional, `exclusiveValue` opcional (marcarlo desmarca los demás y viceversa), `disabled`, resumen («Todos», «N seleccionados»), `aria-expanded` y `aria-haspopup`, cierre con Escape y clic fuera, y operación con teclado; verificar con `multi-select.component.spec.ts` (marcar y desmarcar, resumen, límite `max`, valor exclusivo en ambos sentidos, deshabilitado, Escape)
+- [x] 4.1 Crear `shared/ui/multi-select/` (`.ts`, `.html`, `.css`) con etiqueta, opciones, selección, `max` opcional, `exclusiveValue` opcional (marcarlo desmarca los demás y viceversa), `disabled`, resumen («Todos», «N seleccionados»), `aria-expanded` y `aria-haspopup`, cierre con Escape y clic fuera, y operación con teclado; verificar con `multi-select.component.spec.ts` (marcar y desmarcar, resumen, límite `max`, valor exclusivo en ambos sentidos, deshabilitado, Escape)
 
 ## 5. Frontend: filtros en la búsqueda de trabajadores
 

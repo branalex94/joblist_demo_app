@@ -1,0 +1,21 @@
+<div class="field">
+  <span class="label" [id]="id + '-label'">{{ label }}</span>
+  <button type="button" class="trigger" [id]="id + '-trigger'" [disabled]="disabled"
+    aria-haspopup="true" [attr.aria-expanded]="open()" [attr.aria-controls]="id + '-panel'"
+    [attr.aria-labelledby]="id + '-label ' + id + '-summary'" (click)="toggleOpen()">
+    <span [id]="id + '-summary'" class="summary" [class.placeholder]="selected.length === 0">{{ summary }}</span>
+    <span class="chevron" aria-hidden="true">▾</span>
+  </button>
+  @if (open()) {
+    <div class="panel" [id]="id + '-panel'" role="group" [attr.aria-labelledby]="id + '-label'">
+      @for (option of options; track option.value) {
+        <label class="option" [class.locked]="isLocked(option.value)">
+          <input type="checkbox" [value]="option.value" [checked]="isSelected(option.value)"
+            [disabled]="disabled || isLocked(option.value)"
+            (change)="change(option.value, $any($event.target).checked)" />
+          <span>{{ option.label }}</span>
+        </label>
+      }
+    </div>
+  }
+</div>
