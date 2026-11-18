@@ -59,6 +59,7 @@ public abstract class ApiContractIntegrationTest extends PostgresIntegrationTest
                 jdbc.update("delete from moderation_appeals where appellant_id = ?", id);
                 jdbc.update("delete from moderation_actions where actor_id = ? or (target_type = 'OFFER' and target_id in ("
                         + "select cast(id as varchar) from job_offers where author_id = " + id + "))", String.valueOf(id));
+                jdbc.update("delete from job_seeker_profile_skill_types where profile_id in (select id from job_seeker_profiles where account_id = ?)", id);
                 jdbc.update("delete from job_seeker_profiles where account_id = ?", id);
                 jdbc.update("delete from job_offers where author_id = ?", id);
                 jdbc.update("delete from moderation_notices where recipient_id = ?", id);

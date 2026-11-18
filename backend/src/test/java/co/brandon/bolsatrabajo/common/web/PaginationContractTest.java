@@ -68,7 +68,7 @@ class PaginationContractTest {
         Page<PublicOfferResponse> noOffers = new PageImpl<>(List.of());
         when(offers.searchPublic(any(), any(), any(), any(), any())).thenReturn(noOffers);
         Page<PublicJobSeekerProfileResponse> noProfiles = new PageImpl<>(List.of());
-        when(profiles.search(any(), any())).thenReturn(noProfiles);
+        when(profiles.search(any(), any(), any(), any())).thenReturn(noProfiles);
     }
 
     private String bearer() {
@@ -144,7 +144,7 @@ class PaginationContractTest {
     void allowedSortOnProfilesIs200() throws Exception {
         mockMvc.perform(get("/api/profiles?sort=updatedAt,desc").header("Authorization", bearer()))
                 .andExpect(status().isOk());
-        verify(profiles).search(isNull(), any());
+        verify(profiles).search(isNull(), isNull(), isNull(), any());
     }
 
     @Test

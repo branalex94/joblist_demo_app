@@ -1,5 +1,6 @@
 package co.brandon.bolsatrabajo.profiles.api;
 
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.data.domain.Pageable;
@@ -16,6 +17,8 @@ import co.brandon.bolsatrabajo.common.web.ApiResponse;
 import co.brandon.bolsatrabajo.common.web.PageRequests;
 import co.brandon.bolsatrabajo.common.web.PageResponse;
 import co.brandon.bolsatrabajo.profiles.application.JobSeekerProfileService;
+import co.brandon.bolsatrabajo.profiles.domain.ExperienceRange;
+import co.brandon.bolsatrabajo.profiles.domain.SkillType;
 import co.brandon.bolsatrabajo.profiles.dto.JobSeekerProfileResponse;
 import co.brandon.bolsatrabajo.profiles.dto.PublicJobSeekerProfileResponse;
 import co.brandon.bolsatrabajo.profiles.dto.SaveJobSeekerProfileRequest;
@@ -35,10 +38,12 @@ public class JobSeekerProfileController {
 
     @GetMapping
     public ApiResponse<PageResponse<PublicJobSeekerProfileResponse>> search(
-            @RequestParam(required = false) String q, Pageable pageable) {
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) List<ExperienceRange> experienceRanges,
+            @RequestParam(required = false) List<SkillType> skillTypes, Pageable pageable) {
         // Orden por defecto: actualización descendente con id de desempate; la consulta no fija un orden propio
         // para que el sort pedido (lista blanca SORTABLE) se respete.
-        return ApiResponse.ok(PageResponse.of(profiles.search(q,
+        return ApiResponse.ok(PageResponse.of(profiles.search(q, experienceRanges, skillTypes,
                 PageRequests.resolve(pageable, Sort.by(Sort.Direction.DESC, "updatedAt"), SORTABLE))));
     }
 

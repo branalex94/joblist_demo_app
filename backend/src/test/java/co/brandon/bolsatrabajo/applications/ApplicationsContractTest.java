@@ -178,7 +178,8 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
 
     private static final String PROFILE = """
             {"skills":"Soldadura y carpintería","experience":"Cinco años en obra civil",
-             "bio":"Trabajador responsable","available":true,"publiclyVisible":true}""";
+             "bio":"Trabajador responsable","available":true,"publiclyVisible":true,
+             "experienceRange":"OVER_FIVE","skillTypes":["CONSTRUCTION","TECHNICAL_TRADES"]}""";
 
     @Test
     void anAccountWithoutProfileGetsNullDataWith200() throws Exception {
@@ -204,7 +205,7 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
     @Test
     void anInvalidProfileIs400WithFieldDetails() throws Exception {
         expectError(json(put("/api/profiles/me"), tokenOf(verifiedAccount()), """
-                {"skills":"","experience":"","bio":"","available":true,"publiclyVisible":true}"""), 400,
+                {"skills":"","experience":"","bio":"","available":true,"publiclyVisible":true,"skillTypes":["BEAUTY"]}"""), 400,
                 "VALIDATION_FAILED", "/api/profiles/me").andExpect(jsonPath("$.details[?(@.field=='skills')].code").value("NOT_BLANK"));
     }
 
