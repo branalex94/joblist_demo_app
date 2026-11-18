@@ -19,6 +19,6 @@
 
 ## 4. Verificación
 
-- [ ] 4.1 Ejecutar la suite completa del backend (`./mvnw test`, con `EnvelopeCoverageTest` incluida) con Docker disponible y confirmar que las pruebas de integración no se omiten; ejecutar también `ng test` y `ng build` para confirmar que el frontend sigue en verde sin cambios
-- [ ] 4.2 Ejecutar `openspec validate fix-profile-search-without-query` y confirmar que el change es válido
-- [ ] 4.3 Comprobar que `docs/api.md` (parámetro `q`, orden por defecto y lista blanca `updatedAt`) y `scripts/e2e-api.ps1` coinciden con el comportamiento final; verificar releyéndolos contra el spec y la prueba de la tarea 2.4
+- [x] 4.1 Ejecutar la suite completa del backend (`./mvnw test`, con `EnvelopeCoverageTest` incluida) con Docker disponible y confirmar que las pruebas de integración no se omiten; ejecutar también `ng test` y `ng build` para confirmar que el frontend sigue en verde sin cambios
+- [x] 4.2 Ejecutar `openspec validate fix-profile-search-without-query` y confirmar que el change es válido
+- [x] 4.3 Comprobar que `docs/api.md` (parámetro `q`, orden por defecto y lista blanca `updatedAt`) y `scripts/e2e-api.ps1` coinciden con el comportamiento final; verificar releyéndolos contra el spec y la prueba de la tarea 2.4

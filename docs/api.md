@@ -274,7 +274,7 @@ Toda colección es paginada y acepta `page` (entero ≥ 0, por defecto 0), `size
 | Listado | Propiedades válidas en `sort` |
 |---|---|
 | `GET /offers` | `createdAt`, `title`, `municipality` (se aplican después del orden por fecha de creación descendente) |
-| `GET /profiles` | `updatedAt` |
+| `GET /profiles` | `updatedAt` (por defecto `updatedAt` descendente, con `id` como desempate) |
 | `GET /admin/accounts` | `createdAt`, `id` (por defecto `id` ascendente) |
 | `GET /categories`, `GET /admin/categories` | `name`, `id` (por defecto `name` ascendente) |
 | `GET /offers/mine` | `createdAt`, `id` (por defecto `createdAt` descendente) |
