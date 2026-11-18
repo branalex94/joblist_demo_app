@@ -97,6 +97,45 @@ Estas reglas no cubren el acceso del operador a la base de datos: el alta, la re
 
 Los endpoints `/admin/**` requieren un rol administrativo en el servidor. El guard del frontend mejora la navegación, pero no reemplaza esta autorización.
 
+## Respuestas
+
+Toda respuesta de la API, de éxito o de error, usa el mismo sobre JSON con `Content-Type: application/json;charset=UTF-8`. Los seis campos están siempre presentes; solo cambia su contenido:
+
+```json
+{
+  "data": { "id": 7, "title": "Auxiliar de bodega" },
+  "code": "OK",
+  "msg": "Operación exitosa.",
+  "details": [],
+  "timestamp": "2026-11-18T15:04:05.123Z",
+  "path": "/api/offers/7"
+}
+```
+
+| Campo | Descripción |
+|---|---|
+| `data` | El recurso, una página de recursos (ver abajo) o `null` si la acción no devuelve nada. Un `data` ausente sale como `null`, no se omite. |
+| `code` | `OK` en todo éxito. En un error, el código del catálogo de [Errores](#errores). |
+| `msg` | Texto descriptivo en español. En un éxito es informativo: el cliente no debe depender de él ni mostrarlo como copy propio. |
+| `details` | Lista vacía en todo éxito. En un error de validación trae un elemento por campo inválido. |
+| `timestamp` | Instante de la respuesta en ISO-8601 UTC, con milisegundos. |
+| `path` | Ruta solicitada. |
+
+**El estado vive solo en la cabecera HTTP.** El cuerpo no incluye `status`, `statusCode` ni `error`; el cliente decide por el estado de la cabecera y, en un error, por `code`.
+
+| Situación | Estado | `data` |
+|---|---|---|
+| Consultar un recurso | `200` | el recurso |
+| Consultar una colección | `200` | `{ "content": [...], "page": { "size", "number", "totalElements", "totalPages" } }` |
+| Crear un recurso (`POST`) | `201` | el recurso creado |
+| Cambiar un recurso existente | `200` | el mismo objeto que devuelve su consulta, ya actualizado |
+| Acción que no afecta a un recurso (`logout`, verificaciones, recuperación) | `200` | `null` |
+| Acción que emite un resultado sin crear un recurso (`login`, `refresh`) | `200` | el resultado (el par de tokens) |
+
+No existe el `204`, un cuerpo vacío ni un objeto `{ "message": ... }` como respuesta de éxito.
+
+**Toda colección está paginada**, sin excepción, incluido el catálogo de categorías (pide `size=100` para traerlo completo). Una colección vacía es `200` con `content: []` y `totalElements: 0`, nunca `404`. El cuerpo de la página solo contiene `content` y `page`; no expone campos internos de Spring. Los parámetros y el orden válidos están en [Paginación y orden](#paginación-y-orden).
+
 ## Errores
 
 Todo error de la API —de un controlador, de validación, de la capa de seguridad o inesperado— usa el mismo cuerpo JSON con `Content-Type: application/json;charset=UTF-8`:
