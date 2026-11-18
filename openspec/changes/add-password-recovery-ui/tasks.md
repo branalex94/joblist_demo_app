@@ -31,8 +31,8 @@
 
 ## 6. Verificación
 
-- [ ] 6.1 Ejecutar la suite completa del frontend (`ng test` sin pruebas omitidas) y `ng build`, y verificar que ambos terminan sin errores.
-- [ ] 6.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y comprobar que el change no la alteró y que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`.
+- [x] 6.1 Ejecutar la suite completa del frontend (`ng test` sin pruebas omitidas) y `ng build`, y verificar que ambos terminan sin errores.
+- [x] 6.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y comprobar que el change no la alteró y que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`.
 - [ ] 6.3 Recorrer el flujo completo en Docker Compose con el canal provisional: pedir el código desde `/recovery`, leer `VERIFICATION_CODE` en el log, confirmar en `/recovery/confirm` (también por entrada directa), iniciar sesión con la nueva contraseña y comprobar que aterriza en `/offers`; verificar que una cuenta sin registrar muestra el mismo mensaje y que las sesiones previas quedan revocadas.
 
 ## Workflow follow-up
