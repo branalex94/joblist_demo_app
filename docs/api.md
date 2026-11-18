@@ -17,7 +17,7 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 | POST | `/auth/recovery` | Público | Solicitar recuperación | `200`, `data` `null` |
 | POST | `/auth/recovery/confirm` | Público | Confirmar recuperación | `200`, `data` `null` |
 | GET, PATCH | `/me` | Cuenta activa | Consultar y actualizar su perfil | `200`, `data` `{ id, fullName, phone, phoneVerified, status, roles }` |
-| GET, POST | `/me/company-verification` | Cuenta activa | Consultar o solicitar verificación de empresa | ver [Verificación de empresa](#ofertas-categorías-y-perfiles-laborales) |
+| GET, POST | `/me/company-verification` | Cuenta activa | Consultar o solicitar verificación de empresa | `GET` `200` y `POST` `201`, con `data` igual a la solicitud `{ id, accountId, companyName, taxId, status, reviewReason, submittedAt, reviewedAt, reviewedBy }` |
 
 `login` y `refresh` no crean un recurso direccionable, por eso responden `200`. `roles` es una lista de textos (por ejemplo `["USER"]`), de modo que el cliente no necesita decodificar el token para conocerlos. Los errores de cada ruta (`409 PHONE_ALREADY_REGISTERED`, `401 INVALID_CREDENTIALS`, `400 VERIFICATION_CODE_INVALID`, `429 VERIFICATION_RESEND_WAIT`, `401 INVALID_REFRESH_TOKEN`…) usan el sobre de [Errores](#errores).
 
@@ -72,16 +72,14 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 
 | Método | Ruta | Acceso | Uso |
 |---|---|---|---|
-| GET | `/admin/accounts` | Moderador o administrador | Listar cuentas y su estado |
+| GET | `/admin/accounts` | Moderador o administrador | Listar cuentas y su estado; paginado, con `roles` como lista de textos |
 | PATCH | `/admin/accounts/{id}/suspension` | Moderador o administrador | Suspensión temporal (`suspendedUntil`) o permanente (`null`), con motivo. Ver [protección de cuentas administradoras](#protección-de-cuentas-administradoras) |
 | PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo |
-| GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes |
-| PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER` |
+| GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes; paginado, de la más antigua a la más reciente |
+| PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER`. Responde `200` con la solicitud actualizada |
 | GET, POST | `/admin/categories` | Administrador | Listar o crear categorías |
 | PATCH | `/admin/categories/{id}` | Administrador | Renombrar categoría |
 | PATCH | `/admin/categories/{id}/deactivate` | Administrador | Desactivar sin borrar referencias históricas |
-| GET | `/admin/company-verifications/pending` | Moderador o administrador | Ver solicitudes pendientes |
-| PATCH | `/admin/company-verifications/{id}` | Moderador o administrador | Revisar una solicitud |
 
 ### Protección de cuentas administradoras
 
@@ -269,12 +267,14 @@ Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si es
 
 ## Paginación y orden
 
-Los listados paginados (`GET /offers` y `GET /profiles`) aceptan `page` (entero ≥ 0, por defecto 0), `size` (entero ≥ 1, por defecto 20) y `sort=<propiedad>[,asc|desc]`. Un valor inválido responde `400` con `code` `INVALID_PARAMETER` y el parámetro en `details`; nunca `500`. Un `size` mayor a 100 no se rechaza: se recorta a 100.
+Toda colección es paginada y acepta `page` (entero ≥ 0, por defecto 0), `size` (entero ≥ 1, por defecto 20) y `sort=<propiedad>[,asc|desc]`. Un valor inválido responde `400` con `code` `INVALID_PARAMETER` y el parámetro en `details`; nunca `500`. Un `size` mayor a 100 no se rechaza: se recorta a 100.
 
 | Listado | Propiedades válidas en `sort` |
 |---|---|
 | `GET /offers` | `createdAt`, `title`, `municipality` (se aplican después del orden por fecha de creación descendente) |
 | `GET /profiles` | `updatedAt` |
+| `GET /admin/accounts` | `createdAt`, `id` (por defecto `id` ascendente) |
+| `GET /admin/company-verifications/pending` | `submittedAt`, `id` (por defecto `submittedAt` ascendente) |
 
 Cualquier otra propiedad responde `400` con `code` `INVALID_PARAMETER` y `details[0].field` igual a `sort`.
 
