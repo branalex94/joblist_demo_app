@@ -54,9 +54,9 @@
 
 ## 8. Salud y cumplimiento verificable
 
-- [ ] 8.1 Hacer que `PublicHealthController` devuelva `ApiResponse<HealthResponse>`; verificar con `WebSecurityConfigTest` actualizado que `/api/public/health` responde 200 con el sobre
-- [ ] 8.2 Crear la prueba de cobertura que recorre los handlers de la aplicación completa (`RequestMappingHandlerMapping`) y falla si alguno no devuelve `ApiResponse<…>` ni `ResponseEntity<ApiResponse<…>>`; verificar que pasa, y que falla al añadir temporalmente un handler que devuelve otro tipo
-- [ ] 8.3 Crear la prueba de forma por tipo de respuesta (recurso, colección, creación, acción de estado, acción sin resultado, error, 401 y 403) que verifica el estado de la cabecera y los seis campos; verificar que pasa con `./mvnw test` y que ningún controlador conserva `Page<`, `List<`, `void` ni `MessageResponse`
+- [x] 8.1 Hacer que `PublicHealthController` devuelva `ApiResponse<HealthResponse>`; verificar con `WebSecurityConfigTest` actualizado que `/api/public/health` responde 200 con el sobre
+- [x] 8.2 Crear la prueba de cobertura que recorre los handlers de la aplicación completa (`RequestMappingHandlerMapping`) y falla si alguno no devuelve `ApiResponse<…>` ni `ResponseEntity<ApiResponse<…>>`; verificar que pasa, y que falla al añadir temporalmente un handler que devuelve otro tipo
+- [x] 8.3 Crear la prueba de forma por tipo de respuesta (recurso, colección, creación, acción de estado, acción sin resultado, error, 401 y 403) que verifica el estado de la cabecera y los seis campos; verificar que pasa con `./mvnw test` y que ningún controlador conserva `Page<`, `List<`, `void` ni `MessageResponse`
 
 ## 9. Frontend: sobre y errores
 

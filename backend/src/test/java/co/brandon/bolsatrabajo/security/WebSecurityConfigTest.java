@@ -95,7 +95,8 @@ class WebSecurityConfigTest {
     void publicHealthRouteDoesNotRequireAuthentication() throws Exception {
         mockMvc.perform(get("/api/public/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ok"))
+                .andExpect(jsonPath("$.code").value("OK"))
+                .andExpect(jsonPath("$.data.status").value("ok"))
                 .andExpect(jsonPath("$.tokenHash").doesNotExist())
                 .andExpect(jsonPath("$.subject").doesNotExist());
     }
