@@ -60,9 +60,9 @@
 
 ## 9. Frontend: sobre y errores
 
-- [ ] 9.1 Crear los modelos `ApiResponse<T>` y `Page<T>` (con `page` anidado) y hacer que `ApiHttpService` desenvuelva `data` de cada respuesta, de modo que los servicios sigan devolviendo `Observable<T>`; verificar con su spec que `get`, `post`, `put`, `patch` y `delete` entregan `data` y que una acción sin resultado entrega `null`
-- [ ] 9.2 Añadir en `ApiHttpService` el helper `getAllPages` que recorre las páginas con `size=100` hasta `totalPages` con un máximo de páginas; verificar con su spec que junta todas las páginas, que se detiene en la última y que respeta el máximo
-- [ ] 9.3 Hacer que `api-error.interceptor` y `ApiFailure` lean `code`, `msg`, `details[].msg` y `path` del sobre; verificar con `api-error.interceptor.spec.ts` actualizado que un 409 con `code`, un 400 con `details`, un fallo de red y un cuerpo sin la forma esperada producen el `ApiFailure` correcto
+- [x] 9.1 Crear los modelos `ApiResponse<T>` y `Page<T>` (con `page` anidado) y hacer que `ApiHttpService` desenvuelva `data` de cada respuesta, de modo que los servicios sigan devolviendo `Observable<T>`; verificar con su spec que `get`, `post`, `put`, `patch` y `delete` entregan `data` y que una acción sin resultado entrega `null`
+- [x] 9.2 Añadir en `ApiHttpService` el helper `getAllPages` que recorre las páginas con `size=100` hasta `totalPages` con un máximo de páginas; verificar con su spec que junta todas las páginas, que se detiene en la última y que respeta el máximo
+- [x] 9.3 Hacer que `api-error.interceptor` y `ApiFailure` lean `code`, `msg`, `details[].msg` y `path` del sobre; verificar con `api-error.interceptor.spec.ts` actualizado que un 409 con `code`, un 400 con `details`, un fallo de red y un cuerpo sin la forma esperada producen el `ApiFailure` correcto
 
 ## 10. Frontend: servicios y pantallas
 

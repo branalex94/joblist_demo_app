@@ -29,10 +29,10 @@ describe('apiErrorInterceptor', () => {
     return failure as ApiFailure;
   }
 
-  it('normalizes API errors with their code, message, status and path', () => {
+  it('normalizes the error envelope with its code, msg, status and path', () => {
     const failure = failureOf('/api/offers', (request) => request.flush({
-      timestamp: '2026-11-14T10:00:00.000Z', status: 409, error: 'Conflict', code: 'ALREADY_APPLIED',
-      message: 'Ya te postulaste a esta oferta.', path: '/api/applications', details: [],
+      data: null, code: 'ALREADY_APPLIED', msg: 'Ya te postulaste a esta oferta.', details: [],
+      timestamp: '2026-11-14T10:00:00.000Z', path: '/api/applications',
     }, { status: 409, statusText: 'Conflict' }));
 
     expect(failure).toEqual(jasmine.objectContaining({
@@ -41,13 +41,13 @@ describe('apiErrorInterceptor', () => {
     expect(failure.details).toEqual([]);
   });
 
-  it('exposes the per-field validation details', () => {
+  it('exposes the per-field validation details from details[].msg', () => {
     const failure = failureOf('/api/auth/register', (request) => request.flush({
-      status: 400, code: 'VALIDATION_FAILED', message: 'Hay datos inválidos en la solicitud.',
-      path: '/api/auth/register',
+      data: null, code: 'VALIDATION_FAILED', msg: 'Hay datos inválidos en la solicitud.',
+      path: '/api/auth/register', timestamp: '2026-11-14T10:00:00.000Z',
       details: [
-        { field: 'phone', code: 'NOT_BLANK', message: 'no debe estar vacío' },
-        { field: 'password', code: 'SIZE', message: 'tamaño inválido' },
+        { field: 'phone', code: 'NOT_BLANK', msg: 'no debe estar vacío' },
+        { field: 'password', code: 'SIZE', msg: 'tamaño inválido' },
         { nonsense: true },
       ],
     }, { status: 400, statusText: 'Bad Request' }));
@@ -59,6 +59,15 @@ describe('apiErrorInterceptor', () => {
     ]);
     expect(failure.fieldMessage('password')).toBe('tamaño inválido');
     expect(failure.fieldMessage('other')).toBeUndefined();
+  });
+
+  it('ignores the old flat shape: a body with message but no msg falls back to the generic message', () => {
+    const failure = failureOf('/api/offers', (request) => request.flush(
+      { status: 409, code: 'ALREADY_APPLIED', message: 'texto antiguo' }, { status: 409, statusText: 'Conflict' },
+    ));
+
+    expect(failure.message).toBe('Ocurrió un error al procesar la solicitud.');
+    expect(failure.code).toBe('ALREADY_APPLIED');
   });
 
   it('keeps a generic message and no code when the body has no recognizable shape', () => {

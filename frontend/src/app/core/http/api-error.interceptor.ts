@@ -2,9 +2,10 @@ import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { catchError, throwError } from 'rxjs';
 import { ApiErrorDetail, ApiFailure } from './api-failure';
 
+/** Lo que el interceptor lee de un error del backend: el sobre `ApiResponse` con `data` nulo. */
 interface ApiErrorBody {
   code?: unknown;
-  message?: unknown;
+  msg?: unknown;
   path?: unknown;
   details?: unknown;
 }
@@ -19,11 +20,11 @@ function toDetails(value: unknown): ApiErrorDetail[] {
 
   return value
     .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
-    .filter((item) => typeof item['field'] === 'string' && typeof item['message'] === 'string')
+    .filter((item) => typeof item['field'] === 'string' && typeof item['msg'] === 'string')
     .map((item) => ({
       field: item['field'] as string,
       code: typeof item['code'] === 'string' ? item['code'] : '',
-      message: item['message'] as string,
+      message: item['msg'] as string,
     }));
 }
 
@@ -34,8 +35,8 @@ export const apiErrorInterceptor: HttpInterceptorFn = (request, next) => next(re
     }
 
     const body = typeof error.error === 'object' ? error.error as ApiErrorBody | null : null;
-    const message = typeof body?.message === 'string' && body.message
-      ? body.message
+    const message = typeof body?.msg === 'string' && body.msg
+      ? body.msg
       : error.status === 0
         ? NETWORK_MESSAGE
         : GENERIC_MESSAGE;
