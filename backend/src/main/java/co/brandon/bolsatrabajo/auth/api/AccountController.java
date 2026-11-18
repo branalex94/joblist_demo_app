@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import co.brandon.bolsatrabajo.auth.application.AccountAuthService;
 import co.brandon.bolsatrabajo.auth.dto.AccountResponse;
 import co.brandon.bolsatrabajo.auth.dto.UpdateAccountProfileRequest;
+import co.brandon.bolsatrabajo.common.web.ApiResponse;
 import jakarta.validation.Valid;
 
 @RestController
@@ -22,13 +23,13 @@ public class AccountController {
     }
 
     @GetMapping
-    public AccountResponse currentProfile(Authentication authentication) {
-        return accounts.getProfile(authentication.getName());
+    public ApiResponse<AccountResponse> currentProfile(Authentication authentication) {
+        return ApiResponse.ok(accounts.getProfile(authentication.getName()));
     }
 
     @PatchMapping
-    public AccountResponse updateProfile(Authentication authentication,
+    public ApiResponse<AccountResponse> updateProfile(Authentication authentication,
             @Valid @RequestBody UpdateAccountProfileRequest request) {
-        return accounts.updateProfile(authentication.getName(), request);
+        return ApiResponse.ok(accounts.updateProfile(authentication.getName(), request));
     }
 }

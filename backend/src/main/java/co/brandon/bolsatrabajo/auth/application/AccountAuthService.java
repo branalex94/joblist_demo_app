@@ -56,7 +56,7 @@ public class AccountAuthService {
         UserAccount account = accounts.save(new UserAccount(request.fullName().trim(), phone,
                 passwordEncoder.encode(request.password()), clock.instant(), request.termsAccepted()));
         verification.issue(phone, VerificationPurpose.PHONE_VERIFICATION);
-        return new RegisterAccountResponse("Verification code sent", account.getStatus());
+        return new RegisterAccountResponse(account.getStatus());
     }
 
     @Transactional
@@ -138,7 +138,8 @@ public class AccountAuthService {
     }
 
     private static AccountResponse response(UserAccount account) {
-        return new AccountResponse(account.getFullName(), account.getPhone(), account.isPhoneVerified(), account.getStatus());
+        return new AccountResponse(account.getId(), account.getFullName(), account.getPhone(), account.isPhoneVerified(),
+                account.getStatus(), account.getRoles().stream().map(AccountRole::name).sorted().toList());
     }
 
     private static String normalizePhone(String phone) {

@@ -3,7 +3,7 @@
 ## ADDED Requirements
 
 ### Requirement: Sobre de respuesta único
-El sistema SHALL responder todo endpoint, de éxito o de error, con el sobre JSON `ApiResponse` de seis campos siempre presentes: `data`, `code`, `msg`, `details`, `timestamp` y `path`. El estado HTTP SHALL viajar solo en la cabecera y el cuerpo SHALL NOT incluir `status`, `statusCode` ni `error`.
+El sistema SHALL responder todo endpoint, de éxito o de error, con el sobre JSON `ApiResponse` de seis campos siempre presentes: `data`, `code`, `msg`, `details`, `timestamp` y `path`. El estado HTTP SHALL viajar solo en la cabecera y el cuerpo SHALL NOT incluir `status`, `statusCode` ni `error`. El `Content-Type` SHALL ser `application/json;charset=UTF-8` en éxitos y errores.
 
 #### Scenario: Consulta exitosa de un recurso
 - **WHEN** se invoca `GET /api/offers/7` y la oferta existe
@@ -16,6 +16,10 @@ El sistema SHALL responder todo endpoint, de éxito o de error, con el sobre JSO
 #### Scenario: El estado vive solo en la cabecera
 - **WHEN** cualquier endpoint responde
 - **THEN** el cuerpo no contiene `status`, `statusCode` ni `error`, y el estado HTTP de la cabecera es el único que indica el resultado
+
+#### Scenario: Mismo tipo de contenido
+- **WHEN** cualquier endpoint responde, con éxito o con error
+- **THEN** el `Content-Type` es `application/json;charset=UTF-8`
 
 #### Scenario: Endpoint de salud
 - **WHEN** se invoca `GET /api/public/health`

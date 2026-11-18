@@ -17,9 +17,9 @@
 
 ## 3. Autenticación y sesión (backend)
 
-- [ ] 3.1 Hacer que `AuthController` devuelva `ApiResponse`: `register` con 201 y `data { status }` (sin `message`), `login` y `refresh` con 200 y `TokenPair`, y `verify-phone`, `resend-verification`, `logout`, `recovery` y `recovery/confirm` con 200 y `ApiResponse.empty()`; eliminar `MessageResponse` y ajustar `RegisterAccountResponse`; verificar con una prueba de contrato por endpoint (estado, los seis campos, y el `code` de cada error posible)
-- [ ] 3.2 Añadir `id` y `roles` a `AccountResponse` y hacer que `AccountController` (`GET` y `PATCH /api/me`) devuelva `ApiResponse<AccountResponse>`; verificar con pruebas de contrato que `data.id` es numérico, `data.roles` es una lista de textos y que sin token responde 401 `UNAUTHENTICATED`
-- [ ] 3.3 Documentar en `docs/api.md` las respuestas de `/api/auth/**` y `/api/me`; verificar que cada endpoint de esas rutas figura con su estado de éxito y su `data`
+- [x] 3.1 Hacer que `AuthController` devuelva `ApiResponse`: `register` con 201 y `data { status }` (sin `message`), `login` y `refresh` con 200 y `TokenPair`, y `verify-phone`, `resend-verification`, `logout`, `recovery` y `recovery/confirm` con 200 y `ApiResponse.empty()`; eliminar `MessageResponse` y ajustar `RegisterAccountResponse`; verificar con una prueba de contrato por endpoint (estado, los seis campos, y el `code` de cada error posible)
+- [x] 3.2 Añadir `id` y `roles` a `AccountResponse` y hacer que `AccountController` (`GET` y `PATCH /api/me`) devuelva `ApiResponse<AccountResponse>`; verificar con pruebas de contrato que `data.id` es numérico, `data.roles` es una lista de textos y que sin token responde 401 `UNAUTHENTICATED`
+- [x] 3.3 Documentar en `docs/api.md` las respuestas de `/api/auth/**` y `/api/me`; verificar que cada endpoint de esas rutas figura con su estado de éxito y su `data`
 
 ## 4. Verificación de empresa y administración de cuentas (backend)
 

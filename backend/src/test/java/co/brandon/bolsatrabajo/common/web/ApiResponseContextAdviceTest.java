@@ -2,6 +2,7 @@ package co.brandon.bolsatrabajo.common.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,6 +38,12 @@ class ApiResponseContextAdviceTest {
                 .andExpect(jsonPath("$.code").value("OK"))
                 .andExpect(jsonPath("$.timestamp").value("2026-11-18T15:04:05.987Z"))
                 .andExpect(jsonPath("$.path").value("/probe/resource"));
+    }
+
+    @Test
+    void everyEnvelopeIsJsonUtf8() throws Exception {
+        mockMvc.perform(get("/probe/resource"))
+                .andExpect(content().contentType("application/json;charset=UTF-8"));
     }
 
     @Test

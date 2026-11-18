@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-import co.brandon.bolsatrabajo.PostgresIntegrationTest;
+import co.brandon.bolsatrabajo.ApiContractIntegrationTest;
 import co.brandon.bolsatrabajo.auth.application.PhoneVerificationSender;
 import co.brandon.bolsatrabajo.auth.application.PhoneVerificationService;
 import co.brandon.bolsatrabajo.auth.domain.VerificationPurpose;
@@ -39,111 +39,7 @@ import tools.jackson.databind.ObjectMapper;
  * Contrato de errores de punta a punta: cada endpoint existente responde sus fallos con el cuerpo único, el
  * estado correcto y el {@code code} estable del catálogo, contra la aplicación completa y un PostgreSQL real.
  */
-@AutoConfigureMockMvc
-class ErrorEndpointsContractTest extends PostgresIntegrationTest {
-    private static final String PASSWORD = "clave-correcta-123";
-    private static final AtomicInteger SEQUENCE = new AtomicInteger(Math.abs((int) (System.nanoTime() % 90_000_000)));
-
-    @MockitoBean private PhoneVerificationSender sender;
-    @Autowired private MockMvc mockMvc;
-    @Autowired private ObjectMapper objectMapper;
-    @Autowired private JdbcTemplate jdbc;
-    @Autowired private PhoneVerificationService verification;
-
-    private final List<String> phones = new ArrayList<>();
-
-    @AfterEach
-    void cleanUp() {
-        for (String phone : phones) {
-            for (Long id : jdbc.queryForList("select id from user_accounts where phone = ?", Long.class, phone)) {
-                jdbc.update("delete from moderation_notices where recipient_id = ?", id);
-                jdbc.update("delete from moderation_actions where target_type = 'USER' and target_id = ?",
-                        String.valueOf(id));
-                jdbc.update("delete from refresh_tokens where subject = ?", String.valueOf(id));
-                jdbc.update("delete from company_verifications where account_id = ?", id);
-                jdbc.update("delete from account_roles where account_id = ?", id);
-                jdbc.update("delete from user_accounts where id = ?", id);
-            }
-            jdbc.update("delete from verification_codes where phone = ?", phone);
-        }
-        phones.clear();
-    }
-
-    // ---- ayudas -------------------------------------------------------------------------------------------
-
-    private String newPhone() {
-        String phone = "+5731" + "%08d".formatted(SEQUENCE.incrementAndGet() % 100_000_000);
-        phones.add(phone);
-        return phone;
-    }
-
-    private ResultActions json(MockHttpServletRequestBuilder request, String token, String body) throws Exception {
-        if (token != null) {
-            request.header("Authorization", "Bearer " + token);
-        }
-        return mockMvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body));
-    }
-
-    private ResultActions send(MockHttpServletRequestBuilder request, String token) throws Exception {
-        if (token != null) {
-            request.header("Authorization", "Bearer " + token);
-        }
-        return mockMvc.perform(request);
-    }
-
-    private void register(String phone) throws Exception {
-        json(post("/api/auth/register"), null, """
-                {"fullName":"Ana Torres","phone":"%s","password":"%s","termsAccepted":true}"""
-                .formatted(phone, PASSWORD)).andExpect(status().isCreated());
-    }
-
-    private String lastCodeSentTo(String phone) {
-        ArgumentCaptor<String> code = ArgumentCaptor.forClass(String.class);
-        verify(sender, atLeastOnce()).send(eq(phone), code.capture());
-        return code.getValue();
-    }
-
-    private JsonNode login(String phone) throws Exception {
-        String body = json(post("/api/auth/login"), null, """
-                {"phone":"%s","password":"%s"}""".formatted(phone, PASSWORD))
-                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        return objectMapper.readTree(body);
-    }
-
-    /** Registra, verifica el teléfono e inicia sesión; devuelve el teléfono. */
-    private String verifiedAccount() throws Exception {
-        String phone = newPhone();
-        register(phone);
-        json(post("/api/auth/verify-phone"), null, """
-                {"phone":"%s","code":"%s"}""".formatted(phone, lastCodeSentTo(phone))).andExpect(status().isOk());
-        return phone;
-    }
-
-    private String tokenOf(String phone) throws Exception {
-        return login(phone).get("accessToken").asString();
-    }
-
-    private String adminToken() throws Exception {
-        String phone = verifiedAccount();
-        jdbc.update("insert into account_roles (account_id, role) select id, 'ADMIN' from user_accounts where phone = ?",
-                phone);
-        return tokenOf(phone);
-    }
-
-    private ResultActions expectError(ResultActions result, int status, String code, String path) throws Exception {
-        return result.andExpect(status().is(status))
-                .andExpect(content().contentType("application/json;charset=UTF-8"))
-                .andExpect(jsonPath("$.status").doesNotExist())
-                .andExpect(jsonPath("$.statusCode").doesNotExist())
-                .andExpect(jsonPath("$.error").doesNotExist())
-                .andExpect(jsonPath("$.data").isEmpty())
-                .andExpect(jsonPath("$.code").value(code))
-                .andExpect(jsonPath("$.msg").isNotEmpty())
-                .andExpect(jsonPath("$.path").value(path))
-                .andExpect(jsonPath("$.timestamp").isNotEmpty())
-                .andExpect(jsonPath("$.details").isArray());
-    }
-
+class ErrorEndpointsContractTest extends ApiContractIntegrationTest {
     // ---- auth y cuenta ------------------------------------------------------------------------------------
 
     @Test
@@ -234,7 +130,7 @@ class ErrorEndpointsContractTest extends PostgresIntegrationTest {
         String rotated = json(post("/api/auth/refresh"), null, """
                 {"refreshToken":"%s"}""".formatted(first.get("refreshToken").asString()))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        String second = objectMapper.readTree(rotated).get("refreshToken").asString();
+        String second = objectMapper.readTree(rotated).get("data").get("refreshToken").asString();
 
         expectError(json(post("/api/auth/refresh"), null, """
                 {"refreshToken":"%s"}""".formatted(first.get("refreshToken").asString())),

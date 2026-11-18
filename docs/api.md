@@ -6,18 +6,20 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 
 ## Cuentas y sesión
 
-| Método | Ruta | Acceso | Uso |
-|---|---|---|---|
-| POST | `/auth/register` | Público | Registrar cuenta |
-| POST | `/auth/verify-phone` | Público | Confirmar código telefónico |
-| POST | `/auth/resend-verification` | Público | Reenviar código |
-| POST | `/auth/login` | Público | Iniciar sesión |
-| POST | `/auth/refresh` | Público con refresh token | Rotar sesión |
-| POST | `/auth/logout` | Público con refresh token | Revocar sesión |
-| POST | `/auth/recovery` | Público | Solicitar recuperación |
-| POST | `/auth/recovery/confirm` | Público | Confirmar recuperación |
-| GET, PATCH | `/me` | Cuenta activa | Consultar y actualizar su perfil |
-| GET, POST | `/me/company-verification` | Cuenta activa | Consultar o solicitar verificación de empresa |
+| Método | Ruta | Acceso | Uso | Respuesta |
+|---|---|---|---|---|
+| POST | `/auth/register` | Público | Registrar cuenta | `201`, `data` `{ status }` |
+| POST | `/auth/verify-phone` | Público | Confirmar código telefónico | `200`, `data` `null` |
+| POST | `/auth/resend-verification` | Público | Reenviar código | `200`, `data` `null` |
+| POST | `/auth/login` | Público | Iniciar sesión | `200`, `data` `{ accessToken, refreshToken }` |
+| POST | `/auth/refresh` | Público con refresh token | Rotar sesión | `200`, `data` `{ accessToken, refreshToken }` |
+| POST | `/auth/logout` | Público con refresh token | Revocar sesión | `200`, `data` `null` |
+| POST | `/auth/recovery` | Público | Solicitar recuperación | `200`, `data` `null` |
+| POST | `/auth/recovery/confirm` | Público | Confirmar recuperación | `200`, `data` `null` |
+| GET, PATCH | `/me` | Cuenta activa | Consultar y actualizar su perfil | `200`, `data` `{ id, fullName, phone, phoneVerified, status, roles }` |
+| GET, POST | `/me/company-verification` | Cuenta activa | Consultar o solicitar verificación de empresa | ver [Verificación de empresa](#ofertas-categorías-y-perfiles-laborales) |
+
+`login` y `refresh` no crean un recurso direccionable, por eso responden `200`. `roles` es una lista de textos (por ejemplo `["USER"]`), de modo que el cliente no necesita decodificar el token para conocerlos. Los errores de cada ruta (`409 PHONE_ALREADY_REGISTERED`, `401 INVALID_CREDENTIALS`, `400 VERIFICATION_CODE_INVALID`, `429 VERIFICATION_RESEND_WAIT`, `401 INVALID_REFRESH_TOKEN`…) usan el sobre de [Errores](#errores).
 
 ## Ofertas, categorías y perfiles laborales
 
