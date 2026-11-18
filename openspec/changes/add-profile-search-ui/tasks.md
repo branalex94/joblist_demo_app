@@ -19,6 +19,6 @@
 
 ## 4. Verificación final
 
-- [ ] 4.1 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
-- [ ] 4.2 Ejecutar `ng test` y `ng build` del frontend sin pruebas omitidas
+- [x] 4.1 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [x] 4.2 Ejecutar `ng test` y `ng build` del frontend sin pruebas omitidas
 - [ ] 4.3 Comprobar manualmente en el backend y frontend locales que la búsqueda muestra nombres recortados, que no aparece ningún contacto, y que sin sesión se redirige a iniciar sesión
