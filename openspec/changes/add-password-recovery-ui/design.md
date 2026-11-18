@@ -38,6 +38,8 @@ Alternativa descartada: pedir al backend el tiempo restante; exigiría un endpoi
 
 **5. Destino por defecto del login.** `login-page` cambia `'/account'` por `'/offers'` y mantiene `returnUrl` con prioridad. Cuando `add-public-and-user-dashboards` cree el landing, ese change mueve el valor a `/` (la dependencia se anota en `docs/orden-de-implementacion.md`). Aplica a todos los inicios de sesión, también al de un administrador, que no tiene hoy un panel propio al que llegar por defecto.
 
+**5.b Una sola constante de destino.** `core/navigation/default-destination.ts` exporta `DEFAULT_DESTINATION = '/offers'` y la usan el login, `guestGuard`, `adminGuard` y la ruta `**`. Antes esos tres últimos enviaban a `/`, que muestra la guía de diseño: una persona con sesión (sin botón de cerrar sesión hasta `add-logout-ui`) quedaba atrapada sin poder abrir `/login`, `/register` ni `/recovery`. `''` queda como está; el #9 cambia la constante a `/` cuando exista el landing.
+
 **6. Validaciones espejo del backend, sin extraerlas.** Teléfono `^\+?[1-9]\d{7,14}$`, código `^\d{6}$`, contraseña 12 a 72. Se repiten en cada formulario como ya hacen `login-page` y `register-page`. La confirmación de contraseña se valida con un validador de grupo y no se envía. Un error del servicio se lee con `ApiFailure` y su `message`; la pantalla decide por `code` (`VERIFICATION_CODE_INVALID`) y no por el estado HTTP.
 
 **7. Errores de confirmar conservan lo escrito.** Ante `VERIFICATION_CODE_INVALID` se limpia solo el campo del código; teléfono y contraseña se mantienen, y se ofrece el reenvío.

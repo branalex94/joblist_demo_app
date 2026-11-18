@@ -24,6 +24,9 @@
 - [x] 4.2 En `login-page`: agregar el enlace «¿Olvidaste tu contraseña?» a `/recovery`; leer `passwordRecovered` del estado de navegación y mostrar el aviso de éxito con `role="status"` solo en esa llegada, que indique que la contraseña cambió y que se cerraron las sesiones en todos los dispositivos; verificar con `ng test --include=**/login-page.component.spec.ts`.
 - [x] 4.3 En `login-page`: cambiar el destino por defecto de `/account` a `/offers`, conservando `returnUrl` con prioridad; verificar en `login-page.component.spec.ts` los casos sin `returnUrl` (navega a `/offers`) y con `returnUrl` (navega a esa ruta).
 
+- [x] 4.4 Crear la constante compartida `DEFAULT_DESTINATION` (`/offers`) en `core/navigation/default-destination.ts` y usarla en `login-page`, `guestGuard`, `adminGuard` y en la ruta `**` de `app.routes.ts` (que hoy redirigen a `/`, la guía de diseño); verificar con `rg "createUrlTree\(\['/'\]\)|redirectTo: ''" frontend/src` sin coincidencias fuera de pruebas.
+- [x] 4.5 Actualizar las pruebas de `guestGuard`, `adminGuard`, `auth.routes.spec.ts` y la ruta inexistente para esperar `/offers`; verificar con `ng test --include=**/admin.guard.spec.ts --include=**/auth.guards.spec.ts --include=**/auth.routes.spec.ts`.
+
 ## 5. Documentación
 
 - [x] 5.1 Actualizar `docs/ops-admin-recovery.md` (paso 4 del primer administrador): reemplazar la nota «hasta que `add-password-recovery-ui` esté desplegada…» por el uso de «¿Olvidaste tu contraseña?», y mencionar que quien ya tiene el código puede entrar directo a `/recovery/confirm`; verificar releyendo que el procedimiento no cite endpoints como vía principal.

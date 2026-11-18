@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
+import { DEFAULT_DESTINATION } from '../navigation/default-destination';
 import { AccountApiService } from './account-api.service';
 import { SessionService } from './session.service';
 
@@ -17,7 +18,7 @@ export const authGuard: CanActivateFn = (_route, state) => {
 export const guestGuard: CanActivateFn = () => {
   const session = inject(SessionService);
   const router = inject(Router);
-  return session.isAuthenticated() !== null ? router.createUrlTree(['/']) : true;
+  return session.isAuthenticated() !== null ? router.createUrlTree([DEFAULT_DESTINATION]) : true;
 };
 
 /** El rol administrativo se lee de `GET /me` (el servidor es la fuente de verdad), sin decodificar el token. */
@@ -29,7 +30,7 @@ export const adminGuard: CanActivateFn = () => {
   return inject(AccountApiService).getProfile().pipe(
     map((account) => account.roles.some((role) => ADMINISTRATIVE_ROLES.includes(role))
       ? true
-      : router.createUrlTree(['/'])),
-    catchError(() => of(router.createUrlTree(['/']))),
+      : router.createUrlTree([DEFAULT_DESTINATION])),
+    catchError(() => of(router.createUrlTree([DEFAULT_DESTINATION]))),
   );
 };

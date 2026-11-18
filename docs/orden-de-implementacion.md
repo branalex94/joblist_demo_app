@@ -93,7 +93,7 @@ Objetivo: que el operador pueda crear al primer administrador y que este pueda e
 
 Notas:
 - Sin el #1 el primer administrador solo puede entrar por la API. Despliégalo antes de crear al administrador en producción. Está implementado (pantallas `/recovery` y `/recovery/confirm`) y pendiente de archivar.
-- El #1 cambia el destino por defecto del login de `/account` a `/offers` (aplica a todos los inicios de sesión). Cuando el #9 cree el landing en `/`, debe mover ese destino a `/`.
+- El #1 cambia el destino por defecto del login de `/account` a `/offers` (aplica a todos los inicios de sesión). Cuando el #9 cree el landing en `/`, debe cambiar la constante `DEFAULT_DESTINATION` (`core/navigation/default-destination.ts`) a `/`: la usan el login, `guestGuard`, `adminGuard` y la ruta `**`.
 - El #3 agrega una columna a `refresh_tokens`: es una migración Flyway.
 
 ## Ola 2 · Flujo principal (hito A)

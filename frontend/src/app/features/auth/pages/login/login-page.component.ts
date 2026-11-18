@@ -6,10 +6,8 @@ import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-s
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
 import { SessionService } from '../../../../core/auth/session.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
+import { DEFAULT_DESTINATION } from '../../../../core/navigation/default-destination';
 import { LoginNavigationState } from '../../recovery.constants';
-
-/** Destino tras iniciar sesión sin ruta de origen: la lista pública de ofertas, hasta que exista el landing en `/`. */
-const DEFAULT_DESTINATION = '/offers';
 
 @Component({
   selector: 'app-login-page',

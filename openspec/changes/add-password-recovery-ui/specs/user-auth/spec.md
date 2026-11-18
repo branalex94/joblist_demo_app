@@ -54,7 +54,7 @@ La interfaz SHALL ofrecer en el inicio de sesión el acceso "¿Olvidaste tu cont
 
 #### Scenario: Visitante con sesión
 - **WHEN** una persona con sesión abre `/recovery` o `/recovery/confirm`
-- **THEN** la interfaz la redirige fuera de esas pantallas, igual que con el inicio de sesión
+- **THEN** la interfaz la redirige a la lista pública de ofertas (`/offers`), igual que con el inicio de sesión y el registro
 
 ### Requirement: Confirmación de recuperación en la interfaz
 La interfaz SHALL ofrecer una pantalla pública de confirmación (`/recovery/confirm`) con teléfono, código de 6 dígitos, nueva contraseña de 12 a 72 caracteres y su confirmación, que SHALL poder abrirse directamente sin haber pasado por la solicitud. El teléfono SHALL ser siempre editable, SHALL cargarse al venir de la solicitud y NO SHALL viajar en la URL.
@@ -98,8 +98,8 @@ El inicio de sesión SHALL mostrar el mensaje de éxito de la recuperación cuan
 - **WHEN** la persona abre el inicio de sesión por cualquier otro camino
 - **THEN** la interfaz no muestra ese mensaje
 
-### Requirement: Destino por defecto tras iniciar sesión
-Tras un inicio de sesión exitoso, la interfaz SHALL llevar a la persona a la ruta que originó el acceso cuando exista, y en su defecto a la lista pública de ofertas laborales (`/offers`).
+### Requirement: Destino por defecto de la interfaz
+La interfaz SHALL usar la lista pública de ofertas laborales (`/offers`) como destino por defecto: tras un inicio de sesión sin ruta de origen, y cuando redirige a una persona fuera de una pantalla que no puede usar. La ruta raíz NO SHALL ser un destino por defecto mientras no sea un landing real.
 
 #### Scenario: Inicio de sesión sin ruta de origen
 - **WHEN** la persona inicia sesión sin haber sido enviada desde una ruta protegida
@@ -108,3 +108,11 @@ Tras un inicio de sesión exitoso, la interfaz SHALL llevar a la persona a la ru
 #### Scenario: Inicio de sesión con ruta de origen
 - **WHEN** la persona fue enviada al inicio de sesión desde una ruta protegida
 - **THEN** la interfaz la devuelve a esa ruta tras iniciar sesión
+
+#### Scenario: Persona sin permiso de administración
+- **WHEN** una persona sin rol administrativo, o cuya sesión no puede verificarse, abre una ruta de administración
+- **THEN** la interfaz la redirige a `/offers`
+
+#### Scenario: Ruta inexistente
+- **WHEN** una persona abre una ruta que no existe
+- **THEN** la interfaz la redirige a `/offers`
