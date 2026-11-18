@@ -7,10 +7,37 @@ context: |
   Backend: usar el identificador organizacional co.brandon y conservar bolsatrabajo como nombre del proyecto.
   Angular project conventions:
     - Utilizar de referencia para el proyecto frontend el archivo de contexto ubicado en fullstack_apps\bolsa_trabajo_app\docs\frontend_conventions.md
+  Contrato de la API (obligatorio para todos los endpoints, existentes y nuevos; el frontend no debe adivinar la forma de ninguna respuesta):
+    - La definición normativa vive en el spec api-contract; este resumen es una guía y, si un change lo modifica, debe actualizar este bloque y el spec.
+    - Sobre único: toda respuesta, de éxito o de error, es ApiResponse<T> con los seis campos siempre presentes { data, code, msg, details, timestamp, path }. El estado HTTP viaja solo en la cabecera: el cuerpo no lleva status, statusCode ni error. timestamp en ISO-8601 UTC y Content-Type application/json;charset=UTF-8.
+    - Éxito: code es siempre OK, details está vacío y msg es un texto descriptivo del que el frontend no depende. data es el recurso (objeto), una página o null. Todo POST que crea un recurso responde 201 con el recurso en data; una acción que cambia un recurso existente responde 200 con el mismo objeto que devuelve su consulta; una acción sin resultado responde 200 con data null (no existe el 204 ni un cuerpo { message }); login y refresh responden 200 con el par de tokens.
+    - Colecciones: toda colección, sin excepción, se pagina y va en data como { content, page: { size, number, totalElements, totalPages } }, nunca con la serialización interna de Spring ni como arreglo suelto. Una colección vacía es 200 con content []. Cada listado declara su orden por defecto (con id como desempate) y las propiedades de sort válidas; el catálogo de categorías se pide con size=100.
+    - Errores: mismo sobre con data null; code es un identificador estable en MAYÚSCULAS_CON_GUION_BAJO tomado del catálogo de errores (por ejemplo PHONE_ALREADY_REGISTERED, VALIDATION_FAILED, INTERNAL_ERROR) y es lo que el frontend usa para decidir qué hacer; msg es legible y no contiene datos sensibles ni texto de excepciones internas; details lista { field, code, msg } en los 400 de validación. Los 401 y 403 de la capa de seguridad usan el mismo sobre.
+    - Estados de error: 400 entrada inválida (cuerpo malformado, validación, tipo o parámetro inválido, orden o paginación desconocidos; nunca 500), 401 sin sesión válida, 403 sin permiso, 404 recurso inexistente, 409 conflicto con el estado actual, 429 límite de uso, 500 solo para fallos inesperados con code INTERNAL_ERROR y sin detalles internos.
+    - Tipos: los ids son numéricos (también targetId), los estados y tipos cerrados son texto y las fechas ISO-8601; un recurso tiene un único DTO, el mismo al crearlo y al consultarlo.
+    - Todo endpoint nuevo o modificado declara ApiResponse<T> en la firma del controlador y cumple este contrato desde su diseño; una prueba que recorre todos los endpoints hace fallar el build si alguno devuelve otra forma.
 
-rules: 
+rules:
+  proposal:
+    - >-
+      Si el change agrega o modifica endpoints, listar cuáles son y declarar que cumplen el contrato de la API
+      (errores y respuestas) definido en el contexto del proyecto.
+  specs:
+    - >-
+      Los escenarios de todo endpoint nuevo o modificado deben indicar el estado HTTP y la forma del cuerpo de éxito,
+      y para cada error el estado y el code estable, conforme al contrato de la API; no se describen respuestas
+      fuera de ese contrato.
   design:
     - Cada archivo de lógica de negocio debe tener un archivo de prueba correspondiente.
+    - >-
+      Todo endpoint nuevo o modificado debe cumplir el contrato de la API (toda respuesta es ApiResponse<T>, con
+      code estable en los errores, entradas inválidas como 400, toda colección paginada dentro de data, 201 al
+      crear y 200 con data null en acciones sin resultado). Si el diseño necesita apartarse de él, debe justificarlo
+      y actualizar el contrato en el spec api-contract.
+  tasks:
+    - >-
+      Cada endpoint nuevo o modificado incluye una prueba de contrato que verifique la forma del cuerpo de éxito y la de
+      cada error que puede producir (estado, code y details cuando aplique).
 
 operations:
   apply:

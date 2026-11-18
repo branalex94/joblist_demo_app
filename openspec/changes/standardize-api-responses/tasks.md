@@ -72,9 +72,9 @@
 
 ## 11. Script de extremo a extremo y configuración
 
-- [ ] 11.1 Adaptar `Invoke-Api` de `scripts/e2e-api.ps1` para leer `data` del sobre y verificar el estado de la cabecera, y ajustar las aserciones de los listados al cuerpo paginado; verificar ejecutando el script contra el stack de Compose
-- [ ] 11.2 Actualizar el bloque de contrato y las reglas de `design` y `tasks` de `openspec/config.yaml` (sobre único, acciones sin resultado con `200` y `data` nulo, colecciones siempre paginadas) y retirar el texto "hasta que estén archivados"; verificar releyendo el bloque contra el spec `api-contract`
-- [ ] 11.3 Actualizar `docs/orden-de-implementacion.md` (estado de U1 archivado y alcance final de U2); verificar que el estado y las dependencias coinciden con `openspec list`
+- [x] 11.1 Adaptar `Invoke-Api` de `scripts/e2e-api.ps1` para leer `data` del sobre y verificar el estado de la cabecera, y ajustar las aserciones de los listados al cuerpo paginado; verificar ejecutando el script contra el stack de Compose
+- [x] 11.2 Actualizar el bloque de contrato y las reglas de `design` y `tasks` de `openspec/config.yaml` (sobre único, acciones sin resultado con `200` y `data` nulo, colecciones siempre paginadas) y retirar el texto "hasta que estén archivados"; verificar releyendo el bloque contra el spec `api-contract`
+- [x] 11.3 Actualizar `docs/orden-de-implementacion.md` (estado de U1 archivado y alcance final de U2); verificar que el estado y las dependencias coinciden con `openspec list`
 
 ## 12. Verificación integral
 

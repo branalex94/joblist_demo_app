@@ -1,0 +1,217 @@
+# Orden de implementación de los changes
+
+Guía del orden natural en que conviene implementar los changes de OpenSpec de BolsaTrabajo. Parte de las dependencias que declaran los `proposal.md`, del código existente y de las decisiones tomadas hasta ahora. Fecha del análisis: 2026-11-14.
+
+> **Qué está decidido y qué es sugerencia.** Las siguientes decisiones están confirmadas: el primer hito es un **piloto cerrado y funcional en Puerto Asís** (moderación manual); el proveedor de SMS real se pospone y el piloto usa el canal provisional por log; la recuperación de contraseña entra en el MVP porque es la vía del primer administrador; el MFA (TOTP) es solo para `ADMIN` y obligatorio antes de abrir al público; las sesiones de `ADMIN` y `MODERATOR` vencen a los 15 minutos de inactividad; y el **contrato de la API** (errores y respuestas uniformes) es **urgente** y obligatorio para endpoints existentes y nuevos: está declarado como regla en `openspec/config.yaml` y se resuelve en la Ola 0. El resto del orden es una propuesta basada en dependencias: puedes reordenar las olas, pero respeta las dependencias "duras" de la tabla de cada ola.
+
+## Estado actual
+
+| Change | Estado |
+|---|---|
+| `adopt-database-migrations`, `initial-project-setup` | ✅ Archivados |
+| `add-placeholder-verification-sender` | ✅ Archivado |
+| `bootstrap-platform-admin` | ✅ Implementado y archivado |
+| `standardize-api-errors` (U1) | ✅ Implementado y archivado (2026-11-18); creó el spec `api-contract` |
+| `standardize-api-responses` (U2) | 🔧 Implementado (backend, frontend, script de extremo a extremo y documentación); pendiente de archivar. Reemplaza el error plano de U1 por el sobre `ApiResponse<T>` |
+| Los otros 30 | 📝 Solo tienen `proposal.md`, incluidos los últimos creados: `harden-admin-sessions`, `add-admin-mfa-totp` y `fix-profile-search-without-query` |
+
+Un change con solo `proposal.md` necesita `/opsx:propose <nombre>` (genera specs, diseño y tareas) antes de `/opsx:apply <nombre>`.
+
+## Vista general
+
+```
+OLA 0  Contrato de la API (URGENTE, antes de construir mas pantallas)
+ U1 standardize-api-errors --> U2 standardize-api-responses      U3 fix-profile-search-without-query
+        |
+        v
+OLA 1  Acceso operable            OLA 2  Flujo principal               OLA 3  Moderacion minima
+ recovery-ui                       company-verification-ui              split-report-categories
+ logout-ui                         clarify-publisher-eligibility        report-ui
+ harden-admin-sessions             whatsapp-contact                     admin-offer-moderation-actions-ui
+        |                          service-offer-contact                route-reported-offers-to-review
+        v                          offer-close-ui                       moderation-notices-ui
+   [bootstrap listo]               public-and-user-dashboards                  |
+        |                                  |                                   v
+        +--------------------------------->+---- HITO A: piloto funcional      |
+                                                                               |
+OLA 4  Sanciones                   OLA 5  Calidad de publicacion        OLA 6  Apertura al publico
+ user-warnings                      limit-review-to-new-publishers       sms-verification-provider
+ temporary-suspension-ui            sensitive-word-review                admin-mfa-totp
+ automatic-temporary-suspension     author-verification-on-offers         appeal-ui
+ admin-moderation-history-ui        address-to-verified-users            admin-appeals-ui
+        |                                  |                                   |
+        +---- HITO B: moderacion operativa +                                   +---- HITO C: abrir al publico
+
+OLA 7  Crecimiento (en cualquier momento tras el hito A, segun prioridad)
+ profile-search-ui   admin-metrics   support-per-entity-deployment
+```
+
+## Hitos
+
+| Hito | Se alcanza al terminar | Qué permite |
+|---|---|---|
+| **A. Piloto funcional** | Olas 0, 1 y 2 (la Ola 0 va primero: cada pantalla nueva se construye sobre el contrato de la API) | Un grupo cerrado y conocido se registra, una empresa se verifica, publica, otras personas se postulan y se contactan por WhatsApp. El operador entrega los códigos a mano y modera con la interfaz actual. |
+| **B. Moderación operativa** | Olas 3 y 4 | Cualquier usuario reporta, las ofertas muy reportadas pasan a revisión, los avisos llegan al afectado y hay sanciones progresivas auditables. |
+| **C. Abrir al público** | Ola 6 (más las olas 3 a 5 recomendadas) | Códigos por SMS reales, MFA obligatorio para administradores y apelaciones para suspendidos sin sesión. |
+
+---
+
+## Ola 0 · Contrato de la API (urgente)
+
+Objetivo: que toda respuesta del backend, de error o de éxito, tenga una forma única y predecible, de modo que el frontend no adivine nada. Una auditoría del backend en ejecución (2026-11-14) mostró que hoy no ocurre: los errores de servicios llegan sin mensaje, hay dos formas de cuerpo de error, la paginación expone la estructura interna de Spring y hay endpoints con códigos y cuerpos distintos para acciones equivalentes.
+
+**Es urgente porque cada pantalla que se construya después se apoyará en este contrato.** Hacerlo al final obligaría a reescribir las pantallas. La regla ya rige para los changes nuevos (ver `openspec/config.yaml`).
+
+| # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
+|---|---|---|---|---|
+| U1 ✅ | `standardize-api-errors` | Ninguna | — | Archivado. Su cuerpo de error plano lo reemplaza el sobre de U2 |
+| U2 🔧 | `standardize-api-responses` | **U1 archivado** (el spec `api-contract` nace en U1) | — | Ninguna: todas las colecciones se paginan, las acciones de estado devuelven el recurso, las acciones sin resultado responden `200` con `data` nulo y la verificación de empresa responde `201` |
+| U3 | `fix-profile-search-without-query` | Ninguna | — | Ninguna |
+
+Notas:
+- **U1 primero.** Define el cuerpo de error y el catálogo de códigos que usará todo lo demás; incluye el cambio del interceptor del frontend. Es la pieza con más impacto: hoy casi todo error de negocio se muestra como "Ocurrió un error al procesar la solicitud."
+- **U2 después de archivar U1.** Completa el spec `api-contract`: un sobre único `ApiResponse<T>` `{ data, code, msg, details, timestamp, path }` para éxito y error, con el estado solo en la cabecera; toda colección paginada; `201` al crear; acciones de estado que devuelven el recurso; acciones sin resultado con `200` y `data` nulo (no hay `204`); tipos coherentes; `id` y `roles` en `GET /me`.
+- **U3 es independiente y pequeño:** `GET /api/profiles` sin `q` responde 500 hoy. Puede hacerse en cualquier momento de la Ola 0 y debe estar antes de `add-profile-search-ui`.
+- **Efecto en los demás changes.** `add-password-recovery-ui` (códigos inválidos o vencidos), `add-report-ui` (409 y 400 con campos) y las demás pantallas deben leer `code` y `details` en lugar de adivinar por el estado HTTP. `add-admin-moderation-history-ui` debe usar el cuerpo de paginación de U2.
+- Backend y frontend se despliegan juntos: ambos cambios rompen la forma anterior, que solo consume este frontend.
+
+## Ola 1 · Acceso operable (hito A)
+
+Objetivo: que el operador pueda crear al primer administrador y que este pueda entrar y operar con seguridad.
+
+| # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
+|---|---|---|---|---|
+| — | `bootstrap-platform-admin` ✅ archivado | `add-placeholder-verification-sender` ✅ | — | Quién es el operador técnico |
+| 1 | `add-password-recovery-ui` | Canal de entrega de códigos ✅ | `bootstrap-platform-admin`, **U1** (lee `code` en los errores de código inválido o vencido) | Ninguna |
+| 2 | `add-logout-ui` | Ninguna | `add-public-and-user-dashboards` (layout) | Ninguna. Si el layout global no existe, el botón va temporalmente en `account-page` |
+| 3 | `harden-admin-sessions` | Ninguna | `bootstrap-platform-admin` | Tope absoluto (8 h), si `MODERATOR` lleva los mismos valores y el margen del token de acceso |
+
+Notas:
+- Sin el #1 el primer administrador solo puede entrar por la API. Despliégalo antes de crear al administrador en producción.
+- El #3 agrega una columna a `refresh_tokens`: es una migración Flyway.
+
+## Ola 2 · Flujo principal (hito A)
+
+Objetivo: el recorrido registro → verificar empresa → publicar → postularse → contactar.
+
+| # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
+|---|---|---|---|---|
+| 4 | `add-admin-company-verification-ui` | `bootstrap-platform-admin` (sin administrador no hay pantalla utilizable) | — | Cómo valida el moderador el NIT (consulta manual en el RUES o adjuntos) |
+| 5 | `clarify-publisher-eligibility` | **#4** | — | Qué pasa con las ofertas `JOB` existentes de autores sin `EMPLOYER`; comerciantes sin NIT; efecto de revocar la verificación |
+| 6 | `add-whatsapp-contact` | Ninguna | #5 | ¿`contactEmail` por oferta o en un perfil de empresa? |
+| 7 | `add-service-offer-contact` | **#6** (reutiliza `contact-channel`) | — | Límite diario de contactos revelados |
+| 8 | `add-offer-close-ui` | Ninguna | — | ¿Qué pasa con las postulaciones abiertas al cerrar? ¿Se puede cerrar una oferta `INACTIVE`? |
+| 9 | `add-public-and-user-dashboards` | #2 (el botón de cerrar sesión vive en su layout) | #4 a #8 | Qué muestra el dashboard público; si se conserva la guía de diseño. **Sugerido para que el MVP sea presentable:** hoy la ruta raíz muestra la guía de estilos |
+
+Notas:
+- **Orden peligroso:** si el #5 llega antes que el #4, nadie puede publicar ofertas `JOB`, porque nadie llega a `EMPLOYER`.
+- El #9 es grande (layout + dos dashboards + capability nueva). Una forma de acortar el camino al hito A es entregar primero el layout y el dashboard público, y dejar para después lo que depende de la Ola 3 (avisos de moderación en el dashboard de usuario). Es una decisión pendiente.
+- El #5 migra datos de ofertas existentes: va como migración Flyway, no como script manual.
+
+## Ola 3 · Moderación mínima (hito B)
+
+Objetivo: que los reportes tengan entrada real y consecuencias visibles.
+
+| # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
+|---|---|---|---|---|
+| 10 | `split-report-categories` | Ninguna | Antes del #11 | ¿Se conservan `ILLEGAL` y `PRIVACY`? Migra datos (Flyway) |
+| 11 | `add-report-ui` | Ninguna | **#10** (el formulario usa las categorías nuevas) | ¿Dónde se reporta a un usuario si los perfiles no son públicos? |
+| 12 | `add-admin-offer-moderation-actions-ui` | Ninguna | — | Ninguna |
+| 13 | `route-reported-offers-to-review` | Ninguna | **#11** (sin reportes reales no hay umbral que alcanzar) | Umbral 3 o 10; actualizar el documento de producto |
+| 14 | `add-moderation-notices-ui` | Ninguna | #9 (indicador en el layout) | Una cuenta suspendida no ve su aviso: ¿motivo en la respuesta de login rechazado? |
+
+Notas:
+- El #13 alimenta las sanciones: al rechazar u ocultar, los reportes se resuelven como válidos y cuentan para la Ola 4.
+
+## Ola 4 · Sanciones (hito B)
+
+Objetivo: advertencias y suspensiones progresivas, con historial legible.
+
+| # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
+|---|---|---|---|---|
+| 15 | `add-user-warnings` | Ninguna | #14 (reutiliza `ModerationNotice`) | ¿Una advertencia manual cuenta como escalón? ¿El usuario confirma que la leyó? |
+| 16 | `add-temporary-suspension-ui` | Ninguna | Antes del #17 | Duraciones predefinidas (1, 7, 30 días) o fecha libre |
+| 17 | `add-automatic-temporary-suspension` | **#15** (la advertencia es el primer escalón) | #16, #13. Debe **excluir cuentas `ADMIN`** | Valor de K; si cuentan reportes abiertos o validados; si el nivel caduca; si las sanciones manuales avanzan el nivel |
+| 18 | `add-admin-moderation-history-ui` | Ninguna | #17 (más acciones que mostrar) | ¿Visible para `MODERATOR` o solo `ADMIN`? Debe mostrar actores que no son un id (`SYSTEM_BOOTSTRAP`) |
+
+## Ola 5 · Calidad de publicación
+
+Objetivo: que la revisión previa y la información de cada oferta sean las correctas.
+
+| # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
+|---|---|---|---|---|
+| 19 | `limit-review-to-new-publishers` | Ninguna | Olas 3 y 4 (usa "sin sanciones activas") | ¿Un usuario que sale de una suspensión vuelve a requerir revisión? |
+| 20 | `add-sensitive-word-review` | Ninguna | **#19** (ambos deciden el estado inicial de la oferta) | Lista inicial de términos; UI o configuración; ¿"otros" siempre a revisión? |
+| 21 | `show-author-verification-on-offers` | Ninguna | #4 | ¿Mostrar `companyName` en lugar del nombre de la persona? |
+| 22 | `show-address-to-verified-users` | Ninguna | Seguido del #21 | Visibilidad de la referencia general y de la dirección de la empresa |
+
+Notas:
+- Los #21 y #22, junto con `contactEmail` del #6, modifican `PublicOfferResponse`. **No los implementes en paralelo**: hazlos uno tras otro.
+- El #22 migra el campo `address` (Flyway) y el #20 necesita una semilla de términos antes de abrir la plataforma.
+
+## Ola 6 · Apertura al público (hito C)
+
+Objetivo: lo que es obligatorio antes de que cualquier persona pueda registrarse sin que un operador le pase el código.
+
+| # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
+|---|---|---|---|---|
+| 23 | `add-sms-verification-provider` | Canal de entrega ✅ | — | Elegir proveedor; quién asume el costo |
+| 24 | `add-admin-mfa-totp` | `bootstrap-platform-admin`, `add-password-recovery-ui` (#1) | `harden-admin-sessions` (#3) | Qué pasa con los admins existentes al activar `required`; cantidad de códigos de respaldo; cómo se cierra la ventana de la inscripción inicial |
+| 25 | `add-appeal-ui` | **#23** (apelación sin sesión con código) | #14 | ¿Evidencia solo texto? ¿Cómo apela quien está suspendido? |
+| 26 | `add-admin-appeals-ui` | **#25** | — | Ninguna propia |
+
+Notas:
+- Los #23 y #24 son independientes entre sí y pueden hacerse en paralelo.
+- Al terminar el #23 se retira el canal provisional por log y el procedimiento manual de `deploy-render.md`.
+- Activar `SECURITY_ADMIN_MFA_REQUIRED=true` (#24) es parte de abrir al público.
+
+## Ola 7 · Crecimiento
+
+Pueden hacerse en cualquier momento después del hito A, según prioridad.
+
+| # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
+|---|---|---|---|---|
+| 27 | `add-profile-search-ui` | #6 y #7 (`contact-channel`), **U3** (sin él la búsqueda sin texto da 500) | #4, U2 (paginación estable) | Quiénes son los "usuarios autorizados"; si una empresa contacta sin postulación |
+| 28 | `add-admin-metrics` | Ninguna | Olas 3 y 4 (más datos) | Qué métricas son imprescindibles; si hay una versión pública; si se exporta a CSV |
+| 29 | `support-per-entity-deployment` | `bootstrap-platform-admin` ✅ | #23 (credenciales SMS por entidad), #9 (layout con marca), #24 (emisor y clave de MFA por entidad) | La marca se define por variables de entorno o desde la interfaz. **Adelántalo si ya hay una segunda entidad esperando** |
+
+---
+
+## Dependencias duras en resumen
+
+```
+standardize-api-errors --> standardize-api-responses      (el spec api-contract nace en el primero)
+fix-profile-search-without-query --> add-profile-search-ui
+standardize-api-errors / -responses --> (suave) toda pantalla nueva: leen code, details y el cuerpo paginado
+
+add-placeholder-verification-sender (hecho)
+   +--> bootstrap-platform-admin (hecho) --+--> add-admin-company-verification-ui --> clarify-publisher-eligibility
+   |                                       +--> add-admin-mfa-totp
+   |                                       +--> support-per-entity-deployment
+   +--> add-password-recovery-ui ----------+--> add-admin-mfa-totp
+
+add-whatsapp-contact --> add-service-offer-contact
+add-whatsapp-contact --> add-profile-search-ui
+add-logout-ui --> add-public-and-user-dashboards
+add-user-warnings --> add-automatic-temporary-suspension
+add-sms-verification-provider --> add-appeal-ui --> add-admin-appeals-ui
+```
+
+## Reglas para no tropezar
+
+1. **Un change a la vez**, en este ciclo: `/opsx:propose` → revisión → `/opsx:apply` → `/opsx:archive`. Archiva cada change antes de empezar el siguiente que modifique el mismo spec, para que las deltas apliquen sobre el spec principal.
+2. **Migraciones de Flyway.** Varios changes agregan una (`harden-admin-sessions`, `add-admin-mfa-totp`, `split-report-categories`, `clarify-publisher-eligibility`, `show-address-to-verified-users`, `limit-review-to-new-publishers`, `add-automatic-temporary-suspension`, `add-sensitive-word-review`, `add-whatsapp-contact`, entre otros). El número de versión (`V2`, `V3`…) se asigna al implementar, en orden; sigue [database-migrations.md](database-migrations.md).
+3. **Proposals con texto desactualizado.** Al ejecutar `/opsx:propose` sobre ellos, corrige:
+   - `add-whatsapp-contact` y `add-service-offer-contact` piden archivar `initial-project-setup`: ya está archivado.
+   - `split-report-categories` dice que no hay Flyway: ya existe, y la migración de categorías es una migración versionada.
+   - `clarify-publisher-eligibility` y `show-address-to-verified-users` piden "scripts SQL" previos al despliegue: pasan a ser migraciones.
+4. **Compromisos entre changes ya registrados:** `add-automatic-temporary-suspension` debe excluir cuentas `ADMIN`, y `add-admin-moderation-history-ui` debe mostrar actores que no son un id de cuenta (ver [TODO.md](TODO.md)).
+5. **Tras cada ola**, ejecuta la suite completa del backend y recorre el flujo en Compose antes de pasar a la siguiente.
+6. **Contrato de la API.** Todo endpoint, nuevo o existente, cumple el contrato de errores y respuestas: cuerpo de error único con `code` estable, entradas inválidas como 400 (nunca 500), toda respuesta como sobre `ApiResponse<T>`, toda colección paginada dentro de `data`, `201` al crear y `200` con `data` nulo en acciones sin resultado. Está declarado en `openspec/config.yaml` (contexto y reglas de `proposal`, `specs`, `design` y `tasks`), de modo que `/opsx:propose` lo exige en cada change; la definición normativa será el spec `api-contract` cuando U1 y U2 se archiven. Un change que necesite apartarse debe justificarlo y actualizar el contrato.
+7. **Operación del piloto.** Mientras no exista el #23, el operador entrega los códigos a mano: ver [deploy-render.md](deploy-render.md) y [ops-admin-recovery.md](ops-admin-recovery.md).
+
+## Cómo mantener este documento
+
+- Al archivar un change, márcalo ✅ en "Estado actual" y en su ola.
+- Si cambias el orden de una ola, actualiza también el diagrama y la sección de dependencias duras.
+- Las decisiones pendientes de cada tabla salen de los proposals y de [TODO.md](TODO.md); cuando se resuelvan, quítalas de aquí.

@@ -40,12 +40,20 @@ function Invoke-Api {
     }
     try {
         $response = Invoke-WebRequest @params
-        $json = if ($response.Content) { $response.Content | ConvertFrom-Json } else { $null }
-        return [pscustomobject]@{ Status = [int]$response.StatusCode; Body = $json; Raw = $response.Content }
+        $envelope = if ($response.Content) { $response.Content | ConvertFrom-Json } else { $null }
+        # Toda respuesta trae el sobre ApiResponse: Body es su `data`, Envelope el sobre completo y Code su `code`.
+        $data = if ($null -ne $envelope -and $envelope.PSObject.Properties['data']) { $envelope.data } else { $envelope }
+        return [pscustomobject]@{ Status = [int]$response.StatusCode; Body = $data; Envelope = $envelope; Code = $envelope.code; Raw = $response.Content }
     } catch {
         $status = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { 0 }
-        $raw = if ($_.ErrorDetails) { $_.ErrorDetails.Message } else { $null }
-        return [pscustomobject]@{ Status = $status; Body = $null; Raw = $raw }
+        $raw = if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $_.ErrorDetails.Message } else { $null }
+        if (-not $raw -and $_.Exception.Response) {
+            # Windows PowerShell 5.1 no rellena ErrorDetails: el cuerpo del error se lee del flujo de la respuesta.
+            try { $raw = (New-Object System.IO.StreamReader($_.Exception.Response.GetResponseStream())).ReadToEnd() } catch { $raw = $null }
+        }
+        $envelope = $null
+        try { if ($raw) { $envelope = $raw | ConvertFrom-Json } } catch { $envelope = $null }
+        return [pscustomobject]@{ Status = $status; Body = $null; Envelope = $envelope; Code = $envelope.code; Raw = $raw }
     }
 }
 
@@ -73,7 +81,7 @@ function Assert-True {
 
 function Get-VerificationCode {
     param([string]$Phone)
-    $pattern = 'Local verification code for ' + [regex]::Escape($Phone) + ': (\d{6})'
+    $pattern = 'VERIFICATION_CODE phone=' + [regex]::Escape($Phone) + ' code=(\d{6})'
     for ($attempt = 0; $attempt -lt 10; $attempt++) {
         $logs = docker compose logs backend --since $startedAt 2>$null
         $found = $logs | Select-String -Pattern $pattern | Select-Object -Last 1
@@ -140,7 +148,7 @@ Write-Host "`n== Autorización administrativa" -ForegroundColor Cyan
 Assert-Status 'Anónimo no accede a /admin' (Invoke-Api GET '/admin/offers/pending') 401
 Assert-Status 'Usuario sin rol no accede a /admin' (Invoke-Api GET '/admin/offers/pending' -Token $worker.accessToken) 403
 $category = Invoke-Api POST '/admin/categories' @{ name = "E2E Categoria $runId" } $admin.accessToken
-Assert-Status 'Administrador crea categoría' $category 200
+Assert-Status 'Administrador crea categoría' $category 201
 $categoryId = $category.Body.id
 
 Write-Host "`n== Publicación y revisión de ofertas" -ForegroundColor Cyan
@@ -162,22 +170,25 @@ Assert-Status 'Oferta aprobada es visible públicamente' $publicOffer 200
 Assert-True 'Detalle público sin teléfono ni dirección' (-not ($publicOffer.Raw -match [regex]::Escape($companyPhone)) -and -not ($publicOffer.Raw -match 'Barrio Centro'))
 $search = Invoke-Api GET "/offers?q=$runId"
 Assert-True 'Búsqueda pública encuentra la oferta activa' ($search.Status -eq 200 -and @($search.Body.content | Where-Object { $_.id -eq $offerId }).Count -eq 1)
+Assert-True 'La búsqueda devuelve el sobre con página anidada y code OK' ($search.Code -eq 'OK' -and $null -ne $search.Body.page.totalElements -and $null -eq $search.Body.pageable)
 
 Write-Host "`n== Postulación y contacto protegido" -ForegroundColor Cyan
 $application = Invoke-Api POST '/applications' @{ offerId = $offerId } $worker.accessToken
 Assert-Status 'Trabajador se postula' $application 201
 $applicationId = $application.Body.id
-Assert-Status 'Postulación duplicada es rechazada' (Invoke-Api POST '/applications' @{ offerId = $offerId } $worker.accessToken) 409
+$duplicate = Invoke-Api POST '/applications' @{ offerId = $offerId } $worker.accessToken
+Assert-Status 'Postulación duplicada es rechazada' $duplicate 409
+Assert-True 'El error trae el sobre con el code estable' ($duplicate.Code -eq 'ALREADY_APPLIED' -and $null -eq $duplicate.Envelope.data -and $null -ne $duplicate.Envelope.msg)
 $received = Invoke-Api GET "/offers/$offerId/applications" -Token $company.accessToken
 Assert-Status 'Empresa titular ve sus postulaciones' $received 200
-Assert-True 'Listado de postulaciones sin teléfono y sin contacto habilitado' (-not ($received.Raw -match [regex]::Escape($workerPhone)) -and -not @($received.Body)[0].contactAvailable)
+Assert-True 'Listado de postulaciones sin teléfono y sin contacto habilitado' (-not ($received.Raw -match [regex]::Escape($workerPhone)) -and -not @($received.Body.content)[0].contactAvailable)
 Assert-Status 'Empresa no verificada no obtiene el teléfono' (Invoke-Api GET "/applications/$applicationId/contact" -Token $company.accessToken) 403
 Assert-Status 'Tercero no ve postulaciones de la oferta ajena' (Invoke-Api GET "/offers/$offerId/applications" -Token $other.accessToken) 403, 404
 
 $verification = Invoke-Api POST '/me/company-verification' @{ companyName = "Comercial E2E $runId"; taxId = "900$runId" } $company.accessToken
-Assert-Status 'Empresa solicita verificación' $verification 202
+Assert-Status 'Empresa solicita verificación' $verification 201
 $pendingVerifications = Invoke-Api GET '/admin/company-verifications/pending' -Token $admin.accessToken
-$verificationId = @($pendingVerifications.Body | Where-Object { $_.id -eq $verification.Body.id })[0].id
+$verificationId = @($pendingVerifications.Body.content | Where-Object { $_.id -eq $verification.Body.id })[0].id
 Assert-True 'Solicitud aparece en la cola administrativa' ($null -ne $verificationId)
 Assert-Status 'Administrador aprueba la empresa' (Invoke-Api PATCH "/admin/company-verifications/$verificationId" @{ approved = $true; reason = 'NIT consultado' } $admin.accessToken) 200
 $companyRefreshed = Invoke-Api POST '/auth/refresh' @{ refreshToken = $company.refreshToken }
@@ -194,24 +205,24 @@ Assert-Status 'Usuario reporta una oferta' $report 201
 Assert-Status 'Reporte duplicado es rechazado' (Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'SPAM' } $other.accessToken) 409
 Assert-Status 'Administrador descarta el reporte' (Invoke-Api PATCH "/admin/reports/$($report.Body.id)/resolution" @{ decision = 'DISMISS'; reason = 'Sin evidencia' } $admin.accessToken) 200
 
-$otherAccountId = @((Invoke-Api GET '/admin/accounts' -Token $admin.accessToken).Body | Where-Object { $_.phone -eq $otherPhone })[0].id
+$otherAccountId = (Invoke-Api GET '/me' -Token $other.accessToken).Body.id
 Assert-Status 'Administrador suspende una cuenta' (Invoke-Api PATCH "/admin/accounts/$otherAccountId/suspension" @{ reason = 'Prueba E2E' } $admin.accessToken) 200
 Assert-Status 'Cuenta suspendida no puede iniciar sesión' (Invoke-Api POST '/auth/login' @{ phone = $otherPhone; password = $password }) 401
 Assert-Status 'Cuenta suspendida no puede renovar sesión' (Invoke-Api POST '/auth/refresh' @{ refreshToken = $other.refreshToken }) 401
 Assert-Status 'Cuenta suspendida no accede a rutas protegidas' (Invoke-Api GET '/me' -Token $other.accessToken) 401
 $appeal = Invoke-Api POST '/appeals' @{ targetType = 'USER'; targetId = $otherAccountId; explanation = 'Solicito revision' } $other.accessToken
-Assert-Status 'Cuenta suspendida puede apelar' $appeal 200
+Assert-Status 'Cuenta suspendida puede apelar' $appeal 201
 Assert-Status 'Administrador acepta la apelación' (Invoke-Api PATCH "/admin/appeals/$($appeal.Body.id)/resolution" @{ decision = 'ACCEPT'; reason = 'Evidencia valida' } $admin.accessToken) 200
 $other = Connect-Account $otherPhone
 $notices = Invoke-Api GET '/notifications/mine' -Token $other.accessToken
-Assert-True 'Afectado recibe avisos de suspensión y apelación con motivo' ($notices.Status -eq 200 -and @($notices.Body | Where-Object { $_.reason }).Count -ge 2)
-$history = Invoke-Api GET '/admin/actions' -Token $admin.accessToken
-Assert-True 'Historial de moderación registra las acciones' ($history.Status -eq 200 -and @($history.Body | Where-Object { $_.targetId -eq "$otherAccountId" }).Count -ge 2)
+Assert-True 'Afectado recibe avisos de suspensión y apelación con motivo' ($notices.Status -eq 200 -and @($notices.Body.content | Where-Object { $_.reason }).Count -ge 2)
+$history = Invoke-Api GET '/admin/actions?size=100' -Token $admin.accessToken
+Assert-True 'Historial de moderación registra las acciones' ($history.Status -eq 200 -and @($history.Body.content | Where-Object { $_.targetId -eq $otherAccountId }).Count -ge 2)
 
 Write-Host "`n== Cierre de oferta y de sesión" -ForegroundColor Cyan
 Assert-Status 'Titular cierra la oferta' (Invoke-Api POST "/offers/$offerId/close" -Token $company.accessToken) 200
 Assert-Status 'Oferta cerrada deja de ser pública' (Invoke-Api GET "/offers/$offerId") 404
-Assert-Status 'Cierre de sesión' (Invoke-Api POST '/auth/logout' @{ refreshToken = $worker.refreshToken }) 200, 204
+Assert-Status 'Cierre de sesión' (Invoke-Api POST '/auth/logout' @{ refreshToken = $worker.refreshToken }) 200
 Assert-Status 'Refresh token revocado ya no sirve' (Invoke-Api POST '/auth/refresh' @{ refreshToken = $worker.refreshToken }) 401
 
 if ($VerifyPersistence) {
@@ -222,7 +233,7 @@ if ($VerifyPersistence) {
     $companyAfter = Invoke-Api POST '/auth/login' @{ phone = $companyPhone; password = $password }
     Assert-Status 'La cuenta sigue existiendo tras reiniciar' $companyAfter 200
     $ownOffers = Invoke-Api GET '/offers/mine' -Token $companyAfter.Body.accessToken
-    Assert-True 'La oferta y su estado se conservan tras reiniciar' (@($ownOffers.Body | Where-Object { $_.id -eq $offerId -and $_.status -eq 'CLOSED' }).Count -eq 1)
+    Assert-True 'La oferta y su estado se conservan tras reiniciar' (@($ownOffers.Body.content | Where-Object { $_.id -eq $offerId -and $_.status -eq 'CLOSED' }).Count -eq 1)
     Assert-Status 'Un access token emitido antes del reinicio sigue siendo válido' (Invoke-Api GET '/me' -Token $company.accessToken) 200
 }
 
