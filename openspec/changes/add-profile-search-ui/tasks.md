@@ -9,13 +9,13 @@
 
 ## 2. Frontend: servicio de búsqueda de perfiles
 
-- [ ] 2.1 Crear `core/profiles/profiles-api.service.ts` con el modelo `PublicProfile` y `search({ q, page, size, sort })` sobre `ApiHttpService.get<Page<PublicProfile>>`, enviando `q` solo si tiene texto tras `trim`; verificar con `profiles-api.service.spec.ts` (sin `q`, con `q`, `page`, `sort`, desenvuelve `data`)
+- [x] 2.1 Crear `core/profiles/profiles-api.service.ts` con el modelo `PublicProfile` y `search({ q, page, size, sort })` sobre `ApiHttpService.get<Page<PublicProfile>>`, enviando `q` solo si tiene texto tras `trim`; verificar con `profiles-api.service.spec.ts` (sin `q`, con `q`, `page`, `sort`, desenvuelve `data`)
 
 ## 3. Frontend: página «Buscar trabajadores»
 
-- [ ] 3.1 Crear `features/profiles/pages/profile-search/` con `.ts`, `.html` y `.css`, reutilizando `shared/ui`: campo de texto, selector de orden (`updatedAt,desc` / `updatedAt,asc`), tarjetas con nombre recortado, habilidades, experiencia, descripción y fecha, paginación sobre `data.page`, aviso de que el contacto solo se comparte cuando la persona se postula, y ningún elemento de contacto; verificar con `profile-search-page.component.spec.ts` (render de tarjetas, ausencia de teléfono y botón de contacto, aviso visible)
-- [ ] 3.2 Implementar los estados de la pantalla: carga con texto contextual, `aria-busy` y `role="status"`, campo y acciones deshabilitados durante la solicitud, resultados previos conservados al recargar, vacío sin error, y error con el `msg` del sobre sin bloquear; verificar con casos del mismo spec (cargando, sin resultados, error, cambio de página y de orden, texto en blanco)
-- [ ] 3.3 Agregar la ruta lazy `workers` con `authGuard` y título «Buscar trabajadores» y el enlace de acceso en la navegación (o en la página de inicio si no hay navegación común); verificar con una prueba de rutas o el spec de la página y `ng build` sin errores
+- [x] 3.1 Crear `features/profiles/pages/profile-search/` con `.ts`, `.html` y `.css`, reutilizando `shared/ui`: campo de texto, selector de orden (`updatedAt,desc` / `updatedAt,asc`), tarjetas con nombre recortado, habilidades, experiencia, descripción y fecha, paginación sobre `data.page`, aviso de que el contacto solo se comparte cuando la persona se postula, y ningún elemento de contacto; verificar con `profile-search-page.component.spec.ts` (render de tarjetas, ausencia de teléfono y botón de contacto, aviso visible)
+- [x] 3.2 Implementar los estados de la pantalla: carga con texto contextual, `aria-busy` y `role="status"`, campo y acciones deshabilitados durante la solicitud, resultados previos conservados al recargar, vacío sin error, y error con el `msg` del sobre sin bloquear; verificar con casos del mismo spec (cargando, sin resultados, error, cambio de página y de orden, texto en blanco)
+- [x] 3.3 Agregar la ruta lazy `workers` con `authGuard` y título «Buscar trabajadores» y el enlace de acceso en la navegación (o en la página de inicio si no hay navegación común); verificar con una prueba de rutas o el spec de la página y `ng build` sin errores
 
 ## 4. Verificación final
 

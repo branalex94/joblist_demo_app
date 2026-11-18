@@ -1,0 +1,23 @@
+    <main class="shell">
+      <header><a routerLink="/" class="brand">Bolsa de trabajo <span>Puerto Asís</span></a><nav><a routerLink="/offers">Oportunidades</a><a routerLink="/job-profile">Mi perfil laboral</a><a routerLink="/account">Mi cuenta</a></nav></header>
+      <section class="heading"><p class="eyebrow">Talento local</p><h1>Buscar trabajadores</h1><p>Personas de Puerto Asís que buscan trabajo.</p></section>
+      <p class="privacy" role="note">Por privacidad solo ves el nombre abreviado. El contacto de una persona se comparte únicamente cuando ella se postula a una de tus ofertas.</p>
+      <app-card>
+        <form class="filters" (ngSubmit)="search(0)" [attr.aria-busy]="loading()">
+          <label>Habilidad o experiencia<input name="q" [(ngModel)]="q" placeholder="Soldadura, ventas, cocina…" [disabled]="loading()" /></label>
+          <label>Orden<select name="sort" [(ngModel)]="sort" (ngModelChange)="search(0)" [disabled]="loading()"><option value="updatedAt,desc">Más recientes</option><option value="updatedAt,asc">Más antiguos</option></select></label>
+          <app-button type="submit" [disabled]="loading()">{{ loading() ? 'Buscando…' : 'Buscar' }}</app-button>
+        </form>
+      </app-card>
+      @if (loading()) { <app-loading-state message="Buscando trabajadores…" /> }
+      @if (error()) { <app-error-state [message]="error()!" /> }
+      @if (results(); as result) {
+        <p class="count">{{ result.page.totalElements }} trabajadores encontrados</p>
+        <section class="grid">
+          @for (profile of result.content; track $index) {
+            <app-card class="profile"><div class="top"><h2>{{ profile.fullName }}</h2><span>Actualizado {{ profile.updatedAt | date: 'dd/MM/yyyy' }}</span></div><dl><dt>Habilidades</dt><dd>{{ profile.skills }}</dd><dt>Experiencia</dt><dd>{{ profile.experience }}</dd><dt>Descripción</dt><dd>{{ profile.bio }}</dd></dl></app-card>
+          } @empty { @if (!loading()) { <p class="empty">No hay trabajadores que coincidan con tu búsqueda.</p> } }
+        </section>
+        @if (result.page.totalPages > 1) { <nav class="pagination" aria-label="Paginación"><app-button variant="secondary" [disabled]="loading() || result.page.number === 0" (click)="search(result.page.number - 1)">Anterior</app-button><span>Página {{ result.page.number + 1 }} de {{ result.page.totalPages }}</span><app-button variant="secondary" [disabled]="loading() || result.page.number + 1 >= result.page.totalPages" (click)="search(result.page.number + 1)">Siguiente</app-button></nav> }
+      }
+    </main>
