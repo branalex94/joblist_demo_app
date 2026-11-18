@@ -1,3 +1,4 @@
+import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -8,7 +9,7 @@ import { LoadingStateComponent } from '../../../../shared/ui/request-state/loadi
 @Component({
   selector: 'app-admin-categories-page',
   standalone: true,
-  imports: [FormsModule, RouterLink, LoadingStateComponent],
+  imports: [LogoutButtonComponent, FormsModule, RouterLink, LoadingStateComponent],
   templateUrl: './admin-categories-page.component.html',
   styleUrl: './admin-categories-page.component.css',
 })

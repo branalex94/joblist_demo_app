@@ -1,6 +1,6 @@
 
     <main class="page-shell">
-      <header><a routerLink="/account">← Mi perfil</a><span class="brand">Bolsa de trabajo</span></header>
+      <header><a routerLink="/account">← Mi perfil</a><span class="brand">Bolsa de trabajo</span><app-logout-button /></header>
       <section class="page-heading"><p class="eyebrow">Cuenta empresarial</p><h1>Verificación de empresa</h1><p>La revisión administrativa habilita funciones reservadas para empresas verificadas.</p></section>
       @if (loading()) { <app-loading-state message="Consultando el estado de verificación…" /> }
       @if (errorMessage()) { <app-error-state [message]="errorMessage()!" /> }

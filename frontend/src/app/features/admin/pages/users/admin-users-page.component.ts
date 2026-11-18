@@ -1,3 +1,4 @@
+import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AdminApiService, AdminAccount } from '../../../../core/admin/admin-api.service';
@@ -6,7 +7,7 @@ import { LoadingStateComponent } from '../../../../shared/ui/request-state/loadi
 @Component({
   selector: 'app-admin-users-page',
   standalone: true,
-  imports: [RouterLink, LoadingStateComponent],
+  imports: [LogoutButtonComponent, RouterLink, LoadingStateComponent],
   templateUrl: './admin-users-page.component.html',
   styleUrl: './admin-users-page.component.css',
 })

@@ -1,3 +1,4 @@
+import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -9,7 +10,7 @@ import { LoadingStateComponent } from '../../../../shared/ui/request-state/loadi
 
 @Component({
   selector: 'app-my-applications-page', standalone: true,
-  imports: [DatePipe, RouterLink, CardComponent, ErrorStateComponent, LoadingStateComponent],
+  imports: [LogoutButtonComponent, DatePipe, RouterLink, CardComponent, ErrorStateComponent, LoadingStateComponent],
   templateUrl: './my-applications-page.component.html',
   styleUrl: './my-applications-page.component.css',
 })

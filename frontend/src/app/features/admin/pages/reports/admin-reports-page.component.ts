@@ -1,3 +1,4 @@
+import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
@@ -7,7 +8,7 @@ import { LoadingStateComponent } from '../../../../shared/ui/request-state/loadi
 @Component({
   selector: 'app-admin-reports-page',
   standalone: true,
-  imports: [RouterLink, DatePipe, LoadingStateComponent],
+  imports: [LogoutButtonComponent, RouterLink, DatePipe, LoadingStateComponent],
   templateUrl: './admin-reports-page.component.html',
   styleUrl: './admin-reports-page.component.css',
 })

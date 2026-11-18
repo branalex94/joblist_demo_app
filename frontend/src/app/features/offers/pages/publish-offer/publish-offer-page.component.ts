@@ -1,3 +1,4 @@
+import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -10,7 +11,7 @@ import { LoadingStateComponent } from '../../../../shared/ui/request-state/loadi
 
 @Component({
   selector: 'app-publish-offer-page', standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent],
+  imports: [LogoutButtonComponent, ReactiveFormsModule, RouterLink, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent],
   templateUrl: './publish-offer-page.component.html',
   styleUrl: './publish-offer-page.component.css',
 })

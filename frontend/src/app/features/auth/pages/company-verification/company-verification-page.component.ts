@@ -1,3 +1,4 @@
+import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,7 +15,7 @@ import { LoadingStateComponent } from '../../../../shared/ui/request-state/loadi
 @Component({
   selector: 'app-company-verification-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, BadgeComponent, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent],
+  imports: [LogoutButtonComponent, ReactiveFormsModule, RouterLink, BadgeComponent, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent],
   templateUrl: './company-verification-page.component.html',
   styleUrl: './company-verification-page.component.css',
 })

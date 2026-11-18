@@ -1,3 +1,4 @@
+import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -26,7 +27,7 @@ interface SaveProfileBody {
 
 @Component({
   selector: 'app-job-seeker-profile-page', standalone: true,
-  imports: [
+  imports: [LogoutButtonComponent, 
     ReactiveFormsModule, RouterLink, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent,
     MultiSelectComponent,
   ],

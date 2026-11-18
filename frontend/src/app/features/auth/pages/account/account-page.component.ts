@@ -9,11 +9,12 @@ import { ButtonComponent } from '../../../../shared/ui/button/button.component';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
 import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
+import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 
 @Component({
   selector: 'app-account-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, BadgeComponent, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent],
+  imports: [ReactiveFormsModule, RouterLink, BadgeComponent, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent, LogoutButtonComponent],
   templateUrl: './account-page.component.html',
   styleUrl: './account-page.component.css',
 })

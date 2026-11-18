@@ -1,6 +1,6 @@
 
     <main class="shell">
-      <header><a routerLink="/" class="brand">Bolsa de trabajo <span>Puerto Asís</span></a><nav><a routerLink="/job-profile">Mi perfil laboral</a><a routerLink="/workers">Buscar trabajadores</a><a routerLink="/publish-offer">Publicar oferta</a><a routerLink="/account">Mi cuenta</a></nav></header>
+      <header><a routerLink="/" class="brand">Bolsa de trabajo <span>Puerto Asís</span></a><nav><a routerLink="/job-profile">Mi perfil laboral</a><a routerLink="/workers">Buscar trabajadores</a><a routerLink="/publish-offer">Publicar oferta</a><a routerLink="/account">Mi cuenta</a><app-logout-button /></nav></header>
       <section class="heading"><p class="eyebrow">Oportunidades locales</p><h1>Encuentra tu próxima oportunidad</h1><p>Empleo y servicios cerca de ti.</p></section>
       <app-card>
         <form class="filters" (ngSubmit)="search(0)" [attr.aria-busy]="loading()">

@@ -1,3 +1,4 @@
+import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -17,7 +18,7 @@ import { MultiSelectComponent } from '../../../../shared/ui/multi-select/multi-s
 
 @Component({
   selector: 'app-profile-search-page', standalone: true,
-  imports: [
+  imports: [LogoutButtonComponent, 
     DatePipe, FormsModule, RouterLink, BadgeComponent, CardComponent, ButtonComponent, ErrorStateComponent,
     LoadingStateComponent, MultiSelectComponent,
   ],
