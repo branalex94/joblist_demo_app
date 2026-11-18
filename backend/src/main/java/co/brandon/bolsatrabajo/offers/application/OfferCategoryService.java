@@ -1,6 +1,5 @@
 package co.brandon.bolsatrabajo.offers.application;
 
-import java.util.List;
 import java.time.Clock;
 import co.brandon.bolsatrabajo.common.error.ApiException;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
@@ -8,6 +7,8 @@ import co.brandon.bolsatrabajo.offers.domain.OfferCategory;
 import co.brandon.bolsatrabajo.offers.dto.SaveCategoryRequest;
 import co.brandon.bolsatrabajo.offers.dto.AdminCategoryResponse;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +26,15 @@ public class OfferCategoryService {
     }
 
     @Transactional(readOnly = true)
-    public List<CategoryResponse> activeCategories() {
-        return categories.findAllByActiveTrueOrderByNameAsc().stream()
-                .map(category -> new CategoryResponse(category.getId(), category.getName())).toList();
+    public Page<CategoryResponse> activeCategories(Pageable pageable) {
+        return categories.findAllByActiveTrue(pageable)
+                .map(category -> new CategoryResponse(category.getId(), category.getName()));
     }
 
     @Transactional(readOnly = true)
-    public List<AdminCategoryResponse> allCategories() { return categories.findAllByOrderByNameAsc().stream().map(c -> new AdminCategoryResponse(c.getId(),c.getName(),c.isActive())).toList(); }
+    public Page<AdminCategoryResponse> allCategories(Pageable pageable) {
+        return categories.findAll(pageable).map(OfferCategoryService::response);
+    }
 
     @Transactional
     public AdminCategoryResponse create(SaveCategoryRequest request) {
@@ -49,8 +52,10 @@ public class OfferCategoryService {
     }
 
     @Transactional
-    public void deactivate(long id) {
-        OfferCategory category=categories.findById(id).orElseThrow(()->new ApiException(ErrorCode.CATEGORY_NOT_FOUND)); category.deactivate();
+    public AdminCategoryResponse deactivate(long id) {
+        OfferCategory category=categories.findById(id).orElseThrow(()->new ApiException(ErrorCode.CATEGORY_NOT_FOUND));
+        category.deactivate();
+        return response(category);
     }
 
     private static AdminCategoryResponse response(OfferCategory c){return new AdminCategoryResponse(c.getId(),c.getName(),c.isActive());}

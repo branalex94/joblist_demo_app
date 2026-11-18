@@ -15,7 +15,9 @@ import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import co.brandon.bolsatrabajo.moderation.domain.*;
 import co.brandon.bolsatrabajo.moderation.dto.*;
 import co.brandon.bolsatrabajo.moderation.persistence.*;
+import co.brandon.bolsatrabajo.offers.application.OfferService;
 import co.brandon.bolsatrabajo.offers.domain.JobOffer;
+import co.brandon.bolsatrabajo.offers.dto.OfferResponse;
 import co.brandon.bolsatrabajo.offers.domain.OfferStatus;
 import co.brandon.bolsatrabajo.offers.persistence.JobOfferRepository;
 
@@ -37,10 +39,11 @@ public class ModerationService {
     }
 
     @Transactional
-    public void moderateOffer(String actor, long offerId, String action, String reason) {
+    public OfferResponse moderateOffer(String actor, long offerId, String action, String reason) {
         String normalized=requiredReason(reason); JobOffer offer=offers.findById(offerId).orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND)); Instant now=clock.instant();
         try { offer.moderate(action, normalized, now); } catch (IllegalStateException ex) { throw new ApiException(ErrorCode.OFFER_STATE_INVALID); }
         audit(actor,"OFFER",String.valueOf(offerId),action,normalized,now); notice(offer.getAuthor(),"OFFER",String.valueOf(offerId),action,normalized,now);
+        return OfferService.response(offer);
     }
 
     @Transactional

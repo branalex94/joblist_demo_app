@@ -165,6 +165,33 @@ class OfferServiceTest {
                 .doesNotContain("authorPhone", "address", "reviewReason");
     }
 
+    @Test
+    void ownOffersArePagedByTheRepositoryForTheAuthorOnly() {
+        UserAccount author = activeAccount(42L);
+        JobOffer offer = new JobOffer(author, category(7L), OfferType.JOB, "Mensajero", "Descripción",
+                "Responsabilidades", "Puerto Asís", null, null, null, NOW);
+        ReflectionTestUtils.setField(offer, "id", 5L);
+        var pageable = PageRequest.of(1, 5);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(offers.findAllByAuthor_Id(42L, pageable)).thenReturn(new PageImpl<>(List.of(offer), pageable, 6));
+
+        var page = service.ownOffers("42", pageable);
+
+        assertThat(page.getTotalElements()).isEqualTo(6);
+        assertThat(page.getNumber()).isEqualTo(1);
+        assertThat(page.getContent()).singleElement().satisfies(item -> assertThat(item.id()).isEqualTo(5L));
+    }
+
+    @Test
+    void pendingReviewIsPagedByTheRepositoryAndOnlyForPendingOffers() {
+        var pageable = PageRequest.of(0, 20);
+        when(offers.findAllByStatus(OfferStatus.PENDING_REVIEW, pageable)).thenReturn(org.springframework.data.domain.Page.empty(pageable));
+
+        assertThat(service.pendingReview(pageable).getContent()).isEmpty();
+
+        verify(offers).findAllByStatus(OfferStatus.PENDING_REVIEW, pageable);
+    }
+
     private static OfferRequest request(String title, BigDecimal minimum, BigDecimal maximum) {
         return new OfferRequest(OfferType.JOB, 7L, title, "Descripción de la oferta", "Atender clientes",
                 "Puerto Asís", minimum, maximum, null);

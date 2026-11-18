@@ -1,6 +1,5 @@
 package co.brandon.bolsatrabajo.offers.persistence;
 
-import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -14,8 +13,8 @@ import co.brandon.bolsatrabajo.offers.domain.OfferType;
 
 public interface JobOfferRepository extends JpaRepository<JobOffer, Long> {
     Optional<JobOffer> findByIdAndAuthor_Id(Long id, Long authorId);
-    List<JobOffer> findAllByAuthor_IdOrderByCreatedAtDesc(Long authorId);
-    List<JobOffer> findAllByStatusOrderByCreatedAtAsc(co.brandon.bolsatrabajo.offers.domain.OfferStatus status);
+    Page<JobOffer> findAllByAuthor_Id(Long authorId, Pageable pageable);
+    Page<JobOffer> findAllByStatus(co.brandon.bolsatrabajo.offers.domain.OfferStatus status, Pageable pageable);
 
     @Query("select o from JobOffer o where o.status = co.brandon.bolsatrabajo.offers.domain.OfferStatus.ACTIVE "
             + "and (:text = '' or lower(o.title) like lower(concat('%', :text, '%')) "

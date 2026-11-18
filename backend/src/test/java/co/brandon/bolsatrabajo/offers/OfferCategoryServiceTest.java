@@ -12,6 +12,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 import co.brandon.bolsatrabajo.offers.application.OfferCategoryService;
 import co.brandon.bolsatrabajo.offers.domain.OfferCategory;
@@ -29,8 +32,9 @@ class OfferCategoryServiceTest {
         when(categories.findById(4L)).thenReturn(Optional.of(category));
         service.deactivate(4L);
         assertThat(category.isActive()).isFalse();
-        when(categories.findAllByActiveTrueOrderByNameAsc()).thenReturn(List.of());
-        assertThat(service.activeCategories()).isEmpty();
+        Pageable pageable = PageRequest.of(0, 20);
+        when(categories.findAllByActiveTrue(pageable)).thenReturn(Page.empty(pageable));
+        assertThat(service.activeCategories(pageable).getContent()).isEmpty();
         verify(categories).findById(4L);
     }
     @Test void createAndRenameTrimNamesAndRejectDuplicateNames(){

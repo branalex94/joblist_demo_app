@@ -2,7 +2,6 @@ package co.brandon.bolsatrabajo.offers.application;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -84,10 +83,9 @@ public class OfferService {
     }
 
     @Transactional(readOnly = true)
-    public List<OfferResponse> ownOffers(String subject) {
+    public Page<OfferResponse> ownOffers(String subject, Pageable pageable) {
         UserAccount author = findAccount(subject);
-        return offers.findAllByAuthor_IdOrderByCreatedAtDesc(author.getId()).stream()
-                .map(OfferService::response).toList();
+        return offers.findAllByAuthor_Id(author.getId(), pageable).map(OfferService::response);
     }
 
     @Transactional(readOnly = true)
@@ -106,9 +104,8 @@ public class OfferService {
     }
 
     @Transactional(readOnly = true)
-    public List<OfferResponse> pendingReview() {
-        return offers.findAllByStatusOrderByCreatedAtAsc(OfferStatus.PENDING_REVIEW).stream()
-                .map(OfferService::response).toList();
+    public Page<OfferResponse> pendingReview(Pageable pageable) {
+        return offers.findAllByStatus(OfferStatus.PENDING_REVIEW, pageable).map(OfferService::response);
     }
 
     @Transactional
@@ -154,7 +151,8 @@ public class OfferService {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
-    private static OfferResponse response(JobOffer offer) {
+    /** La oferta tal como la ve su titular o la administración; la reutiliza la moderación de ofertas. */
+    public static OfferResponse response(JobOffer offer) {
         return new OfferResponse(offer.getId(), offer.getAuthor().getId(), offer.getAuthor().getFullName(),
                 offer.getAuthor().getPhone(), offer.getCategory().getId(), offer.getCategory().getName(),
                 offer.getType(), offer.getTitle(), offer.getDescription(), offer.getResponsibilities(),

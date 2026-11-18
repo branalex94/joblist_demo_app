@@ -30,11 +30,11 @@
 
 ## 5. Ofertas y categorías (backend)
 
-- [ ] 5.1 Hacer que `OfferController` devuelva `ApiResponse` (`search` con `PageResponse`, `create` con 201, `update`, `close`, `publicOffer`) y paginar `GET /api/offers/mine`; verificar con pruebas de contrato de cada forma, de `OFFER_NOT_FOUND` (404) y de `SALARY_RANGE_INVALID` (400)
-- [ ] 5.2 Paginar `GET /api/categories` y `GET /api/admin/categories`, hacer que `POST /api/admin/categories` responda 201 y que `PATCH .../deactivate` devuelva `ApiResponse<AdminCategoryResponse>`; verificar con pruebas de contrato, incluida `GET /api/categories?size=100` con todas las categorías activas y `CATEGORY_ALREADY_EXISTS` (409)
-- [ ] 5.3 Paginar `GET /api/admin/offers/pending` y hacer que `PATCH .../review` devuelva `ApiResponse<OfferResponse>` con el estado actualizado (el servicio deja de ser `void`); verificar con `OfferServiceTest` actualizado y pruebas de contrato del éxito, de la lista vacía y de `OFFER_NOT_FOUND`
-- [ ] 5.4 Adaptar `OfferService` y `OfferCategoryService` para devolver `Page` desde el repositorio con el orden por defecto; verificar con `OfferServiceTest` y `OfferCategoryServiceTest` actualizados que dos páginas consecutivas no repiten elementos
-- [ ] 5.5 Documentar las respuestas y el orden de esos endpoints en `docs/api.md`; verificar que coinciden con las listas blancas del código
+- [x] 5.1 Hacer que `OfferController` devuelva `ApiResponse` (`search` con `PageResponse`, `create` con 201, `update`, `close`, `publicOffer`) y paginar `GET /api/offers/mine`; verificar con pruebas de contrato de cada forma, de `OFFER_NOT_FOUND` (404) y de `SALARY_RANGE_INVALID` (400)
+- [x] 5.2 Paginar `GET /api/categories` y `GET /api/admin/categories`, hacer que `POST /api/admin/categories` responda 201 y que `PATCH .../deactivate` devuelva `ApiResponse<AdminCategoryResponse>`; verificar con pruebas de contrato, incluida `GET /api/categories?size=100` con todas las categorías activas y `CATEGORY_ALREADY_EXISTS` (409)
+- [x] 5.3 Paginar `GET /api/admin/offers/pending` y hacer que `PATCH .../review` devuelva `ApiResponse<OfferResponse>` con el estado actualizado (el servicio deja de ser `void`); verificar con `OfferServiceTest` actualizado y pruebas de contrato del éxito, de la lista vacía y de `OFFER_NOT_FOUND`
+- [x] 5.4 Adaptar `OfferService` y `OfferCategoryService` para devolver `Page` desde el repositorio con el orden por defecto; verificar con `OfferServiceTest` y `OfferCategoryServiceTest` actualizados que dos páginas consecutivas no repiten elementos
+- [x] 5.5 Documentar las respuestas y el orden de esos endpoints en `docs/api.md`; verificar que coinciden con las listas blancas del código
 
 ## 6. Postulaciones y perfiles (backend)
 

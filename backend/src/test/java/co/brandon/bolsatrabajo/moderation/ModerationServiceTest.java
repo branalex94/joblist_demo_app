@@ -155,10 +155,16 @@ class ModerationServiceTest {
         OfferCategory category = new OfferCategory("Construcción", NOW);
         JobOffer offer = new JobOffer(author, category, OfferType.JOB, "Albañil", "Descripción",
                 "Responsabilidades", "Puerto Asís", new BigDecimal("100"), null, null, NOW);
+        org.springframework.test.util.ReflectionTestUtils.setField(offer, "id", 12L);
+        org.springframework.test.util.ReflectionTestUtils.setField(category, "id", 3L);
+        when(author.getId()).thenReturn(5L);
         when(offers.findById(12L)).thenReturn(Optional.of(offer));
 
-        service.moderateOffer("7", 12L, "REJECT", "Información insuficiente");
+        var response = service.moderateOffer("7", 12L, "REJECT", "Información insuficiente");
 
+        assertThat(response.id()).isEqualTo(12L);
+        assertThat(response.status()).isEqualTo(OfferStatus.REJECTED);
+        assertThat(response.reviewReason()).isEqualTo("Información insuficiente");
         assertThat(offer.getStatus()).isEqualTo(OfferStatus.REJECTED);
         assertThat(offer.getReviewReason()).isEqualTo("Información insuficiente");
         verify(actions).save(argThat((ModerationAction action) -> action.getActorId().equals("7")

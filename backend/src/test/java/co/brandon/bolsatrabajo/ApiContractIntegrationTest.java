@@ -46,11 +46,21 @@ public abstract class ApiContractIntegrationTest extends PostgresIntegrationTest
     @Autowired protected PhoneVerificationService verification;
 
     protected final List<String> phones = new ArrayList<>();
+    protected final List<Long> categoryIds = new ArrayList<>();
 
     @AfterEach
     void cleanUpAccounts() {
         for (String phone : phones) {
             for (Long id : jdbc.queryForList("select id from user_accounts where phone = ?", Long.class, phone)) {
+                String owned = "select id from job_offers where author_id = " + id;
+                jdbc.update("delete from job_applications where applicant_id = ? or offer_id in (" + owned + ")", id);
+                jdbc.update("delete from moderation_reports where reporter_id = ? or (target_type = 'USER' and target_id = ?)"
+                        + " or (target_type = 'OFFER' and target_id in (" + owned + "))", id, id);
+                jdbc.update("delete from moderation_appeals where appellant_id = ?", id);
+                jdbc.update("delete from moderation_actions where actor_id = ? or (target_type = 'OFFER' and target_id in ("
+                        + "select cast(id as varchar) from job_offers where author_id = " + id + "))", String.valueOf(id));
+                jdbc.update("delete from job_seeker_profiles where account_id = ?", id);
+                jdbc.update("delete from job_offers where author_id = ?", id);
                 jdbc.update("delete from moderation_notices where recipient_id = ?", id);
                 jdbc.update("delete from moderation_actions where target_type = 'USER' and target_id = ?",
                         String.valueOf(id));
@@ -62,6 +72,10 @@ public abstract class ApiContractIntegrationTest extends PostgresIntegrationTest
             jdbc.update("delete from verification_codes where phone = ?", phone);
         }
         phones.clear();
+        for (Long categoryId : categoryIds) {
+            jdbc.update("delete from offer_categories where id = ?", categoryId);
+        }
+        categoryIds.clear();
     }
 
     // ---- ayudas -------------------------------------------------------------------------------------------

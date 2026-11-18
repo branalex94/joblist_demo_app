@@ -25,13 +25,13 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 
 | Método | Ruta | Acceso | Uso |
 |---|---|---|---|
-| GET | `/categories` | Público | Categorías activas |
+| GET | `/categories` | Público | Categorías activas; paginado (pide `size=100` para traerlas todas) |
 | GET | `/offers?q=&categoryId=&type=&municipality=&page=&size=` | Público | Buscar ofertas activas, paginadas |
 | GET | `/offers/{offerId}` | Público | Detalle de oferta activa |
-| POST | `/offers` | Cuenta activa con teléfono verificado | Crear oferta pendiente de revisión |
-| PATCH | `/offers/{offerId}` | Titular | Editar oferta propia |
-| POST | `/offers/{offerId}/close` | Titular | Cerrar oferta propia |
-| GET | `/offers/mine` | Cuenta activa | Consultar ofertas propias |
+| POST | `/offers` | Cuenta activa con teléfono verificado | Crear oferta pendiente de revisión; responde `201` con la oferta |
+| PATCH | `/offers/{offerId}` | Titular | Editar oferta propia; responde `200` con la oferta actualizada |
+| POST | `/offers/{offerId}/close` | Titular | Cerrar oferta propia; responde `200` con la oferta cerrada |
+| GET | `/offers/mine` | Cuenta activa | Consultar ofertas propias; paginado, de la más reciente a la más antigua |
 | GET | `/profiles?q=&page=&size=` | Cuenta autenticada | Buscar perfiles laborales públicos |
 | GET, PUT | `/profiles/me` | Titular | Consultar y editar perfil laboral propio |
 
@@ -57,8 +57,8 @@ El servidor vuelve a comprobar la empresa verificada, titularidad y postulación
 | GET | `/admin/reports/queue` | Moderador o administrador | Cola agrupada por objetivo |
 | GET | `/admin/reports` | Moderador o administrador | Reportes abiertos individuales |
 | PATCH | `/admin/reports/{id}/resolution` | Moderador o administrador | Cuerpo `{ "decision": "RESOLVE" o "DISMISS", "reason": "..." }` |
-| GET | `/admin/offers/pending` | Moderador o administrador | Ofertas pendientes |
-| PATCH | `/admin/offers/{id}/review` | Moderador o administrador | Aprobar o rechazar con motivo |
+| GET | `/admin/offers/pending` | Moderador o administrador | Ofertas pendientes; paginado, de la más antigua a la más reciente |
+| PATCH | `/admin/offers/{id}/review` | Moderador o administrador | Aprobar o rechazar con motivo; responde `200` con la oferta actualizada |
 | PATCH | `/admin/offers/{id}/moderation?action=HIDE\|RESTORE\|CLOSE` | Moderador o administrador | Ocultar, restaurar o cerrar con motivo |
 | POST | `/appeals` | Titular, incluso con cuenta suspendida | Apelar suspensión propia o decisión sobre oferta propia |
 | GET | `/admin/appeals/queue` | Moderador o administrador | Apelaciones pendientes |
@@ -77,9 +77,9 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 | PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo |
 | GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes; paginado, de la más antigua a la más reciente |
 | PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER`. Responde `200` con la solicitud actualizada |
-| GET, POST | `/admin/categories` | Administrador | Listar o crear categorías |
+| GET, POST | `/admin/categories` | Administrador | Listar (paginado por nombre) o crear categorías; crear responde `201` con la categoría |
 | PATCH | `/admin/categories/{id}` | Administrador | Renombrar categoría |
-| PATCH | `/admin/categories/{id}/deactivate` | Administrador | Desactivar sin borrar referencias históricas |
+| PATCH | `/admin/categories/{id}/deactivate` | Administrador | Desactivar sin borrar referencias históricas; responde `200` con la categoría (`active` en `false`) |
 
 ### Protección de cuentas administradoras
 
@@ -274,6 +274,9 @@ Toda colección es paginada y acepta `page` (entero ≥ 0, por defecto 0), `size
 | `GET /offers` | `createdAt`, `title`, `municipality` (se aplican después del orden por fecha de creación descendente) |
 | `GET /profiles` | `updatedAt` |
 | `GET /admin/accounts` | `createdAt`, `id` (por defecto `id` ascendente) |
+| `GET /categories`, `GET /admin/categories` | `name`, `id` (por defecto `name` ascendente) |
+| `GET /offers/mine` | `createdAt`, `id` (por defecto `createdAt` descendente) |
+| `GET /admin/offers/pending` | `createdAt`, `id` (por defecto `createdAt` ascendente) |
 | `GET /admin/company-verifications/pending` | `submittedAt`, `id` (por defecto `submittedAt` ascendente) |
 
 Cualquier otra propiedad responde `400` con `code` `INVALID_PARAMETER` y `details[0].field` igual a `sort`.
