@@ -27,7 +27,7 @@
 
 ## 6. Frontend: etiquetas en el perfil laboral
 
-- [ ] 6.1 Agregar a `job-seeker-profile-page` el selector de rango de experiencia (con opción vacía) y el `app-multi-select` de tipos con `max` 3 y `exclusiveValue` `NONE`, con un validador que impide guardar sin al menos un tipo y muestra el motivo; cargar las etiquetas guardadas, enviarlas en el `PUT` y mostrar el aviso en un perfil anterior sin tipos; verificar con el spec de la página (carga de etiquetas, límite de tres, `NONE` exclusivo, guardado bloqueado sin tipo, guardado con tipo y sin rango, aviso del perfil anterior) y actualizar el spec existente de la página si guarda sin tipos
+- [x] 6.1 Agregar a `job-seeker-profile-page` el selector de rango de experiencia (con opción vacía) y el `app-multi-select` de tipos con `max` 3 y `exclusiveValue` `NONE`, con un validador que impide guardar sin al menos un tipo y muestra el motivo; cargar las etiquetas guardadas, enviarlas en el `PUT` y mostrar el aviso en un perfil anterior sin tipos; verificar con el spec de la página (carga de etiquetas, límite de tres, `NONE` exclusivo, guardado bloqueado sin tipo, guardado con tipo y sin rango, aviso del perfil anterior) y actualizar el spec existente de la página si guarda sin tipos
 
 ## 7. Verificación final
 
