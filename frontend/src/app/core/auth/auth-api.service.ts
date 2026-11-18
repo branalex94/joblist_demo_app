@@ -10,6 +10,12 @@ export interface RegisterRequest {
   termsAccepted: boolean;
 }
 
+export interface ConfirmRecoveryRequest {
+  phone: string;
+  code: string;
+  newPassword: string;
+}
+
 export interface AccountStatusResponse {
   id: number;
   fullName: string;
@@ -54,6 +60,14 @@ export class AuthApiService {
 
   resendVerification(phone: string) {
     return this.api.post<null, { phone: string }>('/auth/resend-verification', { phone });
+  }
+
+  startRecovery(phone: string) {
+    return this.api.post<null, { phone: string }>('/auth/recovery', { phone });
+  }
+
+  confirmRecovery(request: ConfirmRecoveryRequest) {
+    return this.api.post<null, ConfirmRecoveryRequest>('/auth/recovery/confirm', request);
   }
 
   refresh(refreshToken: string) {
