@@ -8,7 +8,8 @@ import { PublicProfile } from '../../../../core/profiles/profiles-api.service';
 import { ProfileSearchPageComponent } from './profile-search-page.component';
 
 const profile = (name: string): PublicProfile => ({
-  fullName: name, skills: 'Soldadura', experience: 'Cinco años', bio: 'Responsable', updatedAt: '2026-11-01T10:00:00Z',
+  fullName: name, skills: 'Soldadura', experience: 'Cinco años', bio: 'Responsable',
+  experienceRange: null, skillTypes: [], updatedAt: '2026-11-01T10:00:00Z',
 });
 const page = (content: PublicProfile[], number = 0, totalPages = 1) =>
   apiOk({ content, page: { size: 12, number, totalElements: content.length, totalPages } });
@@ -113,6 +114,143 @@ describe('ProfileSearchPageComponent', () => {
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('No hay trabajadores que coincidan');
     expect(fixture.componentInstance.error()).toBeNull();
+  });
+
+  describe('label filters', () => {
+    const root = (fixture: { nativeElement: unknown }) => fixture.nativeElement as HTMLElement;
+    const selects = (fixture: { nativeElement: unknown }) => Array.from(root(fixture).querySelectorAll('app-multi-select'));
+    const triggerOf = (select: Element) => select.querySelector('button.trigger') as HTMLButtonElement;
+    const clearButtons = (fixture: { nativeElement: unknown }) =>
+      Array.from(root(fixture).querySelectorAll('app-button button')).filter((b) => b.textContent?.includes('Limpiar filtros'));
+
+    it('offers two separate selectors with the Spanish options and nothing checked', () => {
+      const fixture = open();
+      controller.expectOne(url).flush(page([profile('Carlos M.')]));
+      fixture.detectChanges();
+
+      const [ranges, skills] = selects(fixture);
+      expect(selects(fixture).length).toBe(2);
+      expect(ranges.textContent).toContain('Años de experiencia');
+      expect(skills.textContent).toContain('Tipo de habilidad');
+      triggerOf(ranges).click(); fixture.detectChanges();
+      expect(Array.from(ranges.querySelectorAll('.option')).map((o) => o.textContent?.trim()))
+        .toEqual(['Menos de 1 año', '1 a 3 años', '3 a 5 años', 'Más de 5 años']);
+      triggerOf(skills).click(); fixture.detectChanges();
+      expect(skills.querySelectorAll('.option').length).toBe(12);
+      expect(skills.textContent).toContain('Sin habilidades destacadas');
+      expect(root(fixture).querySelectorAll('input[type="checkbox"]:checked').length).toBe(0);
+      expect(clearButtons(fixture).length).toBe(0);
+    });
+
+    it('asks for page 0 with the selected values when a selection changes, sending them together', () => {
+      const fixture = open();
+      controller.expectOne(url).flush(page([profile('Carlos M.')], 1, 3));
+      fixture.detectChanges();
+      const [ranges, skills] = selects(fixture);
+      triggerOf(ranges).click(); fixture.detectChanges();
+
+      (ranges.querySelectorAll('input[type="checkbox"]')[2] as HTMLInputElement).click();
+      fixture.detectChanges();
+      const first = controller.expectOne(url);
+      expect(first.request.params.get('page')).toBe('0');
+      expect(first.request.params.get('experienceRanges')).toBe('THREE_TO_FIVE');
+      expect(first.request.params.has('skillTypes')).toBe(false);
+      first.flush(page([profile('Ana T.')]));
+      fixture.detectChanges();
+
+      triggerOf(skills).click(); fixture.detectChanges();
+      (skills.querySelectorAll('input[type="checkbox"]')[1] as HTMLInputElement).click();
+      fixture.detectChanges();
+      controller.expectOne(url).flush(page([]));
+      fixture.detectChanges();
+      (skills.querySelectorAll('input[type="checkbox"]')[7] as HTMLInputElement).click();
+      fixture.detectChanges();
+      const requests = controller.match(url);
+      expect(requests.length).toBe(1);
+      expect(requests[0].request.params.get('skillTypes')).toBe('CONSTRUCTION,BEAUTY');
+      expect(requests[0].request.params.get('experienceRanges')).toBe('THREE_TO_FIVE');
+      requests[0].flush(page([]));
+    });
+
+    it('disables the selectors while the request is in progress', () => {
+      const fixture = open();
+      fixture.detectChanges();
+
+      expect(selects(fixture).every((select) => triggerOf(select).disabled)).toBe(true);
+      controller.expectOne(url).flush(page([]));
+      fixture.detectChanges();
+      expect(selects(fixture).every((select) => !triggerOf(select).disabled)).toBe(true);
+    });
+
+    it('keeps the filters when changing page, order or text', () => {
+      const fixture = open();
+      controller.expectOne(url).flush(page([profile('Carlos M.')], 0, 3));
+      const component = fixture.componentInstance;
+      component.ranges = ['OVER_FIVE']; component.skills = ['SECURITY', 'EDUCATION'];
+
+      component.search(1);
+      const byPage = controller.expectOne(url);
+      expect(byPage.request.params.get('page')).toBe('1');
+      expect(byPage.request.params.get('experienceRanges')).toBe('OVER_FIVE');
+      expect(byPage.request.params.get('skillTypes')).toBe('SECURITY,EDUCATION');
+      byPage.flush(page([profile('Ana T.')], 1, 3));
+
+      component.q = 'guardia'; component.sort = 'updatedAt,asc';
+      component.search(0);
+      const byText = controller.expectOne(url);
+      expect(byText.request.params.get('q')).toBe('guardia');
+      expect(byText.request.params.get('sort')).toBe('updatedAt,asc');
+      expect(byText.request.params.get('skillTypes')).toBe('SECURITY,EDUCATION');
+      byText.flush(page([]));
+    });
+
+    it('clears the filters, going to page 0 without label parameters and keeping the text and the order', () => {
+      const fixture = open();
+      controller.expectOne(url).flush(page([profile('Carlos M.')], 0, 3));
+      const component = fixture.componentInstance;
+      component.q = 'obra'; component.sort = 'updatedAt,asc';
+      component.ranges = ['OVER_FIVE']; component.skills = ['CONSTRUCTION'];
+      fixture.detectChanges();
+
+      (clearButtons(fixture)[0] as HTMLButtonElement).click();
+
+      const request = controller.expectOne(url);
+      expect(request.request.params.get('page')).toBe('0');
+      expect(request.request.params.has('experienceRanges')).toBe(false);
+      expect(request.request.params.has('skillTypes')).toBe(false);
+      expect(request.request.params.get('q')).toBe('obra');
+      expect(request.request.params.get('sort')).toBe('updatedAt,asc');
+      expect(component.hasFilters).toBe(false);
+      request.flush(page([]));
+    });
+
+    it('shows the labels in Spanish on the card and nothing for the missing ones', () => {
+      const fixture = open();
+      controller.expectOne(url).flush(page([
+        { ...profile('Carlos M.'), experienceRange: 'OVER_FIVE', skillTypes: ['CONSTRUCTION', 'NONE'] },
+        profile('Ana T.'),
+      ]));
+      fixture.detectChanges();
+
+      const cards = Array.from(root(fixture).querySelectorAll('app-card.profile'));
+      expect(cards[0].querySelector('ul.labels')?.textContent).toContain('Más de 5 años');
+      expect(cards[0].querySelector('ul.labels')?.textContent).toContain('Construcción y obras');
+      expect(cards[0].querySelector('ul.labels')?.textContent).toContain('Sin habilidades destacadas');
+      expect(cards[1].querySelector('ul.labels')).toBeNull();
+    });
+
+    it('says there are no workers with those filters and offers to clear them, without an error', () => {
+      const fixture = open();
+      controller.expectOne(url).flush(page([profile('Carlos M.')]));
+      fixture.componentInstance.skills = ['EDUCATION'];
+      fixture.componentInstance.search(0);
+      controller.expectOne(url).flush(page([]));
+      fixture.detectChanges();
+
+      expect(root(fixture).textContent).toContain('No hay trabajadores con esos filtros');
+      expect(clearButtons(fixture).length).toBeGreaterThan(0);
+      expect(fixture.componentInstance.error()).toBeNull();
+    });
   });
 
   it('shows the error message, keeps the previous results and does not stay blocked', () => {

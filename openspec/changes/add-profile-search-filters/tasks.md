@@ -22,8 +22,8 @@
 
 ## 5. Frontend: filtros en la búsqueda de trabajadores
 
-- [ ] 5.1 Crear `core/profiles/profile-labels.ts` con las opciones y el texto en español de ambos enums, y ampliar `PublicProfile` y `ProfilesApiService.search` con `experienceRanges` y `skillTypes` (un solo parámetro separado por comas, solo si hay valores); verificar con `profiles-api.service.spec.ts` (sin filtros, un valor, varios valores) y una prueba que fije los valores y textos esperados
-- [ ] 5.2 Agregar a `profile-search-page` los dos `app-multi-select` separados, el botón «Limpiar filtros», las etiquetas en la tarjeta con `app-badge` y el mensaje de vacío con filtros; cada cambio pide la página 0 y los filtros se conservan al cambiar de página, de orden o de texto; verificar con `profile-search-page.component.spec.ts` (opciones, envío de parámetros, página 0 al cambiar, cambio de página con filtros, limpiar, etiquetas en tarjeta, vacío con filtros)
+- [x] 5.1 Crear `core/profiles/profile-labels.ts` con las opciones y el texto en español de ambos enums, y ampliar `PublicProfile` y `ProfilesApiService.search` con `experienceRanges` y `skillTypes` (un solo parámetro separado por comas, solo si hay valores); verificar con `profiles-api.service.spec.ts` (sin filtros, un valor, varios valores) y una prueba que fije los valores y textos esperados
+- [x] 5.2 Agregar a `profile-search-page` los dos `app-multi-select` separados, el botón «Limpiar filtros», las etiquetas en la tarjeta con `app-badge` y el mensaje de vacío con filtros; cada cambio pide la página 0 y los filtros se conservan al cambiar de página, de orden o de texto; verificar con `profile-search-page.component.spec.ts` (opciones, envío de parámetros, página 0 al cambiar, cambio de página con filtros, limpiar, etiquetas en tarjeta, vacío con filtros)
 
 ## 6. Frontend: etiquetas en el perfil laboral
 

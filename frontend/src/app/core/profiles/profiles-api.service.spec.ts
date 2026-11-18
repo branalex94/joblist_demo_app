@@ -36,6 +36,33 @@ describe('ProfilesApiService', () => {
     expect(result?.page.totalPages).toBe(1);
   });
 
+  it('does not send the label filters when they are missing or empty', () => {
+    service.search({ experienceRanges: [], skillTypes: [] }).subscribe();
+
+    const request = controller.expectOne(url);
+    expect(request.request.params.has('experienceRanges')).toBe(false);
+    expect(request.request.params.has('skillTypes')).toBe(false);
+    request.flush(apiOk({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } }));
+  });
+
+  it('sends one value as is', () => {
+    service.search({ experienceRanges: ['OVER_FIVE'], skillTypes: ['BEAUTY'] }).subscribe();
+
+    const request = controller.expectOne(url);
+    expect(request.request.params.get('experienceRanges')).toBe('OVER_FIVE');
+    expect(request.request.params.get('skillTypes')).toBe('BEAUTY');
+    request.flush(apiOk({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } }));
+  });
+
+  it('sends several values in a single comma separated parameter', () => {
+    service.search({ experienceRanges: ['THREE_TO_FIVE', 'OVER_FIVE'], skillTypes: ['FOOD_KITCHEN', 'BEAUTY'] }).subscribe();
+
+    const request = controller.expectOne(url);
+    expect(request.request.params.getAll('experienceRanges')).toEqual(['THREE_TO_FIVE,OVER_FIVE']);
+    expect(request.request.params.getAll('skillTypes')).toEqual(['FOOD_KITCHEN,BEAUTY']);
+    request.flush(apiOk({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } }));
+  });
+
   it('sends the trimmed text, the page and the requested order', () => {
     service.search({ q: ' soldador ', page: 2, sort: 'updatedAt,asc' }).subscribe();
 
