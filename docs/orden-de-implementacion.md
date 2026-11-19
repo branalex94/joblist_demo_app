@@ -19,7 +19,7 @@ Guía del orden natural en que conviene implementar los changes de OpenSpec de B
 | `add-password-recovery-ui` (#1) | ✅ Implementado y archivado (2026-11-18); sincronizó `user-auth` |
 | `add-logout-ui` (#2) | ✅ Implementado y archivado (2026-11-18); sincronizó `user-auth` |
 | `harden-admin-sessions` (#3) | ✅ Implementado y archivado (2026-11-19); sincronizó `user-auth`. Sesión de `ADMIN` y `MODERATOR` con 15 min de inactividad, 8 h de tope y token de acceso de 5 min; roles de `/api/admin/**` leídos de la cuenta; migración `V3`. **La Ola 1 está completa.** Quedó sin confirmar el recorrido visual en el navegador (redirección al login por sesión vencida) |
-| Los otros 26 | 📝 Solo tienen `proposal.md`, incluido `add-admin-mfa-totp` y `localize-domain-labels` (#30, Ola 7). **Siguiente: Ola 2** (`add-admin-company-verification-ui`) |
+| Los otros 27 | 📝 Solo tienen `proposal.md`, incluido `add-admin-mfa-totp`, `localize-domain-labels` (#30) y `add-ui-transitions` (#31), ambos de la Ola 7. **Siguiente: Ola 2** (`add-admin-company-verification-ui`) |
 
 Un change con solo `proposal.md` necesita `/opsx:propose <nombre>` (genera specs, diseño y tareas) antes de `/opsx:apply <nombre>`.
 
@@ -186,6 +186,7 @@ Pueden hacerse en cualquier momento después del hito A, según prioridad.
 | 28 | `add-admin-metrics` | Ninguna | Olas 3 y 4 (más datos) | Qué métricas son imprescindibles; si hay una versión pública; si se exporta a CSV |
 | 29 | `support-per-entity-deployment` | `bootstrap-platform-admin` ✅ | #23 (credenciales SMS por entidad), #9 (layout con marca), #24 (emisor y clave de MFA por entidad) | La marca se define por variables de entorno o desde la interfaz. **Adelántalo si ya hay una segunda entidad esperando** |
 | 30 | `localize-domain-labels` | Ninguna | `add-admin-company-verification-ui` (#4) | Alcance de la primera entrega (roles y estado de cuenta en `/admin/users`; reportes y estado de oferta propia); textos exactos y cómo mostrar varios roles |
+| 31 | `add-ui-transitions` | Ninguna | `add-admin-company-verification-ui` (#4) | Mecanismo (CSS o módulo de animaciones de Angular); alcance de la primera entrega; duraciones y curvas; cómo probarlo sin specs lentos |
 
 ---
 
