@@ -202,7 +202,7 @@ class ErrorEndpointsContractTest extends ApiContractIntegrationTest {
 
     @Test
     void unknownCategoryWhenPublishingIs400() throws Exception {
-        String token = tokenOf(verifiedAccount());
+        String token = tokenOf(employerAccount());
 
         expectError(json(post("/api/offers"), token, """
                 {"type":"JOB","categoryId":999999,"title":"Auxiliar","description":"Descripción",
@@ -212,7 +212,7 @@ class ErrorEndpointsContractTest extends ApiContractIntegrationTest {
 
     @Test
     void editingSomeoneElsesOrMissingOfferIs404() throws Exception {
-        String token = tokenOf(verifiedAccount());
+        String token = tokenOf(employerAccount());
 
         expectError(json(patch("/api/offers/999999999"), token, """
                 {"type":"JOB","categoryId":1,"title":"Auxiliar","description":"Descripción",

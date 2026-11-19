@@ -147,6 +147,7 @@ public class UserAccount {
     public Instant getTermsAcceptedAt() { return termsAcceptedAt; }
     public Instant getSuspendedUntil() { return suspendedUntil; }
     public String getSuspensionReason() { return suspensionReason; }
+    public boolean isEmployer() { return roles.contains(AccountRole.EMPLOYER); }
     public boolean canPublishOffers() {
         return status == AccountStatus.ACTIVE && phoneVerified && termsAcceptedAt != null
                 && fullName != null && !fullName.isBlank() && phone != null && !phone.isBlank();

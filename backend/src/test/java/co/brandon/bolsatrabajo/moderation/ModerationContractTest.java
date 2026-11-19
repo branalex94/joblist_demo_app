@@ -22,7 +22,7 @@ class ModerationContractTest extends ApiContractIntegrationTest {
         long categoryId = dataOf(json(post("/api/admin/categories"), admin, """
                 {"name":"Categoría moderación %d"}""".formatted(System.nanoTime() % 1_000_000))).get("id").asLong();
         categoryIds.add(categoryId);
-        String phone = verifiedAccount();
+        String phone = employerAccount();
         String owner = tokenOf(phone);
         long offerId = dataOf(json(post("/api/offers"), owner, """
                 {"type":"JOB","categoryId":%d,"title":"Oferta moderada","description":"Descripción",

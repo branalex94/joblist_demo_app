@@ -152,13 +152,34 @@ Assert-Status 'Administrador crea categoría' $category 201
 $categoryId = $category.Body.id
 
 Write-Host "`n== Publicación y revisión de ofertas" -ForegroundColor Cyan
+$serviceBody = @{
+    type = 'SERVICE'; categoryId = $categoryId; title = "Plomería E2E $runId"
+    description = 'Reparaciones del hogar.'; responsibilities = 'Instalación y arreglo de tuberías.'
+    municipality = 'Puerto Asis'
+}
+Assert-Status 'Cuenta común publica un servicio' (Invoke-Api POST '/offers' $serviceBody $worker.accessToken) 201
+$unverifiedJob = Invoke-Api POST '/offers' ($serviceBody.Clone() | ForEach-Object { $_.type = 'JOB'; $_ }) $company.accessToken
+Assert-Status 'Cuenta sin empresa verificada no publica empleos' $unverifiedJob 403
+Assert-True 'El error indica verificar la empresa' ($unverifiedJob.Code -eq 'VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB' -and $null -eq $unverifiedJob.Envelope.data)
+
+$verification = Invoke-Api POST '/me/company-verification' @{ companyName = "Comercial E2E $runId"; taxId = "900$runId"; checkDigit = '7' } $company.accessToken
+Assert-Status 'Empresa solicita verificación' $verification 201
+$pendingVerifications = Invoke-Api GET '/admin/company-verifications/pending' -Token $admin.accessToken
+$verificationId = @($pendingVerifications.Body.content | Where-Object { $_.id -eq $verification.Body.id })[0].id
+Assert-True 'Solicitud aparece en la cola administrativa' ($null -ne $verificationId)
+Assert-True 'La cola muestra el nombre del solicitante' (-not [string]::IsNullOrWhiteSpace(@($pendingVerifications.Body.content | Where-Object { $_.id -eq $verificationId })[0].requesterName))
+Assert-Status 'Administrador aprueba la empresa' (Invoke-Api PATCH "/admin/company-verifications/$verificationId" @{ approved = $true; reason = 'NIT consultado' } $admin.accessToken) 200
+$companyRefreshed = Invoke-Api POST '/auth/refresh' @{ refreshToken = $company.refreshToken }
+Assert-Status 'Empresa renueva su sesión con el nuevo rol' $companyRefreshed 200
+$company = $companyRefreshed.Body
+
 $offerBody = @{
     type = 'JOB'; categoryId = $categoryId; title = "Auxiliar de bodega E2E $runId"
     description = 'Apoyo en inventario y despacho.'; responsibilities = 'Recibir y organizar mercancia.'
     municipality = 'Puerto Asis'; salaryMin = 1300000; salaryMax = 1600000; address = 'Barrio Centro'
 }
 $offer = Invoke-Api POST '/offers' $offerBody $company.accessToken
-Assert-Status 'Cuenta habilitada publica oferta' $offer 201
+Assert-Status 'Empresa verificada publica un empleo' $offer 201
 $offerId = $offer.Body.id
 Assert-True 'Oferta nueva queda pendiente de revisión' ($offer.Body.status -eq 'PENDING_REVIEW') "estado: $($offer.Body.status)"
 Assert-Status 'Oferta pendiente no es visible públicamente' (Invoke-Api GET "/offers/$offerId") 404
@@ -181,20 +202,10 @@ Assert-Status 'Postulación duplicada es rechazada' $duplicate 409
 Assert-True 'El error trae el sobre con el code estable' ($duplicate.Code -eq 'ALREADY_APPLIED' -and $null -eq $duplicate.Envelope.data -and $null -ne $duplicate.Envelope.msg)
 $received = Invoke-Api GET "/offers/$offerId/applications" -Token $company.accessToken
 Assert-Status 'Empresa titular ve sus postulaciones' $received 200
-Assert-True 'Listado de postulaciones sin teléfono y sin contacto habilitado' (-not ($received.Raw -match [regex]::Escape($workerPhone)) -and -not @($received.Body.content)[0].contactAvailable)
-Assert-Status 'Empresa no verificada no obtiene el teléfono' (Invoke-Api GET "/applications/$applicationId/contact" -Token $company.accessToken) 403
+Assert-True 'Listado de postulaciones sin teléfono y con contacto habilitado para la empresa verificada' (-not ($received.Raw -match [regex]::Escape($workerPhone)) -and @($received.Body.content)[0].contactAvailable)
+Assert-Status 'Cuenta sin empresa verificada no obtiene el teléfono' (Invoke-Api GET "/applications/$applicationId/contact" -Token $other.accessToken) 403
 Assert-Status 'Tercero no ve postulaciones de la oferta ajena' (Invoke-Api GET "/offers/$offerId/applications" -Token $other.accessToken) 403, 404
 
-$verification = Invoke-Api POST '/me/company-verification' @{ companyName = "Comercial E2E $runId"; taxId = "900$runId"; checkDigit = '7' } $company.accessToken
-Assert-Status 'Empresa solicita verificación' $verification 201
-$pendingVerifications = Invoke-Api GET '/admin/company-verifications/pending' -Token $admin.accessToken
-$verificationId = @($pendingVerifications.Body.content | Where-Object { $_.id -eq $verification.Body.id })[0].id
-Assert-True 'Solicitud aparece en la cola administrativa' ($null -ne $verificationId)
-Assert-True 'La cola muestra el nombre del solicitante' (-not [string]::IsNullOrWhiteSpace(@($pendingVerifications.Body.content | Where-Object { $_.id -eq $verificationId })[0].requesterName))
-Assert-Status 'Administrador aprueba la empresa' (Invoke-Api PATCH "/admin/company-verifications/$verificationId" @{ approved = $true; reason = 'NIT consultado' } $admin.accessToken) 200
-$companyRefreshed = Invoke-Api POST '/auth/refresh' @{ refreshToken = $company.refreshToken }
-Assert-Status 'Empresa renueva su sesión con el nuevo rol' $companyRefreshed 200
-$company = $companyRefreshed.Body
 $contact = Invoke-Api GET "/applications/$applicationId/contact" -Token $company.accessToken
 Assert-Status 'Empresa verificada titular obtiene el teléfono' $contact 200
 Assert-True 'El teléfono revelado es el del postulante' ($contact.Body.phone -eq $workerPhone) "obtenido: $($contact.Body.phone)"

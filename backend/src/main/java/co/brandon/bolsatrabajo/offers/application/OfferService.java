@@ -44,6 +44,7 @@ public class OfferService {
         if (!author.canPublishOffers()) {
             throw new ApiException(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_PUBLISH);
         }
+        requireEmployerForJob(author, request.type());
         OfferCategory category = findActiveCategory(request.categoryId());
         validateSalaryRange(request);
         Instant now = clock.instant();
@@ -52,11 +53,18 @@ public class OfferService {
                 request.salaryMin(), request.salaryMax(), normalize(request.address()), now)));
     }
 
+    private static void requireEmployerForJob(UserAccount author, OfferType type) {
+        if (type == OfferType.JOB && !author.isEmployer()) {
+            throw new ApiException(ErrorCode.VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB);
+        }
+    }
+
     @Transactional
     public OfferResponse update(String subject, long offerId, OfferRequest request) {
         UserAccount author = findAccount(subject);
         JobOffer offer = offers.findByIdAndAuthor_Id(offerId, author.getId())
                 .orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND));
+        requireEmployerForJob(author, request.type());
         if (offer.getStatus() != OfferStatus.PENDING_REVIEW && offer.getStatus() != OfferStatus.ACTIVE
                 && offer.getStatus() != OfferStatus.INACTIVE) {
             throw new ApiException(ErrorCode.OFFER_NOT_EDITABLE);

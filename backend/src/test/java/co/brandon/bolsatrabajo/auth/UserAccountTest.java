@@ -6,6 +6,7 @@ import java.time.Instant;
 
 import org.junit.jupiter.api.Test;
 
+import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 
@@ -24,6 +25,19 @@ class UserAccountTest {
         assertThat(account.isPhoneVerified()).isTrue();
         assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIVE);
         assertThat(account.getUpdatedAt()).isEqualTo(created.plusSeconds(120));
+    }
+
+    @Test
+    void onlyAnAccountWithTheEmployerRoleIsAnEmployer() {
+        Instant now = Instant.parse("2026-10-20T12:00:00Z");
+        UserAccount account = new UserAccount("Ana Torres", "+573001234567", "hash", now);
+        assertThat(account.isEmployer()).isFalse();
+
+        account.grantRole(AccountRole.EMPLOYER, now);
+        assertThat(account.isEmployer()).isTrue();
+
+        account.revokeRole(AccountRole.EMPLOYER, now);
+        assertThat(account.isEmployer()).isFalse();
     }
 
     @Test

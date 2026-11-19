@@ -22,7 +22,7 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
         long categoryId = dataOf(json(post("/api/admin/categories"), admin, """
                 {"name":"Categoría postulación %d"}""".formatted(System.nanoTime() % 1_000_000))).get("id").asLong();
         categoryIds.add(categoryId);
-        String employerPhone = verifiedAccount();
+        String employerPhone = employerAccount();
         String employer = tokenOf(employerPhone);
         long offerId = dataOf(json(post("/api/offers"), employer, """
                 {"type":"JOB","categoryId":%d,"title":"Oferta de postulación","description":"Descripción",

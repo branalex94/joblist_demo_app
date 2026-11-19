@@ -38,7 +38,7 @@ class OfferSearchIntegrationTest extends ApiContractIntegrationTest {
     void catalogue() throws Exception {
         marker = "mk" + SEQUENCE.incrementAndGet() + System.nanoTime() % 100_000;
         admin = adminToken();
-        author = tokenOf(verifiedAccount());
+        author = tokenOf(employerAccount());
         carpentry = newCategory("Carpintería");
         cooking = newCategory("Cocina");
     }

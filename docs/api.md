@@ -39,8 +39,8 @@ Los valores de las cuentas privilegiadas se configuran con `SECURITY_SESSION_PRI
 | GET | `/categories` | Público | Categorías activas; paginado (pide `size=100` para traerlas todas) |
 | GET | `/offers?q=&categoryId=&type=&municipality=&page=&size=` | Público | Buscar ofertas activas, paginadas |
 | GET | `/offers/{offerId}` | Público | Detalle de oferta activa |
-| POST | `/offers` | Cuenta activa con teléfono verificado | Crear oferta pendiente de revisión; responde `201` con la oferta |
-| PATCH | `/offers/{offerId}` | Titular | Editar oferta propia; responde `200` con la oferta actualizada |
+| POST | `/offers` | Cuenta activa con teléfono verificado; `type` `JOB` exige además el rol `EMPLOYER` (empresa verificada) | Crear oferta pendiente de revisión; responde `201` con la oferta. `JOB` sin el rol es `403` `VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB`; `SERVICE` no lo exige |
+| PATCH | `/offers/{offerId}` | Titular; si el `type` solicitado es `JOB`, además el rol `EMPLOYER` | Editar oferta propia; responde `200` con la oferta actualizada. Un `type` `JOB` sin el rol es `403` `VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB` (cerrar la oferta no lo exige) |
 | POST | `/offers/{offerId}/close` | Titular | Cerrar oferta propia; responde `200` con la oferta cerrada |
 | GET | `/offers/mine` | Cuenta activa | Consultar ofertas propias; paginado, de la más reciente a la más antigua |
 | GET | `/profiles?q=&experienceRanges=&skillTypes=&page=&size=&sort=` | Cuenta autenticada | Buscar perfiles laborales públicos; paginado; filtros por etiqueta en [Etiquetas del perfil laboral](#etiquetas-del-perfil-laboral). Cada elemento trae `fullName` recortado (primer nombre e inicial de la segunda palabra, p. ej. `Carlos M.`), `skills`, `experience`, `bio`, `experienceRange`, `skillTypes` y `updatedAt`; sin id, teléfono ni otro dato de contacto, que solo se comparte al postularse |
@@ -239,6 +239,7 @@ Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si es
 | `OFFER_NOT_EDITABLE` | 409 | La oferta ya no se puede editar. |
 | `OFFER_STATE_INVALID` | 409 | El estado actual de la oferta no permite esta acción. |
 | `ACCOUNT_NOT_ELIGIBLE_TO_PUBLISH` | 403 | Necesitas una cuenta activa, con teléfono verificado y términos aceptados para publicar. |
+| `VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB` | 403 | Para publicar ofertas de empleo verifica tu empresa con NIT o RUT. |
 | `SALARY_RANGE_INVALID` | 400 | El salario mínimo no puede superar al máximo. |
 | `CATEGORY_NOT_FOUND` | 404 | La categoría no existe. |
 | `CATEGORY_ALREADY_EXISTS` | 409 | Ya existe una categoría con ese nombre. |

@@ -133,6 +133,14 @@ public abstract class ApiContractIntegrationTest extends PostgresIntegrationTest
         return phone;
     }
 
+    /** Cuenta verificada con el rol EMPLOYER vigente, como la deja la aprobación de la verificación de empresa. */
+    protected String employerAccount() throws Exception {
+        String phone = verifiedAccount();
+        jdbc.update("insert into account_roles (account_id, role) select id, 'EMPLOYER' from user_accounts where phone = ?",
+                phone);
+        return phone;
+    }
+
     protected String tokenOf(String phone) throws Exception {
         return login(phone).get("accessToken").asString();
     }

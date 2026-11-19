@@ -46,7 +46,7 @@ class OffersContractTest extends ApiContractIntegrationTest {
     @Test
     void creatingAnOfferIs201WithTheCreatedOffer() throws Exception {
         String admin = adminToken();
-        String token = tokenOf(verifiedAccount());
+        String token = tokenOf(employerAccount());
 
         expectOk(json(post("/api/offers"), token, offerBody(newCategory(admin), "Auxiliar de bodega")), 201,
                 "/api/offers")
@@ -57,9 +57,35 @@ class OffersContractTest extends ApiContractIntegrationTest {
     }
 
     @Test
-    void creationAndOwnListingReturnTheSameFields() throws Exception {
+    void aServiceOfferFromAnOrdinaryAccountIs201() throws Exception {
         String admin = adminToken();
         String token = tokenOf(verifiedAccount());
+        String body = offerBody(newCategory(admin), "Plomería").replace("\"JOB\"", "\"SERVICE\"");
+
+        expectOk(json(post("/api/offers"), token, body), 201, "/api/offers")
+                .andExpect(jsonPath("$.data.type").value("SERVICE"))
+                .andExpect(jsonPath("$.data.status").value("PENDING_REVIEW"));
+    }
+
+    @Test
+    void aJobOfferWithoutTheEmployerRoleIs403OnCreateAndUpdate() throws Exception {
+        String admin = adminToken();
+        long categoryId = newCategory(admin);
+        String token = tokenOf(verifiedAccount());
+        String service = offerBody(categoryId, "Plomería").replace("\"JOB\"", "\"SERVICE\"");
+        long serviceId = dataOf(json(post("/api/offers"), token, service)).get("id").asLong();
+
+        expectError(json(post("/api/offers"), token, offerBody(categoryId, "Auxiliar")), 403,
+                "VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB", "/api/offers");
+        String path = "/api/offers/" + serviceId;
+        expectError(json(patch(path), token, offerBody(categoryId, "Auxiliar")), 403,
+                "VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB", path);
+    }
+
+    @Test
+    void creationAndOwnListingReturnTheSameFields() throws Exception {
+        String admin = adminToken();
+        String token = tokenOf(employerAccount());
         JsonNode created = publish(token, newCategory(admin), "Mensajero");
 
         JsonNode listed = dataOf(send(get("/api/offers/mine"), token)).get("content").get(0);
@@ -71,7 +97,7 @@ class OffersContractTest extends ApiContractIntegrationTest {
     @Test
     void anInvalidOfferIs400WithFieldDetailsAndABadSalaryRangeIs400() throws Exception {
         String admin = adminToken();
-        String token = tokenOf(verifiedAccount());
+        String token = tokenOf(employerAccount());
 
         expectError(json(post("/api/offers"), token, "{}"), 400, "VALIDATION_FAILED", "/api/offers")
                 .andExpect(jsonPath("$.details[?(@.field=='title')].code").value("NOT_BLANK"));
@@ -82,7 +108,7 @@ class OffersContractTest extends ApiContractIntegrationTest {
     @Test
     void anActiveOfferIsReadableInPublicAndANonexistentOneIs404() throws Exception {
         String admin = adminToken();
-        JsonNode offer = publish(tokenOf(verifiedAccount()), newCategory(admin), "Cocinero");
+        JsonNode offer = publish(tokenOf(employerAccount()), newCategory(admin), "Cocinero");
         approve(admin, offer.get("id").asLong());
         String path = "/api/offers/" + offer.get("id").asLong();
 
@@ -95,21 +121,21 @@ class OffersContractTest extends ApiContractIntegrationTest {
     @Test
     void updatingReturnsTheOfferAndAnotherAccountGets404() throws Exception {
         String admin = adminToken();
-        String owner = tokenOf(verifiedAccount());
+        String owner = tokenOf(employerAccount());
         long categoryId = newCategory(admin);
         long offerId = publish(owner, categoryId, "Vendedor").get("id").asLong();
         String path = "/api/offers/" + offerId;
 
         expectOk(json(patch(path), owner, offerBody(categoryId, "Vendedor senior")), 200, path)
                 .andExpect(jsonPath("$.data.title").value("Vendedor senior"));
-        expectError(json(patch(path), tokenOf(verifiedAccount()), offerBody(categoryId, "Ajeno")), 404,
+        expectError(json(patch(path), tokenOf(employerAccount()), offerBody(categoryId, "Ajeno")), 404,
                 "OFFER_NOT_FOUND", path);
     }
 
     @Test
     void closingReturnsTheClosedOfferAndClosingAgainIs409() throws Exception {
         String admin = adminToken();
-        String owner = tokenOf(verifiedAccount());
+        String owner = tokenOf(employerAccount());
         long offerId = publish(owner, newCategory(admin), "Panadero").get("id").asLong();
         approve(admin, offerId);
         String path = "/api/offers/" + offerId + "/close";
@@ -121,7 +147,7 @@ class OffersContractTest extends ApiContractIntegrationTest {
     @Test
     void publicSearchIsAPaginatedCollectionWithoutSpringInternals() throws Exception {
         String admin = adminToken();
-        JsonNode offer = publish(tokenOf(verifiedAccount()), newCategory(admin), "Soldador contrato");
+        JsonNode offer = publish(tokenOf(employerAccount()), newCategory(admin), "Soldador contrato");
         approve(admin, offer.get("id").asLong());
 
         expectOk(send(get("/api/offers?size=5&q=Soldador contrato"), null), 200, "/api/offers")
@@ -149,7 +175,7 @@ class OffersContractTest extends ApiContractIntegrationTest {
     @Test
     void ownOffersArePaginatedNewestFirst() throws Exception {
         String admin = adminToken();
-        String owner = tokenOf(verifiedAccount());
+        String owner = tokenOf(employerAccount());
         long categoryId = newCategory(admin);
         long first = publish(owner, categoryId, "Primera").get("id").asLong();
         long second = publish(owner, categoryId, "Segunda").get("id").asLong();
@@ -170,7 +196,7 @@ class OffersContractTest extends ApiContractIntegrationTest {
     @Test
     void pendingReviewIsPaginatedAndReviewReturnsTheOffer() throws Exception {
         String admin = adminToken();
-        long offerId = publish(tokenOf(verifiedAccount()), newCategory(admin), "Revisar").get("id").asLong();
+        long offerId = publish(tokenOf(employerAccount()), newCategory(admin), "Revisar").get("id").asLong();
 
         expectOk(send(get("/api/admin/offers/pending?size=100"), admin), 200, "/api/admin/offers/pending")
                 .andExpect(jsonPath("$.data.content[?(@.id==" + offerId + ")].status").value("PENDING_REVIEW"))
@@ -189,13 +215,13 @@ class OffersContractTest extends ApiContractIntegrationTest {
     @Test
     void reviewingWithoutAReasonOrAMissingOfferFails() throws Exception {
         String admin = adminToken();
-        long offerId = publish(tokenOf(verifiedAccount()), newCategory(admin), "Sin motivo").get("id").asLong();
+        long offerId = publish(tokenOf(employerAccount()), newCategory(admin), "Sin motivo").get("id").asLong();
 
         expectError(json(patch("/api/admin/offers/" + offerId + "/review"), admin, """
                 {"approved":true}"""), 400, "REASON_REQUIRED", "/api/admin/offers/" + offerId + "/review");
         expectError(json(patch("/api/admin/offers/999999999/review"), admin, """
                 {"approved":true,"reason":"x"}"""), 404, "OFFER_NOT_FOUND", "/api/admin/offers/999999999/review");
-        expectError(send(get("/api/admin/offers/pending"), tokenOf(verifiedAccount())), 403, "ACCESS_DENIED",
+        expectError(send(get("/api/admin/offers/pending"), tokenOf(employerAccount())), 403, "ACCESS_DENIED",
                 "/api/admin/offers/pending");
     }
 
@@ -251,7 +277,7 @@ class OffersContractTest extends ApiContractIntegrationTest {
         expectOk(send(get("/api/admin/categories?size=2"), adminToken()), 200, "/api/admin/categories")
                 .andExpect(jsonPath("$.data.content").isArray())
                 .andExpect(jsonPath("$.data.page.size").value(2));
-        expectError(send(get("/api/admin/categories"), tokenOf(verifiedAccount())), 403, "ACCESS_DENIED",
+        expectError(send(get("/api/admin/categories"), tokenOf(employerAccount())), 403, "ACCESS_DENIED",
                 "/api/admin/categories");
     }
 }

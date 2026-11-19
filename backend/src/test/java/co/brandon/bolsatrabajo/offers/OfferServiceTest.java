@@ -26,6 +26,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
+import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import co.brandon.bolsatrabajo.offers.application.OfferService;
@@ -54,7 +55,7 @@ class OfferServiceTest {
 
     @Test
     void createsOfferForEligibleAuthorInPendingReview() {
-        UserAccount author = activeAccount(42L);
+        UserAccount author = employerAccount(42L);
         OfferCategory category = category(7L);
         when(accounts.findById(42L)).thenReturn(Optional.of(author));
         when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.of(category));
@@ -75,7 +76,7 @@ class OfferServiceTest {
 
     @Test
     void editedActiveOfferReturnsToReviewAndOnlyOwnerCanEditOrClose() {
-        UserAccount author = activeAccount(42L);
+        UserAccount author = employerAccount(42L);
         JobOffer activeOffer = new JobOffer(author, category(7L), OfferType.JOB, "Auxiliar",
                 "Descripción", "Responsabilidades", "Puerto Asís", null, null, null, NOW);
         activeOffer.activate(NOW);
@@ -91,6 +92,57 @@ class OfferServiceTest {
         when(offers.findByIdAndAuthor_Id(88L, 42L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.close("42", 88L))
                 .satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_NOT_FOUND));
+    }
+
+    @Test
+    void serviceOffersNeedOnlyTheGeneralRequirementsWhileJobOffersNeedTheEmployerRole() {
+        UserAccount author = activeAccount(42L);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.of(category(7L)));
+        when(offers.save(any(JobOffer.class))).thenAnswer(invocation -> {
+            JobOffer saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 90L);
+            return saved;
+        });
+
+        assertThat(service.create("42", request(OfferType.SERVICE, "Plomería", null, null)).type())
+                .isEqualTo(OfferType.SERVICE);
+        assertThatThrownBy(() -> service.create("42", request("Auxiliar", null, null)))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB));
+        verify(offers, org.mockito.Mockito.times(1)).save(any());
+    }
+
+    @Test
+    void ineligibleAccountGetsTheGeneralErrorBeforeTheEmployerOne() {
+        UserAccount pending = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
+        when(accounts.findById(42L)).thenReturn(Optional.of(pending));
+
+        assertThatThrownBy(() -> service.create("42", request("Auxiliar", null, null)))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_PUBLISH));
+    }
+
+    @Test
+    void authorWithoutTheEmployerRoleCannotEditToOrKeepAJobOfferButCanCloseIt() {
+        UserAccount author = activeAccount(42L);
+        JobOffer offer = new JobOffer(author, category(7L), OfferType.SERVICE, "Plomería",
+                "Descripción", "Servicios", "Puerto Asís", null, null, null, NOW);
+        offer.activate(NOW);
+        ReflectionTestUtils.setField(offer, "id", 88L);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(offers.findByIdAndAuthor_Id(88L, 42L)).thenReturn(Optional.of(offer));
+
+        assertThatThrownBy(() -> service.update("42", 88L, request("Auxiliar", null, null)))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB));
+        assertThat(offer.getType()).isEqualTo(OfferType.SERVICE);
+
+        JobOffer job = new JobOffer(author, category(7L), OfferType.JOB, "Auxiliar",
+                "Descripción", "Responsabilidades", "Puerto Asís", null, null, null, NOW);
+        job.activate(NOW);
+        ReflectionTestUtils.setField(job, "id", 89L);
+        when(offers.findByIdAndAuthor_Id(89L, 42L)).thenReturn(Optional.of(job));
+        assertThatThrownBy(() -> service.update("42", 89L, request("Auxiliar nuevo", null, null)))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB));
+        assertThat(service.close("42", 89L).status()).isEqualTo(OfferStatus.CLOSED);
     }
 
     @Test
@@ -115,7 +167,7 @@ class OfferServiceTest {
                 .satisfies(ApiErrorAssertions.code(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_PUBLISH));
         verify(offers, never()).save(any());
 
-        UserAccount active = activeAccount(42L);
+        UserAccount active = employerAccount(42L);
         when(accounts.findById(42L)).thenReturn(Optional.of(active));
         when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.create("42", request("Auxiliar", null, null)))
@@ -193,8 +245,18 @@ class OfferServiceTest {
     }
 
     private static OfferRequest request(String title, BigDecimal minimum, BigDecimal maximum) {
-        return new OfferRequest(OfferType.JOB, 7L, title, "Descripción de la oferta", "Atender clientes",
+        return request(OfferType.JOB, title, minimum, maximum);
+    }
+
+    private static OfferRequest request(OfferType type, String title, BigDecimal minimum, BigDecimal maximum) {
+        return new OfferRequest(type, 7L, title, "Descripción de la oferta", "Atender clientes",
                 "Puerto Asís", minimum, maximum, null);
+    }
+
+    private static UserAccount employerAccount(long id) {
+        UserAccount account = activeAccount(id);
+        account.grantRole(AccountRole.EMPLOYER, NOW);
+        return account;
     }
 
     private static UserAccount activeAccount(long id) {
