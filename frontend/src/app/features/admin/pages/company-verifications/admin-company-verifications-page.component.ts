@@ -21,6 +21,8 @@ export class AdminCompanyVerificationsPageComponent implements OnInit {
   readonly message = signal('');
   readonly loading = signal(true);
   readonly reviewingId = signal<number | null>(null);
+  /** Solicitud a la que se intentó rechazar sin motivo: su campo se marca como inválido con un aviso junto a él. */
+  readonly reasonMissingId = signal<number | null>(null);
 
   ngOnInit(): void {
     this.load();
@@ -44,16 +46,20 @@ export class AdminCompanyVerificationsPageComponent implements OnInit {
 
   setReason(id: number, value: string): void {
     this.reasons.update((current) => ({ ...current, [id]: value }));
+    if (this.reasonMissingId() === id) this.reasonMissingId.set(null);
   }
 
   review(request: CompanyVerificationResponse, approved: boolean): void {
     if (this.reviewingId() !== null) return;
     const reason = this.reasonOf(request.id).trim();
     if (!approved && !reason) {
-      this.message.set('Escribe el motivo del rechazo.');
+      this.message.set('');
+      this.reasonMissingId.set(request.id);
+      document.getElementById('reason-' + request.id)?.focus();
       return;
     }
 
+    this.reasonMissingId.set(null);
     this.reviewingId.set(request.id);
     this.message.set('');
     this.api.reviewCompanyVerification(request.id, approved, reason || undefined).subscribe({

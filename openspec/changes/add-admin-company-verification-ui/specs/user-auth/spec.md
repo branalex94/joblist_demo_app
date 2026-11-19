@@ -26,7 +26,7 @@ La respuesta de una solicitud de verificación de empresa SHALL incluir `request
 - **THEN** responde `400` con `code` `INVALID_PARAMETER` y `data` `null`
 
 ### Requirement: Revisión de verificación de empresa en la interfaz
-La interfaz SHALL ofrecer la página `/admin/company-verifications`, accesible solo a cuentas administrativas, con las solicitudes pendientes de la más antigua a la más reciente. Cada solicitud SHALL mostrar empresa, NIT, nombre del solicitante y fecha de solicitud, y SHALL permitir aprobar o rechazar. El motivo SHALL ser opcional al aprobar y obligatorio al rechazar.
+La interfaz SHALL indicar en cada solicitud que el motivo es opcional al aprobar y obligatorio al rechazar. La interfaz SHALL ofrecer la página `/admin/company-verifications`, accesible solo a cuentas administrativas, con las solicitudes pendientes de la más antigua a la más reciente. Cada solicitud SHALL mostrar empresa, NIT, nombre del solicitante y fecha de solicitud, y SHALL permitir aprobar o rechazar. El motivo SHALL ser opcional al aprobar y obligatorio al rechazar.
 
 #### Scenario: Listado de pendientes
 - **WHEN** un moderador o administrador abre `/admin/company-verifications`
@@ -50,7 +50,7 @@ La interfaz SHALL ofrecer la página `/admin/company-verifications`, accesible s
 
 #### Scenario: Rechazar sin motivo
 - **WHEN** la persona intenta rechazar una solicitud con el motivo vacío o solo espacios
-- **THEN** la interfaz no envía la solicitud y pide escribir el motivo del rechazo
+- **THEN** la interfaz no envía la solicitud, marca como inválido el campo de motivo de esa solicitud, muestra junto a él el aviso «Escribe el motivo del rechazo.» y le da el foco; el aviso desaparece cuando la persona escribe un motivo
 
 #### Scenario: Rechazo sin motivo rechazado por el servidor
 - **WHEN** `PATCH /api/admin/company-verifications/{id}` recibe `approved` `false` sin motivo

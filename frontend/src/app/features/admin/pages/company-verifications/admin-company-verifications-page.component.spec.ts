@@ -98,8 +98,41 @@ describe('AdminCompanyVerificationsPageComponent', () => {
     page.review(request(1), false);
 
     controller.expectNone(`${BASE}/1`);
-    expect(page.message()).toBe('Escribe el motivo del rechazo.');
+    expect(page.reasonMissingId()).toBe(1);
     expect(page.requests().length).toBe(1);
+  });
+
+  it('marks the reason field as required with a notice next to it when rejecting without a reason', () => {
+    const fixture = open([request(1), request(2)]);
+    const page = fixture.componentInstance;
+    const root = fixture.nativeElement as HTMLElement;
+
+    page.review(request(2), false);
+    fixture.detectChanges();
+
+    const fields = root.querySelectorAll<HTMLTextAreaElement>('textarea');
+    expect(fields[1].classList).toContain('invalid');
+    expect(fields[1].getAttribute('aria-invalid')).toBe('true');
+    expect(fields[0].classList).not.toContain('invalid');
+    const notice = root.querySelector('.field-error');
+    expect(notice?.textContent).toContain('Escribe el motivo del rechazo.');
+    expect(notice?.closest('article')?.textContent).toContain('Solicitante 2');
+    expect(root.querySelectorAll('.field-error').length).toBe(1);
+
+    page.setReason(2, 'NIT no coincide');
+    fixture.detectChanges();
+    expect(root.querySelector('.field-error')).toBeNull();
+    expect(fields[1].classList).not.toContain('invalid');
+  });
+
+  it('does not require a reason to approve', () => {
+    const fixture = open([request(1)]);
+
+    fixture.componentInstance.review(request(1), true);
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('.field-error')).toBeNull();
+    controller.expectOne(`${BASE}/1`).flush(apiOk({ ...request(1), status: 'VERIFIED' }));
   });
 
   it('does not send a second decision while one is in progress', () => {

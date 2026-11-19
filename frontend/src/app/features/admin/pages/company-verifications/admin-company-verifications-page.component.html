@@ -24,9 +24,14 @@
           <p>Solicitante: {{ request.requesterName }}</p>
         </div>
         <div class="decision">
-          <label>Motivo (obligatorio al rechazar)
-            <textarea rows="2" [value]="reasonOf(request.id)" (input)="setReason(request.id, $any($event.target).value)"
+          <label>Motivo <span class="hint">(opcional al aprobar, obligatorio al rechazar)</span>
+            <textarea rows="2" [id]="'reason-' + request.id" [class.invalid]="reasonMissingId() === request.id"
+              [attr.aria-invalid]="reasonMissingId() === request.id" [attr.aria-describedby]="reasonMissingId() === request.id ? 'reason-error-' + request.id : null"
+              [value]="reasonOf(request.id)" (input)="setReason(request.id, $any($event.target).value)"
               [disabled]="loading() || reviewingId() !== null"></textarea>
+            @if (reasonMissingId() === request.id) {
+              <span class="field-error" role="alert" [id]="'reason-error-' + request.id">Escribe el motivo del rechazo.</span>
+            }
           </label>
           <div class="actions">
             <button [disabled]="loading() || reviewingId() !== null" (click)="review(request, true)">
