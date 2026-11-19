@@ -21,6 +21,7 @@ import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.CompanyVerificationStatus;
 import co.brandon.bolsatrabajo.auth.persistence.CompanyVerificationRepository;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
+import co.brandon.bolsatrabajo.contact.WhatsAppLinkBuilder;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import co.brandon.bolsatrabajo.offers.domain.JobOffer;
 import co.brandon.bolsatrabajo.offers.domain.OfferStatus;
@@ -32,10 +33,12 @@ public class JobApplicationService {
     private final UserAccountRepository accounts;
     private final JobOfferRepository offers;
     private final CompanyVerificationRepository companyVerifications;
+    private final WhatsAppLinkBuilder whatsApp;
     private final Clock clock;
 
     public JobApplicationService(JobApplicationRepository applications, UserAccountRepository accounts,
-            JobOfferRepository offers, CompanyVerificationRepository companyVerifications, Clock clock) {
+            JobOfferRepository offers, CompanyVerificationRepository companyVerifications, WhatsAppLinkBuilder whatsApp, Clock clock) {
+        this.whatsApp = whatsApp;
         this.applications = applications;
         this.accounts = accounts;
         this.offers = offers;
@@ -109,7 +112,8 @@ public class JobApplicationService {
         }
         JobApplication application = applications.findByIdAndOffer_Author_Id(applicationId, owner.getId())
                 .orElseThrow(() -> new ApiException(ErrorCode.APPLICATION_NOT_FOUND));
-        return new ApplicantContactResponse(application.getApplicant().getPhone());
+        String phone = application.getApplicant().getPhone();
+        return new ApplicantContactResponse(phone, whatsApp.link(phone, application.getOffer().getTitle()));
     }
 
     private UserAccount findApplicant(String subject) {

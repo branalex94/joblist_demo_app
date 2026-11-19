@@ -56,7 +56,7 @@ La búsqueda pública de ofertas devuelve DTOs sin teléfono ni dirección. Los 
 | GET | `/applications/mine` | Titular | Historial de postulaciones; paginado, de la más reciente a la más antigua. Mismo objeto que devuelve `POST /applications` |
 | GET | `/offers/{offerId}/applications` | Empresa titular de la oferta | Ver postulantes, sin sus teléfonos; paginado, de la más reciente a la más antigua |
 | PATCH | `/applications/{applicationId}/status` | Empresa titular | Actualizar estado del proceso; responde `200` con la postulación `{ id, offerId, offerTitle, applicantName, status, appliedAt, contactAvailable }` |
-| GET | `/applications/{applicationId}/contact` | Empresa verificada titular | Revelar teléfono solo para esa postulación; `200` con `data` `{ phone }` |
+| GET | `/applications/{applicationId}/contact` | Empresa verificada titular | Revelar el teléfono y el enlace de WhatsApp solo para esa postulación; `200` con `data` `{ phone, whatsappUrl }` (`https://wa.me/<número en dígitos E.164 sin +>?text=<mensaje con el título de la oferta>`). Errores: `401`, `403` `VERIFIED_COMPANY_REQUIRED`, `404` `APPLICATION_NOT_FOUND`, `400` `INVALID_PARAMETER` |
 
 El servidor vuelve a comprobar la empresa verificada, titularidad y postulación al revelar el contacto. El cliente no puede otorgarse acceso usando el indicador `contactAvailable`.
 

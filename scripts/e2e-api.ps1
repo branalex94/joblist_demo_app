@@ -209,6 +209,7 @@ Assert-Status 'Tercero no ve postulaciones de la oferta ajena' (Invoke-Api GET "
 $contact = Invoke-Api GET "/applications/$applicationId/contact" -Token $company.accessToken
 Assert-Status 'Empresa verificada titular obtiene el teléfono' $contact 200
 Assert-True 'El teléfono revelado es el del postulante' ($contact.Body.phone -eq $workerPhone) "obtenido: $($contact.Body.phone)"
+Assert-True 'El contacto incluye el enlace de WhatsApp del postulante' ($contact.Body.whatsappUrl -like ('https://wa.me/' + $workerPhone.TrimStart('+') + '?text=*')) "obtenido: $($contact.Body.whatsappUrl)"
 Assert-Status 'Tercero no obtiene el teléfono del postulante' (Invoke-Api GET "/applications/$applicationId/contact" -Token $other.accessToken) 403, 404
 
 Write-Host "`n== Reportes, suspensión y apelación" -ForegroundColor Cyan

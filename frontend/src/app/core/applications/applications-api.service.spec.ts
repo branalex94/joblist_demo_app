@@ -55,7 +55,7 @@ describe('ApplicationsApiService', () => {
     let phone: string | undefined;
     service.contact(3).subscribe((value) => phone = value.phone);
 
-    controller.expectOne('http://localhost:8080/api/applications/3/contact').flush(apiOk({ phone: '+573001234567' }));
+    controller.expectOne('http://localhost:8080/api/applications/3/contact').flush(apiOk({ phone: '+573001234567', whatsappUrl: 'https://wa.me/573001234567?text=Hola' }));
 
     expect(phone).toBe('+573001234567');
   });

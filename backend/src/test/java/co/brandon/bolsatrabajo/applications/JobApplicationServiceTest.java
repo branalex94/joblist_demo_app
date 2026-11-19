@@ -37,6 +37,7 @@ import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.domain.CompanyVerification;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import co.brandon.bolsatrabajo.auth.persistence.CompanyVerificationRepository;
+import co.brandon.bolsatrabajo.contact.WhatsAppLinkBuilder;
 import co.brandon.bolsatrabajo.offers.domain.JobOffer;
 import co.brandon.bolsatrabajo.offers.domain.OfferCategory;
 import co.brandon.bolsatrabajo.offers.domain.OfferType;
@@ -52,7 +53,8 @@ class JobApplicationServiceTest {
     private JobApplicationService service;
 
     @BeforeEach
-    void setUp() { service = new JobApplicationService(applications, accounts, offers, companyVerifications, Clock.fixed(NOW, ZoneOffset.UTC)); }
+    void setUp() { service = new JobApplicationService(applications, accounts, offers, companyVerifications,
+                new WhatsAppLinkBuilder("57", "Hola, te contacto por \"{title}\""), Clock.fixed(NOW, ZoneOffset.UTC)); }
 
     @Test
     void activeVerifiedApplicantCanApplyToActiveOffer() {
@@ -189,7 +191,9 @@ class JobApplicationServiceTest {
         ApplicantContactResponse contact = service.applicantContact("22", 101L);
         assertThat(contact.phone()).isEqualTo("+573001234567");
         assertThat(java.util.Arrays.stream(contact.getClass().getRecordComponents())
-                .map(component -> component.getName()).toList()).containsExactly("phone");
+                .map(component -> component.getName()).toList()).containsExactly("phone", "whatsappUrl");
+        assertThat(contact.whatsappUrl()).startsWith("https://wa.me/573001234567?text=")
+                .contains(java.net.URLEncoder.encode(offer.getTitle(), java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20"));
 
         CompanyVerification pending = new CompanyVerification(owner, "Comercial ABC", "900123", "7", NOW);
         when(companyVerifications.findByAccount_Id(22L)).thenReturn(Optional.of(pending));

@@ -8,7 +8,7 @@ export interface ApplicantApplication {
 export interface EmployerApplication extends ApplicantApplication {
   applicantName: string; contactAvailable: boolean;
 }
-export interface ApplicantContact { phone: string; }
+export interface ApplicantContact { phone: string; whatsappUrl: string; }
 
 @Injectable({ providedIn: 'root' })
 export class ApplicationsApiService {

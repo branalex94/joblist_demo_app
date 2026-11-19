@@ -164,14 +164,32 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
     @Test
     void contactIsRevealedOnlyToAVerifiedCompany() throws Exception {
         Scenario scenario = activeOffer();
-        long applicationId = apply(tokenOf(verifiedAccount()), scenario.offerId()).get("id").asLong();
+        String applicantPhone = verifiedAccount();
+        long applicationId = apply(tokenOf(applicantPhone), scenario.offerId()).get("id").asLong();
         String path = "/api/applications/" + applicationId + "/contact";
 
         expectError(send(get(path), scenario.employer()), 403, "VERIFIED_COMPANY_REQUIRED", path);
+        expectError(send(get(path), null), 401, "UNAUTHENTICATED", path);
 
         String verified = verifiedCompanyToken(scenario);
         expectOk(send(get(path), verified), 200, path)
-                .andExpect(jsonPath("$.data.phone").isNotEmpty());
+                .andExpect(jsonPath("$.data.phone").value(applicantPhone))
+                .andExpect(jsonPath("$.data.whatsappUrl").value(org.hamcrest.Matchers.startsWith(
+                        "https://wa.me/" + applicantPhone.substring(1) + "?text=")));
+        expectError(send(get("/api/applications/999999999/contact"), verified), 404, "APPLICATION_NOT_FOUND",
+                "/api/applications/999999999/contact");
+        expectError(send(get("/api/applications/abc/contact"), verified), 400, "INVALID_PARAMETER",
+                "/api/applications/abc/contact");
+    }
+
+    @Test
+    void anotherVerifiedCompanyCannotRevealTheContactOfSomeoneElsesApplicant() throws Exception {
+        Scenario scenario = activeOffer();
+        long applicationId = apply(tokenOf(verifiedAccount()), scenario.offerId()).get("id").asLong();
+        String path = "/api/applications/" + applicationId + "/contact";
+        Scenario other = activeOffer();
+
+        expectError(send(get(path), verifiedCompanyToken(other)), 404, "APPLICATION_NOT_FOUND", path);
     }
 
     // ---- perfiles laborales -------------------------------------------------------------------------------
