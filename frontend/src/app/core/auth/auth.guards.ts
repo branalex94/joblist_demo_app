@@ -3,9 +3,9 @@ import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
 import { DEFAULT_DESTINATION } from '../navigation/default-destination';
 import { AccountApiService } from './account-api.service';
+import { hasAdministrativeRole } from './roles';
 import { SessionService } from './session.service';
 
-const ADMINISTRATIVE_ROLES = ['ADMIN', 'MODERATOR'];
 
 export const authGuard: CanActivateFn = (_route, state) => {
   const session = inject(SessionService);
@@ -28,7 +28,7 @@ export const adminGuard: CanActivateFn = () => {
   if (!session.getAccessToken()) return router.createUrlTree(['/login']);
 
   return inject(AccountApiService).getProfile().pipe(
-    map((account) => account.roles.some((role) => ADMINISTRATIVE_ROLES.includes(role))
+    map((account) => hasAdministrativeRole(account.roles)
       ? true
       : router.createUrlTree([DEFAULT_DESTINATION])),
     catchError(() => of(router.createUrlTree([DEFAULT_DESTINATION]))),

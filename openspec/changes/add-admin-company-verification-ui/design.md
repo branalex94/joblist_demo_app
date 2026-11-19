@@ -30,6 +30,7 @@ Ver `proposal.md` (Why) y `specs/user-auth/spec.md`. Estado actual observado:
 6. **Servicio.** `AdminApiService` suma `pendingCompanyVerifications()` (con `getAllPages`) y `reviewCompanyVerification(id, approved, reason?)`. El tipo `CompanyVerificationResponse` sigue en `auth-api.service.ts` y gana `requesterName: string`; no se duplica. Si `reason` está vacío al aprobar, se omite del cuerpo.
 7. **Navegación.** El enlace «Verificación de empresas» se agrega a mano en el encabezado de las cuatro páginas existentes y en la nueva. Extraer un componente compartido tocaría las mismas plantillas, pero es un refactor propio y queda fuera.
 8. **Ruta.** `admin/company-verifications` en `admin.routes.ts`, con `adminGuard` y título «Verificación de empresas».
+9. **Punto de entrada a la sección administrativa.** Una auditoría de rutas mostró que ninguna página fuera de `/admin/*` enlaza a ella. Se crea el componente standalone `app-admin-link` en `shared/ui/admin-link` (mismo patrón que `app-logout-button`): si hay sesión, pide `GET /api/me` con `AccountApiService.getProfile()` una vez por instancia y muestra «Moderación» (`/admin/offers`) solo si los roles incluyen `ADMIN` o `MODERATOR`; sin sesión, con otro rol o si la petición falla, no muestra nada. Se coloca en la cabecera de `/offers` y en la de `/account`. El servidor y `adminGuard` siguen siendo la autoridad: ocultar el enlace es solo comodidad. *Alternativas descartadas:* cambiar el destino del login de las cuentas administrativas a `/admin/offers` (altera el requisito «Destino por defecto de la interfaz» y el flujo de quien también publica o postula) y decodificar el token (el cliente no debe leer roles del token). Los roles administrativos se declaran en una constante compartida con `adminGuard`, para no duplicar la lista.
 
 ## Cumplimiento
 
@@ -49,4 +50,6 @@ Ver `proposal.md` (Why) y `specs/user-auth/spec.md`. Estado actual observado:
 - [Un cliente que ya lea este DTO verá un campo nuevo] → Cambio aditivo; el único consumidor es este frontend y se alinea en el mismo change.
 - [Los fixtures de frontend con `CompanyVerificationResponse` dejan de compilar al hacer el campo obligatorio] → Se actualizan en la misma tarea que el modelo.
 - [Aprobar sin motivo reduce el rastro escrito] → La trazabilidad queda en `reviewedBy` y `reviewedAt`; acordado en la exploración.
+- [El enlace «Moderación» hace una petición `GET /me` adicional en `/offers` y `/account`] → Solo cuando hay sesión; en `/account` es una segunda lectura barata. Se puede unificar con un caché de perfil en otro change si molesta.
+- [Un moderador que pierde el rol sigue viendo el enlace hasta recargar] → `adminGuard` lo detiene al entrar; el efecto es solo visual.
 - [Al rechazar, el servidor revoca `EMPLOYER`] → Comportamiento existente que no cambia; `clarify-publisher-eligibility` decidirá su efecto sobre ofertas.

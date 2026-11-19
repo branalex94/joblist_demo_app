@@ -12,6 +12,7 @@ describe('authInterceptor', () => {
   let controller: HttpTestingController;
 
   beforeEach(() => {
+    window.sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()],
     });

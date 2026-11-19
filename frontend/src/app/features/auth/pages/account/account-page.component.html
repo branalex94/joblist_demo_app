@@ -1,6 +1,6 @@
 
     <main class="page-shell">
-      <header><a routerLink="/">← Inicio</a><span class="brand">Bolsa de trabajo</span><app-logout-button /></header>
+      <header><a routerLink="/">← Inicio</a><span class="brand">Bolsa de trabajo</span><span class="header-actions"><app-admin-link /><app-logout-button /></span></header>
       <section class="page-heading"><p class="eyebrow">Tu espacio</p><h1>Mi perfil</h1><p>Administra la información de tu cuenta.</p></section>
       @if (loading()) { <app-loading-state message="Cargando tu perfil…" /> }
       @if (errorMessage()) { <app-error-state [message]="errorMessage()!" /> }

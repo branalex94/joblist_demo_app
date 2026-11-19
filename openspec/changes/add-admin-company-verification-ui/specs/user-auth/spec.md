@@ -82,3 +82,26 @@ Cada página administrativa SHALL incluir en su encabezado un enlace «Verificac
 #### Scenario: Enlace visible
 - **WHEN** una persona abre cualquiera de las páginas administrativas (ofertas, reportes, usuarios, categorías o verificación de empresas)
 - **THEN** el encabezado muestra el enlace «Verificación de empresas» y al activarlo la interfaz abre `/admin/company-verifications`
+
+### Requirement: Acceso a la sección administrativa desde la interfaz
+La interfaz SHALL mostrar el enlace «Moderación», que lleva a `/admin/offers`, en la cabecera de `/offers` y de `/account` solo a una persona con sesión cuyos roles, leídos de `GET /api/me`, incluyan `ADMIN` o `MODERATOR`. La interfaz NO SHALL mostrarlo en ningún otro caso. El control de acceso a las rutas administrativas SHALL seguir a cargo del servidor y de la protección de rutas.
+
+#### Scenario: Enlace para administrador o moderador
+- **WHEN** una persona con rol `ADMIN` o `MODERATOR` abre `/offers` o `/account`
+- **THEN** la cabecera muestra «Moderación» y al activarlo la interfaz abre `/admin/offers`
+
+#### Scenario: Sin enlace para otros roles
+- **WHEN** una persona cuyos roles no incluyen `ADMIN` ni `MODERATOR` (por ejemplo `USER` o `EMPLOYER`) abre `/offers` o `/account`
+- **THEN** la cabecera no muestra «Moderación»
+
+#### Scenario: Sin enlace sin sesión
+- **WHEN** una persona sin sesión abre `/offers`
+- **THEN** la cabecera no muestra «Moderación» y la interfaz no consulta `GET /api/me`
+
+#### Scenario: Falla la consulta del perfil
+- **WHEN** `GET /api/me` falla al decidir si mostrar el enlace
+- **THEN** la cabecera no muestra «Moderación» y el resto de la página funciona con normalidad
+
+#### Scenario: Cabecera administrativa sin cambios en el destino del login
+- **WHEN** una persona con rol administrativo inicia sesión
+- **THEN** la interfaz la lleva a `/offers`, desde donde puede entrar a la sección con «Moderación»

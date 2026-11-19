@@ -10,6 +10,7 @@ La sección 6 exige verificar la existencia de la empresa. Los usuarios pueden s
 - Aprobar o rechazar cada solicitud. Regla de negocio: el motivo es **opcional al aprobar** (aprobar significa que los datos de la empresa fueron verificados; la trazabilidad la dan `reviewedBy` y `reviewedAt`) y **obligatorio al rechazar** (el solicitante lo ve como `reviewReason` y sabe qué corregir). La pantalla valida el motivo al rechazar antes de enviar; el backend ya lo exige.
 - Agregar `requesterName` a la respuesta de verificación de empresa, porque hoy solo trae `accountId` y el moderador no puede saber quién solicita. **No se expone el teléfono del solicitante** ni otro dato de contacto, para proteger la información de contacto de la empresa.
 - Agregar el enlace «Verificación de empresas» en el encabezado de las cuatro páginas administrativas existentes (ofertas, reportes, usuarios, categorías) y en la nueva. No se extrae un componente de navegación compartido (queda para otro change).
+- Dar un punto de entrada a la sección administrativa: hoy ninguna página fuera de `/admin/*` enlaza a ella y el login lleva a todos a `/offers`, así que las pantallas administrativas solo se alcanzan escribiendo la URL. Se agrega un enlace «Moderación» a `/admin/offers` en la cabecera de `/offers` y en la página de cuenta, visible solo para cuentas con rol `ADMIN` o `MODERATOR` (leído de `GET /api/me`). El destino del login no cambia.
 - La pantalla muestra el NIT como texto. La validación del NIT por el moderador es manual (consulta en el RUES) en el MVP; no se adjuntan archivos.
 
 ## Capabilities
@@ -39,7 +40,7 @@ Ninguna.
 ### Código
 
 - **Backend:** `CompanyVerificationResponse` y su mapeo en `CompanyVerificationService` (`requesterName`); pruebas de contrato correspondientes.
-- **Frontend:** `AdminApiService` (métodos de listar y revisar verificaciones), modelo `CompanyVerificationResponse` en `auth-api.service.ts` (`requesterName`), nueva página en `features/admin/pages/company-verifications`, `admin.routes.ts` y los cuatro encabezados existentes, con sus specs.
+- **Frontend:** `AdminApiService` (métodos de listar y revisar verificaciones), modelo `CompanyVerificationResponse` en `auth-api.service.ts` (`requesterName`), nueva página en `features/admin/pages/company-verifications`, `admin.routes.ts`, los cuatro encabezados existentes y el nuevo enlace «Moderación» (componente compartido en `shared/ui`, usado en las páginas `offers` y `account`), con sus specs.
 - **`docs/api.md`:** el campo `requesterName` en la forma de la solicitud.
 - **`scripts/e2e-api.ps1`:** el recorrido de verificación de empresa ya existe; solo se alinea con el campo nuevo si lo verifica.
 

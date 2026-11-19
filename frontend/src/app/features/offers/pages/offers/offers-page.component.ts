@@ -1,3 +1,4 @@
+import { AdminLinkComponent } from '../../../../shared/ui/admin-link/admin-link.component';
 import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -12,7 +13,7 @@ import { LoadingStateComponent } from '../../../../shared/ui/request-state/loadi
 
 @Component({
   selector: 'app-offers-page', standalone: true,
-  imports: [LogoutButtonComponent, FormsModule, RouterLink, CardComponent, ButtonComponent, ErrorStateComponent, LoadingStateComponent],
+  imports: [LogoutButtonComponent, AdminLinkComponent, FormsModule, RouterLink, CardComponent, ButtonComponent, ErrorStateComponent, LoadingStateComponent],
   templateUrl: './offers-page.component.html',
   styleUrl: './offers-page.component.css',
 })

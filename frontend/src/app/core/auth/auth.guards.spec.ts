@@ -39,9 +39,14 @@ describe('authentication route guards', () => {
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/account');
-    controller.expectOne('http://localhost:8080/api/me').flush(apiOk({
-      id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
-    }));
+    // La página de cuenta lee el perfil y el enlace «Moderación» lo consulta para decidir si se muestra.
+    const profileRequests = controller.match('http://localhost:8080/api/me');
+    expect(profileRequests.length).toBe(2);
+    for (const call of profileRequests) {
+      call.flush(apiOk({
+        id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
+      }));
+    }
 
     expect(TestBed.inject(Router).url).toBe('/account');
     expect(harness.routeNativeElement?.textContent).toContain('Mi perfil');
