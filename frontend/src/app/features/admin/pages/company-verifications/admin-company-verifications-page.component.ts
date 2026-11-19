@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { AdminApiService } from '../../../../core/admin/admin-api.service';
 import { CompanyVerificationResponse } from '../../../../core/auth/auth-api.service';
+import { formatTaxId } from '../../../../core/auth/tax-id';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
 import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
@@ -16,6 +17,7 @@ import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logou
 })
 export class AdminCompanyVerificationsPageComponent implements OnInit {
   private readonly api = inject(AdminApiService);
+  readonly formatTaxId = formatTaxId;
   readonly requests = signal<CompanyVerificationResponse[]>([]);
   readonly reasons = signal<Record<number, string>>({});
   readonly message = signal('');

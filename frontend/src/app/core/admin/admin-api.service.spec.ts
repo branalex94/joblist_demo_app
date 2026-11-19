@@ -46,7 +46,7 @@ describe('AdminApiService', () => {
   });
 
   const VERIFICATION: CompanyVerificationResponse = {
-    id: 8, accountId: 42, requesterName: 'Ana Torres', companyName: 'Comercial del Valle', taxId: '900123456-7',
+    id: 8, accountId: 42, requesterName: 'Ana Torres', companyName: 'Comercial del Valle', taxId: '900123456', checkDigit: '7',
     status: 'PENDING', reviewReason: null, submittedAt: '2026-10-20T12:00:00Z', reviewedAt: null, reviewedBy: null,
   };
 

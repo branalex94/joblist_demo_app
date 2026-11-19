@@ -9,7 +9,7 @@ import { AdminCompanyVerificationsPageComponent } from './admin-company-verifica
 
 const BASE = 'http://localhost:8080/api/admin/company-verifications';
 const request = (id: number): CompanyVerificationResponse => ({
-  id, accountId: 40 + id, requesterName: `Solicitante ${id}`, companyName: `Empresa ${id}`, taxId: `900${id}`,
+  id, accountId: 40 + id, requesterName: `Solicitante ${id}`, companyName: `Empresa ${id}`, taxId: `90012${id}`, checkDigit: '7',
   status: 'PENDING', reviewReason: null, submittedAt: '2026-10-20T12:00:00Z', reviewedAt: null, reviewedBy: null,
 });
 const failure = (code: string) => ({ data: null, code, msg: 'x', details: [], timestamp: '2026-10-20T12:00:00Z', path: '/' });
@@ -41,7 +41,7 @@ describe('AdminCompanyVerificationsPageComponent', () => {
 
     expect(fixture.componentInstance.requests().map((item) => item.id)).toEqual([1, 2]);
     expect(text).toContain('Empresa 1');
-    expect(text).toContain('NIT 9001');
+    expect(text).toContain('NIT o RUT 900121-7');
     expect(text).toContain('Solicitante: Solicitante 1');
     expect(text).not.toContain('+57');
   });

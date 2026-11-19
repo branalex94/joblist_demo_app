@@ -6,6 +6,7 @@ import { AccountApiService } from '../../../../core/auth/account-api.service';
 import { AccountStatusResponse, CompanyVerificationResponse } from '../../../../core/auth/auth-api.service';
 import { CompanyVerificationApiService } from '../../../../core/auth/company-verification-api.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
+import { formatTaxId, splitTaxId } from '../../../../core/auth/tax-id';
 import { BadgeComponent, BadgeVariant } from '../../../../shared/ui/badge/badge.component';
 import { ButtonComponent } from '../../../../shared/ui/button/button.component';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
@@ -31,8 +32,18 @@ export class CompanyVerificationPageComponent implements OnInit {
   readonly successMessage = signal<string | null>(null);
   readonly form = this.fb.group({
     companyName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(160)]],
-    taxId: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9.-]{5,30}$/)]],
+    taxId: ['', [Validators.required, Validators.pattern(/^[0-9]{5,15}$/)]],
+    checkDigit: ['', [Validators.required, Validators.pattern(/^[0-9]$/)]],
   });
+
+  readonly formatTaxId = formatTaxId;
+
+  /** Si la persona escribe o pega «900.123.456-7», el dígito pasa solo a su campo. */
+  onTaxIdInput(value: string): void {
+    const split = splitTaxId(value);
+    this.form.controls.taxId.setValue(split.taxId);
+    if (split.checkDigit !== null) { this.form.controls.checkDigit.setValue(split.checkDigit); }
+  }
 
   ngOnInit(): void {
     this.accountApi.getProfile().subscribe({
@@ -42,7 +53,7 @@ export class CompanyVerificationPageComponent implements OnInit {
           next: (verification) => {
             this.verification.set(verification);
             if (verification.status === 'REJECTED') {
-              this.form.setValue({ companyName: verification.companyName, taxId: verification.taxId });
+              this.form.setValue({ companyName: verification.companyName, taxId: verification.taxId, checkDigit: verification.checkDigit });
             }
           },
           error: (error: unknown) => {

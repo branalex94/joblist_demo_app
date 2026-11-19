@@ -28,6 +28,7 @@ export interface AccountStatusResponse {
 export interface CompanyVerificationRequest {
   companyName: string;
   taxId: string;
+  checkDigit: string;
 }
 
 export interface CompanyVerificationResponse {
@@ -36,6 +37,7 @@ export interface CompanyVerificationResponse {
   requesterName: string;
   companyName: string;
   taxId: string;
+  checkDigit: string;
   status: 'PENDING' | 'VERIFIED' | 'REJECTED';
   reviewReason: string | null;
   submittedAt: string;

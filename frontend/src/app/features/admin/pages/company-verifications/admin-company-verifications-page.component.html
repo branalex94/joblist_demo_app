@@ -20,7 +20,7 @@
         <div class="info">
           <small>Solicitada el {{ request.submittedAt | date:'medium' }}</small>
           <h2>{{ request.companyName }}</h2>
-          <p>NIT {{ request.taxId }}</p>
+          <p>NIT o RUT {{ formatTaxId(request.taxId, request.checkDigit) }}</p>
           <p>Solicitante: {{ request.requesterName }}</p>
         </div>
         <div class="decision">
