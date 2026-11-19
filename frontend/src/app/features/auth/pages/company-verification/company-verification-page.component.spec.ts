@@ -27,7 +27,7 @@ describe('CompanyVerificationPageComponent', () => {
       id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
     }));
     controller.expectOne('http://localhost:8080/api/me/company-verification').flush(apiOk({
-      id: 8, accountId: 42, companyName: 'Comercial del Valle', taxId: '900123456-7',
+      id: 8, accountId: 42, requesterName: 'Ana Torres', companyName: 'Comercial del Valle', taxId: '900123456-7',
       status: 'REJECTED', reviewReason: 'Adjunta datos legibles', submittedAt: '2026-10-20T12:00:00Z',
       reviewedAt: '2026-10-20T13:00:00Z', reviewedBy: '1',
     }));

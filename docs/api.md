@@ -17,7 +17,7 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 | POST | `/auth/recovery` | Público | Solicitar recuperación | `200`, `data` `null` |
 | POST | `/auth/recovery/confirm` | Público | Confirmar recuperación | `200`, `data` `null` |
 | GET, PATCH | `/me` | Cuenta activa | Consultar y actualizar su perfil | `200`, `data` `{ id, fullName, phone, phoneVerified, status, roles }` |
-| GET, POST | `/me/company-verification` | Cuenta activa | Consultar o solicitar verificación de empresa | `GET` `200` y `POST` `201`, con `data` igual a la solicitud `{ id, accountId, companyName, taxId, status, reviewReason, submittedAt, reviewedAt, reviewedBy }` |
+| GET, POST | `/me/company-verification` | Cuenta activa | Consultar o solicitar verificación de empresa | `GET` `200` y `POST` `201`, con `data` igual a la solicitud `{ id, accountId, requesterName, companyName, taxId, status, reviewReason, submittedAt, reviewedAt, reviewedBy }` |
 
 `login` y `refresh` no crean un recurso direccionable, por eso responden `200`. `roles` es una lista de textos (por ejemplo `["USER"]`), de modo que el cliente no necesita decodificar el token para conocerlos. Los errores de cada ruta (`409 PHONE_ALREADY_REGISTERED`, `401 INVALID_CREDENTIALS`, `400 VERIFICATION_CODE_INVALID`, `429 VERIFICATION_RESEND_WAIT`, `401 INVALID_REFRESH_TOKEN`…) usan el sobre de [Errores](#errores).
 
@@ -88,7 +88,7 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 | GET | `/admin/accounts` | Moderador o administrador | Listar cuentas y su estado; paginado, con `roles` como lista de textos |
 | PATCH | `/admin/accounts/{id}/suspension` | Moderador o administrador | Suspensión temporal (`suspendedUntil`) o permanente (`null`), con motivo. Ver [protección de cuentas administradoras](#protección-de-cuentas-administradoras) |
 | PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo. Responde `200` con la cuenta actualizada |
-| GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes; paginado, de la más antigua a la más reciente. |
+| GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes; paginado, de la más antigua a la más reciente. Cada solicitud incluye `requesterName` (nombre del solicitante) y nunca su teléfono |
 | PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER`. Responde `200` con la solicitud actualizada |
 | GET, POST | `/admin/categories` | Administrador | Listar (paginado por nombre) o crear categorías; crear responde `201` con la categoría |
 | PATCH | `/admin/categories/{id}` | Administrador | Renombrar categoría |

@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiHttpService } from '../http/api-http.service';
+import { CompanyVerificationResponse } from '../auth/auth-api.service';
 
 export interface AdminOffer { id:number; title:string; authorName:string; categoryName:string; status:string; municipality:string; }
 export interface AdminReport { id:number; targetType:'OFFER'|'USER'; targetId:number; category:string; explanation:string|null; status:string; createdAt:string; }
@@ -17,6 +18,11 @@ export class AdminApiService {
   accounts(){return this.api.getAllPages<AdminAccount>('/admin/accounts');}
   suspendAccount(id:number,reason:string){return this.api.patch<AdminAccount,{suspendedUntil:null;reason:string}>(`/admin/accounts/${id}/suspension`,{suspendedUntil:null,reason});}
   restoreAccount(id:number,reason:string){return this.api.patch<AdminAccount,{reason:string}>(`/admin/accounts/${id}/restore`,{reason});}
+  pendingCompanyVerifications(){return this.api.getAllPages<CompanyVerificationResponse>('/admin/company-verifications/pending');}
+  reviewCompanyVerification(id:number,approved:boolean,reason?:string){
+    const body:{approved:boolean;reason?:string}=reason?{approved,reason}:{approved};
+    return this.api.patch<CompanyVerificationResponse,{approved:boolean;reason?:string}>(`/admin/company-verifications/${id}`,body);
+  }
   categories(){return this.api.getAllPages<AdminCategory>('/admin/categories');}
   createCategory(name:string){return this.api.post<AdminCategory,{name:string}>('/admin/categories',{name});}
   renameCategory(id:number,name:string){return this.api.patch<AdminCategory,{name:string}>(`/admin/categories/${id}`,{name});}

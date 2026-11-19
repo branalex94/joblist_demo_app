@@ -106,7 +106,8 @@ public class CompanyVerificationService {
     }
 
     private static CompanyVerificationResponse response(CompanyVerification verification) {
-        return new CompanyVerificationResponse(verification.getId(), verification.getAccount().getId(), verification.getCompanyName(),
+        return new CompanyVerificationResponse(verification.getId(), verification.getAccount().getId(),
+                verification.getAccount().getFullName(), verification.getCompanyName(),
                 verification.getTaxId(), verification.getStatus(), verification.getReviewReason(),
                 verification.getSubmittedAt(), verification.getReviewedAt(), verification.getReviewedBy());
     }

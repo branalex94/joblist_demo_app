@@ -1,0 +1,45 @@
+<main class="shell">
+  <header>
+    <a routerLink="/" class="brand">Bolsa de trabajo · Moderación</a>
+    <nav>
+      <a routerLink="/admin/offers">Ofertas</a>
+      <a routerLink="/admin/reports">Reportes</a>
+      <a routerLink="/admin/users">Usuarios</a>
+      <a routerLink="/admin/categories">Categorías</a>
+      <a routerLink="/admin/company-verifications">Verificación de empresas</a>
+    <app-logout-button /></nav>
+  </header>
+
+  <h1>Verificación de empresas</h1>
+  @if (message()) { <p class="message" role="status">{{ message() }}</p> }
+  @if (loading()) { <app-loading-state message="Cargando solicitudes pendientes…" /> }
+
+  <section [attr.aria-busy]="loading() || reviewingId() !== null">
+    @for (request of requests(); track request.id) {
+      <article>
+        <div class="info">
+          <small>Solicitada el {{ request.submittedAt | date:'medium' }}</small>
+          <h2>{{ request.companyName }}</h2>
+          <p>NIT {{ request.taxId }}</p>
+          <p>Solicitante: {{ request.requesterName }}</p>
+        </div>
+        <div class="decision">
+          <label>Motivo (obligatorio al rechazar)
+            <textarea rows="2" [value]="reasonOf(request.id)" (input)="setReason(request.id, $any($event.target).value)"
+              [disabled]="loading() || reviewingId() !== null"></textarea>
+          </label>
+          <div class="actions">
+            <button [disabled]="loading() || reviewingId() !== null" (click)="review(request, true)">
+              {{ reviewingId() === request.id ? 'Guardando…' : 'Aprobar' }}
+            </button>
+            <button class="danger" [disabled]="loading() || reviewingId() !== null" (click)="review(request, false)">
+              {{ reviewingId() === request.id ? 'Guardando…' : 'Rechazar' }}
+            </button>
+          </div>
+        </div>
+      </article>
+    } @empty {
+      @if (!loading()) { <p>No hay solicitudes de verificación pendientes.</p> }
+    }
+  </section>
+</main>

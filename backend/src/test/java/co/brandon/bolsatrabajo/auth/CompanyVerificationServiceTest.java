@@ -79,7 +79,16 @@ class CompanyVerificationServiceTest {
         assertThat(page.getContent()).singleElement().satisfies(item -> {
             assertThat(item.id()).isEqualTo(7L);
             assertThat(item.status()).isEqualTo(CompanyVerificationStatus.PENDING);
+            assertThat(item.requesterName()).isEqualTo("Ana Torres");
         });
+    }
+
+    @Test
+    void theResponseCarriesTheRequesterNameButNoContactData() {
+        assertThat(java.util.Arrays.stream(co.brandon.bolsatrabajo.auth.dto.CompanyVerificationResponse.class.getRecordComponents())
+                .map(java.lang.reflect.RecordComponent::getName))
+                .contains("requesterName")
+                .doesNotContain("phone", "requesterPhone", "email");
     }
 
     @Test

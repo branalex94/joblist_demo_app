@@ -190,6 +190,7 @@ Assert-Status 'Empresa solicita verificación' $verification 201
 $pendingVerifications = Invoke-Api GET '/admin/company-verifications/pending' -Token $admin.accessToken
 $verificationId = @($pendingVerifications.Body.content | Where-Object { $_.id -eq $verification.Body.id })[0].id
 Assert-True 'Solicitud aparece en la cola administrativa' ($null -ne $verificationId)
+Assert-True 'La cola muestra el nombre del solicitante' (-not [string]::IsNullOrWhiteSpace(@($pendingVerifications.Body.content | Where-Object { $_.id -eq $verificationId })[0].requesterName))
 Assert-Status 'Administrador aprueba la empresa' (Invoke-Api PATCH "/admin/company-verifications/$verificationId" @{ approved = $true; reason = 'NIT consultado' } $admin.accessToken) 200
 $companyRefreshed = Invoke-Api POST '/auth/refresh' @{ refreshToken = $company.refreshToken }
 Assert-Status 'Empresa renueva su sesión con el nuevo rol' $companyRefreshed 200

@@ -33,6 +33,7 @@ export interface CompanyVerificationRequest {
 export interface CompanyVerificationResponse {
   id: number;
   accountId: number;
+  requesterName: string;
   companyName: string;
   taxId: string;
   status: 'PENDING' | 'VERIFIED' | 'REJECTED';

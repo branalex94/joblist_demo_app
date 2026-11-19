@@ -84,6 +84,36 @@ class CompanyVerificationContractTest extends ApiContractIntegrationTest {
     }
 
     @Test
+    void theQueueShowsTheRequesterNameAndNoContactData() throws Exception {
+        String phone = verifiedAccount();
+        JsonNode created = dataOf(requestVerification(tokenOf(phone)));
+        org.assertj.core.api.Assertions.assertThat(created.get("requesterName").asString()).isEqualTo("Ana Torres");
+
+        String body = send(get("/api/admin/company-verifications/pending?size=100"), adminToken()).andReturn()
+                .getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        JsonNode mine = null;
+        for (JsonNode item : objectMapper.readTree(body).get("data").get("content")) {
+            if (item.get("id").asLong() == created.get("id").asLong()) {
+                mine = item;
+            }
+        }
+        org.assertj.core.api.Assertions.assertThat(mine).isNotNull();
+        org.assertj.core.api.Assertions.assertThat(mine.get("requesterName").asString()).isEqualTo("Ana Torres");
+        org.assertj.core.api.Assertions.assertThat(mine.propertyNames()).containsExactlyInAnyOrder("id", "accountId",
+                "requesterName", "companyName", "taxId", "status", "reviewReason", "submittedAt", "reviewedAt",
+                "reviewedBy");
+        org.assertj.core.api.Assertions.assertThat(body).doesNotContain(phone);
+    }
+
+    @Test
+    void theQueueRequiresASessionAndAnAdministrativeRole() throws Exception {
+        expectError(send(get("/api/admin/company-verifications/pending"), null), 401, "UNAUTHENTICATED",
+                "/api/admin/company-verifications/pending");
+        expectError(send(get("/api/admin/company-verifications/pending"), tokenOf(verifiedAccount())), 403,
+                "ACCESS_DENIED", "/api/admin/company-verifications/pending");
+    }
+
+    @Test
     void aPageBeyondTheLastIsAnEmptyContentWith200() throws Exception {
         expectOk(send(get("/api/admin/company-verifications/pending?page=9999"), adminToken()), 200,
                 "/api/admin/company-verifications/pending")
