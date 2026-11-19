@@ -41,12 +41,14 @@ public class CompanyVerificationService {
 
         var current = verifications.findByAccount_Id(account.getId()).orElse(null);
         if (current == null) {
-            current = new CompanyVerification(account, request.companyName().trim(), request.taxId().trim(), clock.instant());
+            current = new CompanyVerification(account, request.companyName().trim(), request.taxId().trim(),
+                    request.checkDigit().trim(), clock.instant());
         } else if (current.getStatus() == CompanyVerificationStatus.VERIFIED
                 || current.getStatus() == CompanyVerificationStatus.PENDING) {
             throw new ApiException(ErrorCode.VERIFICATION_REQUEST_ACTIVE);
         } else {
-            current.resubmit(request.companyName().trim(), request.taxId().trim(), clock.instant());
+            current.resubmit(request.companyName().trim(), request.taxId().trim(), request.checkDigit().trim(),
+                    clock.instant());
         }
         return response(verifications.save(current));
     }
@@ -108,7 +110,7 @@ public class CompanyVerificationService {
     private static CompanyVerificationResponse response(CompanyVerification verification) {
         return new CompanyVerificationResponse(verification.getId(), verification.getAccount().getId(),
                 verification.getAccount().getFullName(), verification.getCompanyName(),
-                verification.getTaxId(), verification.getStatus(), verification.getReviewReason(),
+                verification.getTaxId(), verification.getCheckDigit(), verification.getStatus(), verification.getReviewReason(),
                 verification.getSubmittedAt(), verification.getReviewedAt(), verification.getReviewedBy());
     }
 }

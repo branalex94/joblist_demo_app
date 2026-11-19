@@ -150,7 +150,7 @@ class ErrorEndpointsContractTest extends ApiContractIntegrationTest {
     void secondCompanyVerificationRequestIs409() throws Exception {
         String token = tokenOf(verifiedAccount());
         String body = """
-                {"companyName":"Comercial del Valle","taxId":"900123456-7"}""";
+                {"companyName":"Comercial del Valle","taxId":"900123456","checkDigit":"7"}""";
         json(post("/api/me/company-verification"), token, body).andExpect(status().isCreated());
 
         expectError(json(post("/api/me/company-verification"), token, body),
@@ -162,7 +162,7 @@ class ErrorEndpointsContractTest extends ApiContractIntegrationTest {
         String token = tokenOf(verifiedAccount());
 
         expectError(json(post("/api/me/company-verification"), token, """
-                {"companyName":"","taxId":"!"}"""), 400, "VALIDATION_FAILED", "/api/me/company-verification")
+                {"companyName":"","taxId":"!","checkDigit":"x"}"""), 400, "VALIDATION_FAILED", "/api/me/company-verification")
                 .andExpect(jsonPath("$.details.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(2)));
     }
 

@@ -14,7 +14,11 @@ import tools.jackson.databind.JsonNode;
 /** Contrato de la verificación de empresa y de la administración de cuentas: éxito, paginación y errores. */
 class CompanyVerificationContractTest extends ApiContractIntegrationTest {
     private static final String REQUEST = """
-            {"companyName":"Ferretería El Puente","taxId":"900123456-7"}""";
+            {"companyName":"Ferretería El Puente","taxId":"900123456","checkDigit":"7"}""";
+
+    private static String body(String taxId, String checkDigit) {
+        return "{\"companyName\":\"Ferretería El Puente\",\"taxId\":" + taxId + ",\"checkDigit\":" + checkDigit + "}";
+    }
 
     private ResultActions requestVerification(String token) throws Exception {
         return json(post("/api/me/company-verification"), token, REQUEST);
@@ -28,7 +32,53 @@ class CompanyVerificationContractTest extends ApiContractIntegrationTest {
                 .andExpect(jsonPath("$.data.id").isNumber())
                 .andExpect(jsonPath("$.data.accountId").isNumber())
                 .andExpect(jsonPath("$.data.companyName").value("Ferretería El Puente"))
+                .andExpect(jsonPath("$.data.taxId").value("900123456"))
+                .andExpect(jsonPath("$.data.checkDigit").value("7"))
                 .andExpect(jsonPath("$.data.status").value("PENDING"));
+    }
+
+    @Test
+    void aTaxIdWithSeparatorsOrOutOfRangeIs400() throws Exception {
+        String token = tokenOf(verifiedAccount());
+
+        for (String taxId : new String[] {"\"900.123.456\"", "\"900123456-7\"", "\"9001 23456\"", "\"ABC123456\"",
+                "\"1234\"", "\"1234567890123456\""}) {
+            expectError(json(post("/api/me/company-verification"), token, body(taxId, "\"7\"")), 400,
+                    "VALIDATION_FAILED", "/api/me/company-verification")
+                    .andExpect(jsonPath("$.details[?(@.field=='taxId')]").isNotEmpty());
+        }
+    }
+
+    @Test
+    void aMissingOrInvalidCheckDigitIs400() throws Exception {
+        String token = tokenOf(verifiedAccount());
+
+        for (String checkDigit : new String[] {"null", "\"\"", "\"77\"", "\"A\"", "\"-\""}) {
+            expectError(json(post("/api/me/company-verification"), token, body("\"900123456\"", checkDigit)), 400,
+                    "VALIDATION_FAILED", "/api/me/company-verification")
+                    .andExpect(jsonPath("$.details[?(@.field=='checkDigit')]").isNotEmpty());
+        }
+    }
+
+    @Test
+    void aRejectedRequestCanBeResubmittedWithANewNumberAndCheckDigit() throws Exception {
+        String token = tokenOf(verifiedAccount());
+        long id = dataOf(requestVerification(token)).get("id").asLong();
+        expectOk(json(patch("/api/admin/company-verifications/" + id), adminToken(), """
+                {"approved":false,"reason":"NIT no coincide"}"""), 200, "/api/admin/company-verifications/" + id)
+                .andExpect(jsonPath("$.data.checkDigit").value("7"));
+
+        expectOk(json(post("/api/me/company-verification"), token, body("\"800654321\"", "\"2\"")), 201,
+                "/api/me/company-verification")
+                .andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.taxId").value("800654321"))
+                .andExpect(jsonPath("$.data.checkDigit").value("2"));
+    }
+
+    @Test
+    void requestingWithoutASessionIs401() throws Exception {
+        expectError(json(post("/api/me/company-verification"), null, REQUEST), 401, "UNAUTHENTICATED",
+                "/api/me/company-verification");
     }
 
     @Test
@@ -100,7 +150,7 @@ class CompanyVerificationContractTest extends ApiContractIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(mine).isNotNull();
         org.assertj.core.api.Assertions.assertThat(mine.get("requesterName").asString()).isEqualTo("Ana Torres");
         org.assertj.core.api.Assertions.assertThat(mine.propertyNames()).containsExactlyInAnyOrder("id", "accountId",
-                "requesterName", "companyName", "taxId", "status", "reviewReason", "submittedAt", "reviewedAt",
+                "requesterName", "companyName", "taxId", "checkDigit", "status", "reviewReason", "submittedAt", "reviewedAt",
                 "reviewedBy");
         org.assertj.core.api.Assertions.assertThat(body).doesNotContain(phone);
     }

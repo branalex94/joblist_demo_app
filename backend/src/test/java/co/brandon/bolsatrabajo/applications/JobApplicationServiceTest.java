@@ -126,7 +126,7 @@ class JobApplicationServiceTest {
         UserAccount owner = account(22L, true);
         UserAccount applicant = account(11L, true);
         JobOffer offer = activeOffer(90L, owner);
-        CompanyVerification verifiedCompany = new CompanyVerification(owner, "Comercial ABC", "900123", NOW);
+        CompanyVerification verifiedCompany = new CompanyVerification(owner, "Comercial ABC", "900123", "7", NOW);
         verifiedCompany.approve("1", null, NOW);
         JobApplication application = new JobApplication(offer, applicant, NOW);
         ReflectionTestUtils.setField(application, "id", 101L);
@@ -180,7 +180,7 @@ class JobApplicationServiceTest {
         JobOffer offer = activeOffer(90L, owner);
         JobApplication application = new JobApplication(offer, applicant, NOW);
         ReflectionTestUtils.setField(application, "id", 101L);
-        CompanyVerification verification = new CompanyVerification(owner, "Comercial ABC", "900123", NOW);
+        CompanyVerification verification = new CompanyVerification(owner, "Comercial ABC", "900123", "7", NOW);
         verification.approve("1", null, NOW);
         when(accounts.findById(22L)).thenReturn(Optional.of(owner));
         when(companyVerifications.findByAccount_Id(22L)).thenReturn(Optional.of(verification));
@@ -191,7 +191,7 @@ class JobApplicationServiceTest {
         assertThat(java.util.Arrays.stream(contact.getClass().getRecordComponents())
                 .map(component -> component.getName()).toList()).containsExactly("phone");
 
-        CompanyVerification pending = new CompanyVerification(owner, "Comercial ABC", "900123", NOW);
+        CompanyVerification pending = new CompanyVerification(owner, "Comercial ABC", "900123", "7", NOW);
         when(companyVerifications.findByAccount_Id(22L)).thenReturn(Optional.of(pending));
         assertThatThrownBy(() -> service.applicantContact("22", 101L))
                 .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFIED_COMPANY_REQUIRED));
@@ -203,7 +203,7 @@ class JobApplicationServiceTest {
                 .satisfies(ApiErrorAssertions.code(ErrorCode.APPLICATION_NOT_FOUND));
 
         UserAccount otherOwner = account(33L, true);
-        CompanyVerification otherVerification = new CompanyVerification(otherOwner, "Otra empresa", "900456", NOW);
+        CompanyVerification otherVerification = new CompanyVerification(otherOwner, "Otra empresa", "900456", "7", NOW);
         otherVerification.approve("1", null, NOW);
         when(accounts.findById(33L)).thenReturn(Optional.of(otherOwner));
         when(companyVerifications.findByAccount_Id(33L)).thenReturn(Optional.of(otherVerification));

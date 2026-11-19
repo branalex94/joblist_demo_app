@@ -31,6 +31,9 @@ public class CompanyVerification {
     @Column(name = "tax_id", nullable = false, length = 30)
     private String taxId;
 
+    @Column(name = "check_digit", nullable = false, length = 1)
+    private String checkDigit;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 24)
     private CompanyVerificationStatus status;
@@ -49,17 +52,20 @@ public class CompanyVerification {
 
     protected CompanyVerification() {}
 
-    public CompanyVerification(UserAccount account, String companyName, String taxId, Instant now) {
+    public CompanyVerification(UserAccount account, String companyName, String taxId, String checkDigit,
+            Instant now) {
         this.account = account;
         this.companyName = companyName;
         this.taxId = taxId;
+        this.checkDigit = checkDigit;
         this.status = CompanyVerificationStatus.PENDING;
         this.submittedAt = now;
     }
 
-    public void resubmit(String companyName, String taxId, Instant now) {
+    public void resubmit(String companyName, String taxId, String checkDigit, Instant now) {
         this.companyName = companyName;
         this.taxId = taxId;
+        this.checkDigit = checkDigit;
         this.status = CompanyVerificationStatus.PENDING;
         this.reviewReason = null;
         this.reviewedAt = null;
@@ -85,6 +91,7 @@ public class CompanyVerification {
     public UserAccount getAccount() { return account; }
     public String getCompanyName() { return companyName; }
     public String getTaxId() { return taxId; }
+    public String getCheckDigit() { return checkDigit; }
     public CompanyVerificationStatus getStatus() { return status; }
     public String getReviewReason() { return reviewReason; }
     public Instant getSubmittedAt() { return submittedAt; }

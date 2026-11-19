@@ -57,9 +57,11 @@ class CompanyVerificationServiceTest {
             return verification;
         });
 
-        var response = service.request("42", new CompanyVerificationRequest("Comercial del Valle", "900123456-7"));
+        var response = service.request("42", new CompanyVerificationRequest("Comercial del Valle", "900123456", "7"));
 
         assertThat(response.status()).isEqualTo(CompanyVerificationStatus.PENDING);
+        assertThat(response.taxId()).isEqualTo("900123456");
+        assertThat(response.checkDigit()).isEqualTo("7");
         assertThat(account.getRoles()).contains(AccountRole.USER).doesNotContain(AccountRole.EMPLOYER);
     }
 
@@ -67,7 +69,7 @@ class CompanyVerificationServiceTest {
     void pendingQueueIsPagedByTheRepositoryAndMapsEachRequest() {
         Pageable pageable = PageRequest.of(1, 2);
         CompanyVerification verification = new CompanyVerification(activeAccount(42L), "Comercial del Valle",
-                "900123456-7", NOW);
+                "900123456", "7", NOW);
         ReflectionTestUtils.setField(verification, "id", 7L);
         when(verifications.findAllByStatus(CompanyVerificationStatus.PENDING, pageable))
                 .thenReturn(new PageImpl<>(List.of(verification), pageable, 3));
@@ -80,7 +82,26 @@ class CompanyVerificationServiceTest {
             assertThat(item.id()).isEqualTo(7L);
             assertThat(item.status()).isEqualTo(CompanyVerificationStatus.PENDING);
             assertThat(item.requesterName()).isEqualTo("Ana Torres");
+            assertThat(item.taxId()).isEqualTo("900123456");
+            assertThat(item.checkDigit()).isEqualTo("7");
         });
+    }
+
+    @Test
+    void resubmittingARejectedRequestStoresTheNewNumberAndCheckDigit() {
+        UserAccount account = activeAccount(42L);
+        CompanyVerification rejected = new CompanyVerification(account, "Comercial del Valle", "900123456", "7", NOW);
+        ReflectionTestUtils.setField(rejected, "id", 7L);
+        rejected.reject("1", "NIT no coincide", NOW);
+        when(accounts.findById(42L)).thenReturn(Optional.of(account));
+        when(verifications.findByAccount_Id(42L)).thenReturn(Optional.of(rejected));
+        when(verifications.save(any(CompanyVerification.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        var response = service.request("42", new CompanyVerificationRequest("Comercial del Valle", "800654321", "2"));
+
+        assertThat(response.status()).isEqualTo(CompanyVerificationStatus.PENDING);
+        assertThat(response.taxId()).isEqualTo("800654321");
+        assertThat(response.checkDigit()).isEqualTo("2");
     }
 
     @Test
@@ -94,7 +115,7 @@ class CompanyVerificationServiceTest {
     @Test
     void onlyApprovedCompanyGetsEmployerRoleAndRejectedRequestNeedsAReason() {
         UserAccount account = activeAccount(42L);
-        CompanyVerification verification = new CompanyVerification(account, "Comercial del Valle", "900123456-7", NOW);
+        CompanyVerification verification = new CompanyVerification(account, "Comercial del Valle", "900123456", "7", NOW);
         ReflectionTestUtils.setField(verification, "id", 7L);
         when(verifications.findById(7L)).thenReturn(Optional.of(verification));
 
@@ -115,7 +136,7 @@ class CompanyVerificationServiceTest {
         ReflectionTestUtils.setField(account, "id", 42L);
         when(accounts.findById(42L)).thenReturn(Optional.of(account));
 
-        assertThatThrownBy(() -> service.request("42", new CompanyVerificationRequest("Comercial del Valle", "900123456-7")))
+        assertThatThrownBy(() -> service.request("42", new CompanyVerificationRequest("Comercial del Valle", "900123456", "7")))
                 .satisfies(ApiErrorAssertions.code(ErrorCode.VERIFIED_ACCOUNT_REQUIRED));
     }
 

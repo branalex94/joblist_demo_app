@@ -17,7 +17,7 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 | POST | `/auth/recovery` | Público | Solicitar recuperación | `200`, `data` `null` |
 | POST | `/auth/recovery/confirm` | Público | Confirmar recuperación | `200`, `data` `null` |
 | GET, PATCH | `/me` | Cuenta activa | Consultar y actualizar su perfil | `200`, `data` `{ id, fullName, phone, phoneVerified, status, roles }` |
-| GET, POST | `/me/company-verification` | Cuenta activa | Consultar o solicitar verificación de empresa | `GET` `200` y `POST` `201`, con `data` igual a la solicitud `{ id, accountId, requesterName, companyName, taxId, status, reviewReason, submittedAt, reviewedAt, reviewedBy }` |
+| GET, POST | `/me/company-verification` | Cuenta activa | Consultar o solicitar verificación de empresa. Cuerpo del `POST`: `{ "companyName", "taxId", "checkDigit" }`, con `taxId` solo dígitos (5 a 15, el NIT o RUT sin dígito de verificación) y `checkDigit` un dígito; un valor inválido responde `400 VALIDATION_FAILED` con `details` por campo | `GET` `200` y `POST` `201`, con `data` igual a la solicitud `{ id, accountId, requesterName, companyName, taxId, checkDigit, status, reviewReason, submittedAt, reviewedAt, reviewedBy }` |
 
 `login` y `refresh` no crean un recurso direccionable, por eso responden `200`. `roles` es una lista de textos (por ejemplo `["USER"]`), de modo que el cliente no necesita decodificar el token para conocerlos. Los errores de cada ruta (`409 PHONE_ALREADY_REGISTERED`, `401 INVALID_CREDENTIALS`, `400 VERIFICATION_CODE_INVALID`, `429 VERIFICATION_RESEND_WAIT`, `401 INVALID_REFRESH_TOKEN`…) usan el sobre de [Errores](#errores).
 

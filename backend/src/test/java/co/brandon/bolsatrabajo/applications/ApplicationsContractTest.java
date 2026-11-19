@@ -36,7 +36,7 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
     /** Verifica la empresa de {@code employer} para que pueda ver el contacto de los postulantes. */
     private String verifiedCompanyToken(Scenario scenario) throws Exception {
         long verificationId = dataOf(json(post("/api/me/company-verification"), scenario.employer(), """
-                {"companyName":"Empresa contrato","taxId":"900123456-7"}""")).get("id").asLong();
+                {"companyName":"Empresa contrato","taxId":"900123456","checkDigit":"7"}""")).get("id").asLong();
         json(patch("/api/admin/company-verifications/" + verificationId), scenario.admin(), """
                 {"approved":true,"reason":"Documentos válidos"}""");
         return scenario.employer();

@@ -185,7 +185,7 @@ Assert-True 'Listado de postulaciones sin teléfono y sin contacto habilitado' (
 Assert-Status 'Empresa no verificada no obtiene el teléfono' (Invoke-Api GET "/applications/$applicationId/contact" -Token $company.accessToken) 403
 Assert-Status 'Tercero no ve postulaciones de la oferta ajena' (Invoke-Api GET "/offers/$offerId/applications" -Token $other.accessToken) 403, 404
 
-$verification = Invoke-Api POST '/me/company-verification' @{ companyName = "Comercial E2E $runId"; taxId = "900$runId" } $company.accessToken
+$verification = Invoke-Api POST '/me/company-verification' @{ companyName = "Comercial E2E $runId"; taxId = "900$runId"; checkDigit = '7' } $company.accessToken
 Assert-Status 'Empresa solicita verificación' $verification 201
 $pendingVerifications = Invoke-Api GET '/admin/company-verifications/pending' -Token $admin.accessToken
 $verificationId = @($pendingVerifications.Body.content | Where-Object { $_.id -eq $verification.Body.id })[0].id
