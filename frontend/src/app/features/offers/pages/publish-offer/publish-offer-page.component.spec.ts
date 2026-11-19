@@ -67,4 +67,38 @@ describe('PublishOfferPageComponent', () => {
     expect(page.error()).toBe('Para publicar ofertas de empleo verifica tu empresa con NIT o RUT.');
     expect(fixture.nativeElement.querySelector('a.company-link')).not.toBeNull();
   });
+
+  it('shows the contact email field only for job offers and sends it', () => {
+    const fixture = open(['USER', 'EMPLOYER']);
+    const page = fixture.componentInstance;
+    const field = () => fixture.nativeElement.querySelector('input[formControlName="contactEmail"]');
+    expect(field()).not.toBeNull();
+
+    page.form.patchValue({ type: 'SERVICE' });
+    fixture.detectChanges();
+    expect(field()).toBeNull();
+
+    page.form.patchValue({
+      type: 'JOB', categoryId: '7', title: 'Auxiliar', description: 'Descripción', responsibilities: 'Atender',
+      municipality: 'Puerto Asís', contactEmail: 'rrhh@empresa.co',
+    });
+    page.save();
+    const request = controller.expectOne(`${API}/offers`);
+
+    expect(request.request.body.contactEmail).toBe('rrhh@empresa.co');
+  });
+
+  it('does not send a contact email for a service offer and rejects an invalid email', () => {
+    const fixture = open(['USER']);
+    const page = fixture.componentInstance;
+    page.form.patchValue({
+      type: 'SERVICE', categoryId: '7', title: 'Plomería', description: 'Descripción', responsibilities: 'Arreglos',
+      municipality: 'Puerto Asís', contactEmail: 'rrhh@empresa.co',
+    });
+    page.save();
+    expect(controller.expectOne(`${API}/offers`).request.body.contactEmail).toBeNull();
+
+    page.form.patchValue({ type: 'JOB', contactEmail: 'sin-arroba' });
+    expect(page.form.controls.contactEmail.invalid).toBeTrue();
+  });
 });

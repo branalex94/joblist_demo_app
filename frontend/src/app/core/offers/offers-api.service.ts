@@ -10,11 +10,12 @@ export interface OfferCategory { id: number; name: string; }
 export interface OfferRequest {
   type: OfferType; categoryId: number; title: string; description: string; responsibilities: string;
   municipality: string; salaryMin: number | null; salaryMax: number | null; address: string | null;
+  contactEmail: string | null;
 }
 export interface PublicOffer {
   id: number; authorName: string; categoryId: number; categoryName: string; type: OfferType;
   title: string; description: string; responsibilities: string; municipality: string;
-  salaryMin: number | null; salaryMax: number | null; createdAt: string;
+  salaryMin: number | null; salaryMax: number | null; contactEmail: string | null; createdAt: string;
 }
 export interface OwnOffer extends PublicOffer {
   authorId: number; authorPhone: string; address: string | null; status: OfferStatus;

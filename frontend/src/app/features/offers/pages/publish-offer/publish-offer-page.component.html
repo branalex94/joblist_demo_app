@@ -9,6 +9,7 @@
         <label>Responsabilidades o servicios<textarea formControlName="responsibilities" rows="4" maxlength="10000"></textarea></label>
         <label>Municipio<input formControlName="municipality" maxlength="80" /></label>
         <div class="row"><label>Salario mínimo<input type="number" formControlName="salaryMin" min="0" /></label><label>Salario máximo<input type="number" formControlName="salaryMax" min="0" /></label></div>
+        @if (form.controls.type.value === 'JOB') { <label>Correo empresarial (opcional)<input type="email" formControlName="contactEmail" maxlength="254" /><small>Se muestra públicamente en la oferta para que los postulantes puedan escribirte.</small></label> }
         <label>Dirección exacta (opcional)<input formControlName="address" maxlength="240" /><small>La dirección exacta no se muestra en la búsqueda pública.</small></label>
         <app-button type="submit" [disabled]="form.invalid || saving()">{{ saving() ? 'Guardando…' : 'Enviar a revisión' }}</app-button>
       </form></app-card>

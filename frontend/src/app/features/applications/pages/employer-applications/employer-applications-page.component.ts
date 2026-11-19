@@ -2,7 +2,7 @@ import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logou
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { ApplicationsApiService, ApplicationStatus, EmployerApplication } from '../../../../core/applications/applications-api.service';
+import { ApplicantContact, ApplicationsApiService, ApplicationStatus, EmployerApplication } from '../../../../core/applications/applications-api.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { ButtonComponent } from '../../../../shared/ui/button/button.component';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
@@ -20,7 +20,7 @@ export class EmployerApplicationsPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   readonly offerId = signal(0);
   readonly applications = signal<EmployerApplication[]>([]);
-  readonly contacts = signal<Record<number, string>>({});
+  readonly contacts = signal<Record<number, ApplicantContact>>({});
   readonly loading = signal(true);
   readonly updatingApplicationId = signal<number | null>(null);
   readonly revealingApplicationId = signal<number | null>(null);
@@ -50,7 +50,7 @@ export class EmployerApplicationsPageComponent implements OnInit {
     this.error.set(null);
     this.revealingApplicationId.set(application.id);
     this.api.contact(application.id).subscribe({
-      next: (contact) => this.contacts.update((current) => ({ ...current, [application.id]: contact.phone })),
+      next: (contact) => this.contacts.update((current) => ({ ...current, [application.id]: contact })),
       error: (failure: unknown) => {
         this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudo consultar el contacto.');
         this.revealingApplicationId.set(null);

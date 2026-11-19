@@ -46,8 +46,9 @@
           }
         </div>
         <div class="contact">
-          @if (contacts()[application.id]; as phone) {
-            <strong>Teléfono verificado: {{ phone }}</strong>
+          @if (contacts()[application.id]; as contact) {
+            <strong>Teléfono verificado: {{ contact.phone }}</strong>
+            <a class="whatsapp-link" [href]="contact.whatsappUrl" target="_blank" rel="noopener noreferrer">Contactar por WhatsApp</a>
           } @else if (application.contactAvailable) {
             <app-button size="sm" variant="ghost"
               [disabled]="loading() || updatingApplicationId() !== null || revealingApplicationId() !== null"

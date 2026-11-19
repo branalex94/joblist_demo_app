@@ -59,7 +59,7 @@ describe('OffersApiService', () => {
     let result: OwnOffer | undefined;
     service.create({
       type: 'JOB', categoryId: 1, title: 'Cocinero', description: 'd', responsibilities: 'r',
-      municipality: 'Puerto Asís', salaryMin: null, salaryMax: null, address: null,
+      municipality: 'Puerto Asís', salaryMin: null, salaryMax: null, address: null, contactEmail: null,
     }).subscribe((value) => result = value);
 
     const request = controller.expectOne('http://localhost:8080/api/offers');
