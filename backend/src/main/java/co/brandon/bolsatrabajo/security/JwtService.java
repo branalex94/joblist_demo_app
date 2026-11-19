@@ -21,14 +21,17 @@ public class JwtService {
     private final PrivateKey privateKey;
     private final PublicKey publicKey;
     private final Duration accessTokenTtl;
+    private final PrivilegedSessionProperties privilegedSession;
     private final Clock clock;
 
     public JwtService(PrivateKey privateKey, PublicKey publicKey,
             @Value("${security.jwt.access-token-ttl:PT1H}") Duration accessTokenTtl,
+            PrivilegedSessionProperties privilegedSession,
             Clock clock) {
         this.privateKey = privateKey;
         this.publicKey = publicKey;
         this.accessTokenTtl = accessTokenTtl;
+        this.privilegedSession = privilegedSession;
         this.clock = clock;
     }
 
@@ -38,11 +41,14 @@ public class JwtService {
 
     public String createAccessToken(String subject, Collection<String> roles) {
         Instant issuedAt = clock.instant();
+        Duration ttl = PrivilegedSessionProperties.isPrivileged(roles)
+                ? privilegedSession.accessTokenTtl()
+                : accessTokenTtl;
         return Jwts.builder()
                 .subject(subject)
                 .claim("roles", List.copyOf(roles))
                 .issuedAt(Date.from(issuedAt))
-                .expiration(Date.from(issuedAt.plus(accessTokenTtl)))
+                .expiration(Date.from(issuedAt.plus(ttl)))
                 .signWith(privateKey)
                 .compact();
     }

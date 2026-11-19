@@ -6,6 +6,7 @@
         <h1>Inicia sesión</h1>
         <p class="subheading">Accede a tus ofertas, postulaciones y perfil.</p>
         @if (passwordRecovered()) { <p class="success-message" role="status">Tu contraseña cambió. Cerramos tus sesiones en todos los dispositivos: inicia sesión con la contraseña nueva.</p> }
+        @if (sessionExpired()) { <p class="notice-message" role="status">Tu sesión venció. Inicia sesión de nuevo para continuar.</p> }
         @if (errorMessage()) { <app-error-state [message]="errorMessage()!" /> }
         <form [formGroup]="form" (ngSubmit)="submit()" novalidate [attr.aria-busy]="submitting()">
           <label for="phone">Teléfono</label>

@@ -28,16 +28,22 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
+    /** Instante del login que originó esta cadena de rotaciones; no cambia al renovar. */
+    @Column(name = "session_started_at", nullable = false)
+    private Instant sessionStartedAt;
+
     @Column(nullable = false)
     private boolean revoked;
 
     protected RefreshToken() {}
 
-    public RefreshToken(String tokenHash, String subject, Instant expiresAt, Instant createdAt) {
+    public RefreshToken(String tokenHash, String subject, Instant expiresAt, Instant createdAt,
+            Instant sessionStartedAt) {
         this.tokenHash = tokenHash;
         this.subject = subject;
         this.expiresAt = expiresAt;
         this.createdAt = createdAt;
+        this.sessionStartedAt = sessionStartedAt;
     }
 
     public Long getId() { return id; }
@@ -45,6 +51,7 @@ public class RefreshToken {
     public String getSubject() { return subject; }
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getCreatedAt() { return createdAt; }
+    public Instant getSessionStartedAt() { return sessionStartedAt; }
     public boolean isRevoked() { return revoked; }
     public void revoke() { this.revoked = true; }
 }

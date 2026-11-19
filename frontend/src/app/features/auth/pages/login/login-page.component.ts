@@ -26,6 +26,8 @@ export class LoginPageComponent {
   /** Solo se muestra cuando se llega desde una recuperación exitosa; el estado de navegación no va en la URL. */
   readonly passwordRecovered = signal(
     ((this.router.getCurrentNavigation()?.extras.state ?? history.state ?? {}) as LoginNavigationState).passwordRecovered === true);
+  /** Se muestra una sola vez, cuando el servidor rechazó la renovación de una sesión que existía. */
+  readonly sessionExpired = signal(this.session.consumeSessionExpired());
   readonly form = this.fb.group({
     phone: ['', [Validators.required, Validators.pattern(/^\+?[1-9]\d{7,14}$/)]],
     password: ['', [Validators.required, Validators.maxLength(72)]],

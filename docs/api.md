@@ -21,6 +21,17 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 
 `login` y `refresh` no crean un recurso direccionable, por eso responden `200`. `roles` es una lista de textos (por ejemplo `["USER"]`), de modo que el cliente no necesita decodificar el token para conocerlos. Los errores de cada ruta (`409 PHONE_ALREADY_REGISTERED`, `401 INVALID_CREDENTIALS`, `400 VERIFICATION_CODE_INVALID`, `429 VERIFICATION_RESEND_WAIT`, `401 INVALID_REFRESH_TOKEN`…) usan el sobre de [Errores](#errores).
 
+### Duración de la sesión según el rol
+
+| Cuenta | Token de acceso | Credencial renovable | Tope de la sesión |
+|---|---|---|---|
+| Sin rol `ADMIN` ni `MODERATOR` | 1 hora | 7 días desde su emisión | Ninguno |
+| `ADMIN` o `MODERATOR` | 5 minutos | 15 minutos de inactividad desde su emisión | 8 horas desde el inicio de sesión |
+
+Los valores de las cuentas privilegiadas se configuran con `SECURITY_SESSION_PRIVILEGED_IDLE_TIMEOUT`, `SECURITY_SESSION_PRIVILEGED_ABSOLUTE_LIFETIME` y `SECURITY_SESSION_PRIVILEGED_ACCESS_TOKEN_TTL` (ver [deploy-render.md](deploy-render.md)). Cada renovación emite una credencial nueva; el tope de 8 horas se mide siempre desde el login original y no se reinicia. Para las rutas `/admin/**` el servidor usa los roles que la cuenta tiene en ese momento, no los del token.
+
+`POST /auth/refresh` responde siempre `401 INVALID_REFRESH_TOKEN`, sin distinguir el motivo: credencial desconocida o ya usada (revocada), vencida, cuenta suspendida o inactiva, y, solo para cuentas `ADMIN` o `MODERATOR`, más de 15 minutos sin renovar o más de 8 horas desde el login. Ante ese `401` el cliente borra su sesión y lleva a la persona al inicio de sesión. Un cuerpo sin `refreshToken`, vacío o de más de 256 caracteres responde `400 VALIDATION_FAILED` con `details` para `refreshToken`.
+
 ## Ofertas, categorías y perfiles laborales
 
 | Método | Ruta | Acceso | Uso |
@@ -77,7 +88,7 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 | GET | `/admin/accounts` | Moderador o administrador | Listar cuentas y su estado; paginado, con `roles` como lista de textos |
 | PATCH | `/admin/accounts/{id}/suspension` | Moderador o administrador | Suspensión temporal (`suspendedUntil`) o permanente (`null`), con motivo. Ver [protección de cuentas administradoras](#protección-de-cuentas-administradoras) |
 | PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo. Responde `200` con la cuenta actualizada |
-| GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes; paginado, de la más antigua a la más reciente |
+| GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes; paginado, de la más antigua a la más reciente. |
 | PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER`. Responde `200` con la solicitud actualizada |
 | GET, POST | `/admin/categories` | Administrador | Listar (paginado por nombre) o crear categorías; crear responde `201` con la categoría |
 | PATCH | `/admin/categories/{id}` | Administrador | Renombrar categoría |

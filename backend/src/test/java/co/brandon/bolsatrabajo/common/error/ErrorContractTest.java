@@ -39,6 +39,7 @@ import co.brandon.bolsatrabajo.security.ClockConfig;
 import co.brandon.bolsatrabajo.security.JwtAuthFilter;
 import co.brandon.bolsatrabajo.security.JwtService;
 import co.brandon.bolsatrabajo.security.LocalRsaKeyConfig;
+import co.brandon.bolsatrabajo.security.PrivilegedSessionProperties;
 import co.brandon.bolsatrabajo.security.SecurityErrorWriter;
 import co.brandon.bolsatrabajo.security.WebSecurityConfig;
 import jakarta.validation.Valid;
@@ -49,7 +50,7 @@ import jakarta.validation.constraints.Size;
 @WebMvcTest(ErrorContractTest.ProbeController.class)
 @Import({ErrorContractTest.ProbeController.class, WebSecurityConfig.class, JwtAuthFilter.class,
         SecurityErrorWriter.class, ApiErrorFactory.class, ApiErrorController.class, GlobalExceptionHandler.class,
-        JwtService.class, ClockConfig.class, LocalRsaKeyConfig.class})
+        JwtService.class, PrivilegedSessionProperties.class, ClockConfig.class, LocalRsaKeyConfig.class})
 @ActiveProfiles("local")
 @ExtendWith(OutputCaptureExtension.class)
 class ErrorContractTest {
@@ -64,6 +65,8 @@ class ErrorContractTest {
         UserAccount account = Mockito.mock(UserAccount.class);
         when(account.getStatus()).thenReturn(AccountStatus.ACTIVE);
         when(accounts.findById(7L)).thenReturn(Optional.of(account));
+        // Las rutas /api/admin/** leen los roles de la cuenta (sin roles aquí), no del token.
+        when(accounts.findWithRolesById(7L)).thenReturn(Optional.of(account));
     }
 
     private String bearer() {

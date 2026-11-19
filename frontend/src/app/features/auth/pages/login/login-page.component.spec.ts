@@ -4,6 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ActivatedRoute, ActivatedRouteSnapshot, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
 import { apiError, apiOk } from '../../../../core/http/api-envelope.testing';
+import { SessionService } from '../../../../core/auth/session.service';
 import { LoginPageComponent } from './login-page.component';
 
 describe('LoginPageComponent', () => {
@@ -59,6 +60,62 @@ describe('LoginPageComponent', () => {
     } finally {
       history.replaceState(previous, '');
     }
+  });
+
+  describe('expired session notice', () => {
+    function expireStoredSession(): void {
+      window.sessionStorage.setItem('bolsa-trabajo.refresh-token', 'stale-refresh');
+      TestBed.inject(SessionService).refreshAccessToken().subscribe({ error: () => undefined });
+      controller.expectOne('http://localhost:8080/api/auth/refresh').flush(
+        apiError('INVALID_REFRESH_TOKEN', 'La sesión no es válida o ya venció.'),
+        { status: 401, statusText: 'Unauthorized' });
+    }
+
+    afterEach(() => window.sessionStorage.clear());
+
+    it('is shown, as a status message, when the server expired an existing session', () => {
+      expireStoredSession();
+
+      const fixture = TestBed.createComponent(LoginPageComponent);
+      fixture.detectChanges();
+
+      const notice = fixture.nativeElement.querySelector('.notice-message') as HTMLElement;
+      expect(notice.getAttribute('role')).toBe('status');
+      expect(notice.textContent).toContain('Tu sesión venció');
+    });
+
+    it('is shown only once', () => {
+      expireStoredSession();
+      TestBed.createComponent(LoginPageComponent).detectChanges();
+
+      const again = TestBed.createComponent(LoginPageComponent);
+      again.detectChanges();
+
+      expect(again.nativeElement.querySelector('.notice-message')).toBeNull();
+    });
+
+    it('is not shown on a normal visit to the login', () => {
+      const fixture = TestBed.createComponent(LoginPageComponent);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.notice-message')).toBeNull();
+    });
+
+    it('lets the person sign in again and return to the route they were on', () => {
+      expireStoredSession();
+      const router = TestBed.inject(Router);
+      spyOn(router, 'navigateByUrl').and.resolveTo(true);
+      const route = TestBed.inject(ActivatedRoute);
+      route.snapshot = { queryParamMap: convertToParamMap({ returnUrl: '/my-applications' }) } as ActivatedRouteSnapshot;
+      const fixture = TestBed.createComponent(LoginPageComponent);
+      fixture.componentInstance.form.setValue({ phone: '+573001234567', password: 'valid-password' });
+      fixture.detectChanges();
+
+      fixture.componentInstance.submit();
+      controller.expectOne('http://localhost:8080/api/auth/login').flush(apiOk({ accessToken: 'access', refreshToken: 'refresh' }));
+
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/my-applications');
+    });
   });
 
   it('goes to the public offers list by default after a successful login', () => {

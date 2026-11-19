@@ -9,8 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -23,6 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import co.brandon.bolsatrabajo.auth.api.AdminAccountController;
 import co.brandon.bolsatrabajo.auth.application.AccountAdministrationService;
+import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.dto.AccountManagementResponse;
@@ -32,12 +33,13 @@ import co.brandon.bolsatrabajo.security.ClockConfig;
 import co.brandon.bolsatrabajo.security.JwtAuthFilter;
 import co.brandon.bolsatrabajo.security.JwtService;
 import co.brandon.bolsatrabajo.security.LocalRsaKeyConfig;
+import co.brandon.bolsatrabajo.security.PrivilegedSessionProperties;
 import co.brandon.bolsatrabajo.security.SecurityErrorWriter;
 import co.brandon.bolsatrabajo.security.WebSecurityConfig;
 
 @WebMvcTest(AdminAccountController.class)
 @Import({WebSecurityConfig.class, JwtAuthFilter.class, SecurityErrorWriter.class, ApiErrorFactory.class,
-        JwtService.class, ClockConfig.class, LocalRsaKeyConfig.class})
+        JwtService.class, PrivilegedSessionProperties.class, ClockConfig.class, LocalRsaKeyConfig.class})
 @ActiveProfiles("local")
 class AdminAccountControllerTest {
     @MockitoBean private UserAccountRepository accounts;
@@ -45,11 +47,12 @@ class AdminAccountControllerTest {
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtService jwtService;
 
-    @BeforeEach
-    void activeAccountForSignedRequests() {
+    /** La cuenta 123 está activa y tiene exactamente estos roles; el token solo identifica a la persona. */
+    private void accountHasRoles(AccountRole... roles) {
         UserAccount account = org.mockito.Mockito.mock(UserAccount.class);
         when(account.getStatus()).thenReturn(AccountStatus.ACTIVE);
-        when(accounts.findById(123L)).thenReturn(Optional.of(account));
+        when(account.getRoles()).thenReturn(Set.of(roles));
+        when(accounts.findWithRolesById(123L)).thenReturn(Optional.of(account));
     }
 
     @Test
@@ -84,7 +87,21 @@ class AdminAccountControllerTest {
         }
     }
 
+    @Test
+    void tokenClaimingAdminWithoutTheRoleOnTheAccountIsForbidden() throws Exception {
+        accountHasRoles(AccountRole.USER);
+        String token = "Bearer " + jwtService.createAccessToken("123", List.of("ADMIN"));
+
+        mockMvc.perform(get("/api/admin/accounts").header("Authorization", token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ACCESS_DENIED"))
+                .andExpect(jsonPath("$.data").isEmpty());
+        verifyNoInteractions(administration);
+    }
+
+    /** Autoriza la cuenta 123 con el rol dado y devuelve un token cuyo contenido de roles no importa. */
     private String bearer(String role) {
+        accountHasRoles(AccountRole.valueOf(role));
         return "Bearer " + jwtService.createAccessToken("123", List.of(role));
     }
 }

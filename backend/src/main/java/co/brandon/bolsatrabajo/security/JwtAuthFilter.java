@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import io.jsonwebtoken.JwtException;
+import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import java.time.Clock;
@@ -44,7 +45,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     String subject = jwtService.subject(token);
                     boolean appealSubmission = "POST".equalsIgnoreCase(request.getMethod())
                             && "/api/appeals".equals(request.getRequestURI());
-                    var account = accounts.findById(Long.parseLong(subject)).orElse(null);
+                    // En las rutas administrativas los roles son los que la cuenta tiene ahora, no los del token, de modo
+                    // que retirar o cambiar un rol surte efecto en la siguiente petición. Es la misma lectura de la cuenta
+                    // que ya se hace en cada petición, con los roles cargados.
+                    boolean adminRoute = request.getRequestURI().startsWith("/api/admin/");
+                    long accountId = Long.parseLong(subject);
+                    var account = (adminRoute ? accounts.findWithRolesById(accountId) : accounts.findById(accountId))
+                            .orElse(null);
                     if (account != null && account.restoreExpiredSuspension(clock.instant())) accounts.save(account);
                     if (account == null || (!appealSubmission && account.getStatus() != AccountStatus.ACTIVE)
                             || (appealSubmission && account.getStatus() != AccountStatus.SUSPENDED
@@ -53,7 +60,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                         chain.doFilter(request, response);
                         return;
                     }
-                    var authorities = jwtService.roles(token).stream()
+                    List<String> roles = adminRoute
+                            ? account.getRoles().stream().map(AccountRole::name).toList()
+                            : jwtService.roles(token);
+                    var authorities = roles.stream()
                             .map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList();
                     var authentication = UsernamePasswordAuthenticationToken.authenticated(subject, null, authorities);
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

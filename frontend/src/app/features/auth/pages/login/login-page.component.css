@@ -12,6 +12,7 @@
     input:focus { border-color:var(--color-primary); outline:0; box-shadow:var(--input-focus-ring); }
     .field-error { margin-top:-5px; color:var(--color-danger); font-size:.77rem; }
     .success-message { margin:0 0 14px; padding:10px 12px; border-radius:var(--radius-sm); background:#e7f3ec; color:var(--color-success); font-size:.85rem; line-height:1.5; }
+    .notice-message { margin:0 0 14px; padding:10px 12px; border-radius:var(--radius-sm); background:#fff2d9; color:var(--color-warning); font-size:.85rem; line-height:1.5; }
     .forgot-link { justify-self:end; color:var(--color-primary-dark); font-size:.84rem; font-weight:700; }
     .footer-copy { margin:24px 0 0; color:var(--color-text-muted); font-size:.86rem; text-align:center; }
     .footer-copy a { color:var(--color-primary-dark); font-weight:700; }

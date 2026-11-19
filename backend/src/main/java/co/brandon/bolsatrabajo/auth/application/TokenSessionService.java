@@ -24,6 +24,7 @@ import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.security.JwtService;
+import co.brandon.bolsatrabajo.security.PrivilegedSessionProperties;
 
 @Service
 public class TokenSessionService {
@@ -31,16 +32,19 @@ public class TokenSessionService {
     private final UserAccountRepository accounts;
     private final JwtService jwtService;
     private final Duration refreshTokenTtl;
+    private final PrivilegedSessionProperties privilegedSession;
     private final Clock clock;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public TokenSessionService(RefreshTokenRepository repository, UserAccountRepository accounts, JwtService jwtService,
             @Value("${security.jwt.refresh-token-ttl:PT168H}") Duration refreshTokenTtl,
+            PrivilegedSessionProperties privilegedSession,
             Clock clock) {
         this.repository = repository;
         this.accounts = accounts;
         this.jwtService = jwtService;
         this.refreshTokenTtl = refreshTokenTtl;
+        this.privilegedSession = privilegedSession;
         this.clock = clock;
     }
 
@@ -49,14 +53,14 @@ public class TokenSessionService {
         if (authenticatedSubject == null || authenticatedSubject.isBlank()) {
             throw new IllegalArgumentException("Authenticated subject is required");
         }
-        return issue(authenticatedSubject, List.of());
+        return issue(authenticatedSubject, List.of(), clock.instant());
     }
 
     public TokenPair login(String authenticatedSubject, Collection<String> roles) {
         if (authenticatedSubject == null || authenticatedSubject.isBlank()) {
             throw new IllegalArgumentException("Authenticated subject is required");
         }
-        return issue(authenticatedSubject, roles);
+        return issue(authenticatedSubject, roles, clock.instant());
     }
 
     @Transactional(noRollbackFor = InvalidRefreshTokenException.class)
@@ -90,12 +94,20 @@ public class TokenSessionService {
             repository.revokeAllBySubject(current.getSubject());
             throw new InvalidRefreshTokenException();
         }
+        List<String> roles = account.getRoles().stream().map(AccountRole::name).toList();
+        // Los roles de ahora mandan, no los de la sesión original: una cuenta ascendida con una credencial de
+        // usuario común queda sujeta a la inactividad y al tope. Un vencimiento no revoca las demás sesiones.
+        if (PrivilegedSessionProperties.isPrivileged(roles)
+                && (!current.getCreatedAt().plus(privilegedSession.idleTimeout()).isAfter(now)
+                        || !current.getSessionStartedAt().plus(privilegedSession.absoluteLifetime()).isAfter(now))) {
+            throw new InvalidRefreshTokenException();
+        }
         if (repository.revokeIfActive(hash, now) != 1) {
             repository.revokeAllBySubject(current.getSubject());
             throw new InvalidRefreshTokenException();
         }
 
-        return issue(current.getSubject(), account.getRoles().stream().map(AccountRole::name).toList());
+        return issue(current.getSubject(), roles, current.getSessionStartedAt());
     }
 
     @Transactional
@@ -113,11 +125,22 @@ public class TokenSessionService {
         repository.revokeAllBySubject(subject);
     }
 
-    private TokenPair issue(String subject, Collection<String> roles) {
+    private TokenPair issue(String subject, Collection<String> roles, Instant sessionStartedAt) {
         String rawRefreshToken = generateRefreshToken();
         Instant now = clock.instant();
-        repository.save(new RefreshToken(hash(rawRefreshToken), subject, now.plus(refreshTokenTtl), now));
+        repository.save(new RefreshToken(hash(rawRefreshToken), subject, refreshExpiry(roles, now, sessionStartedAt),
+                now, sessionStartedAt));
         return new TokenPair(jwtService.createAccessToken(subject, roles), rawRefreshToken);
+    }
+
+    /** Cuentas privilegiadas: la ventana de inactividad, sin pasar del tope absoluto de la sesión. */
+    private Instant refreshExpiry(Collection<String> roles, Instant now, Instant sessionStartedAt) {
+        if (!PrivilegedSessionProperties.isPrivileged(roles)) {
+            return now.plus(refreshTokenTtl);
+        }
+        Instant idleExpiry = now.plus(privilegedSession.idleTimeout());
+        Instant absoluteExpiry = sessionStartedAt.plus(privilegedSession.absoluteLifetime());
+        return idleExpiry.isBefore(absoluteExpiry) ? idleExpiry : absoluteExpiry;
     }
 
     private String generateRefreshToken() {

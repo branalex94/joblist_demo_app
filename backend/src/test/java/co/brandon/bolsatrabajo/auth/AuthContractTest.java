@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -122,6 +124,108 @@ class AuthContractTest extends ApiContractIntegrationTest {
     @Test
     void currentAccountWithoutSessionIs401() throws Exception {
         expectError(send(get("/api/me"), null), 401, "UNAUTHENTICATED", "/api/me");
+    }
+
+    // ---- POST /api/auth/refresh: errores y sesión privilegiada ------------------------------------------
+
+    private ResultActions refresh(String refreshToken) throws Exception {
+        return json(post("/api/auth/refresh"), null, """
+                {"refreshToken":"%s"}""".formatted(refreshToken));
+    }
+
+    /** Una cuenta verificada con el rol dado; devuelve su teléfono. */
+    private String accountWithRole(String role) throws Exception {
+        String phone = verifiedAccount();
+        jdbc.update("insert into account_roles (account_id, role) select id, ? from user_accounts where phone = ?",
+                role, phone);
+        return phone;
+    }
+
+    private long accountId(String phone) {
+        return jdbc.queryForObject("select id from user_accounts where phone = ?", Long.class, phone);
+    }
+
+    @Test
+    void refreshWithAnUnknownCredentialIs401InvalidRefreshToken() throws Exception {
+        expectError(refresh("desconocido"), 401, "INVALID_REFRESH_TOKEN", "/api/auth/refresh");
+    }
+
+    @Test
+    void refreshWithARevokedCredentialIs401InvalidRefreshToken() throws Exception {
+        JsonNode tokens = login(verifiedAccount());
+        refresh(tokens.get("refreshToken").asString()).andExpect(status().isOk());
+
+        expectError(refresh(tokens.get("refreshToken").asString()), 401, "INVALID_REFRESH_TOKEN", "/api/auth/refresh");
+    }
+
+    @Test
+    void refreshWithAnInvalidBodyIs400ValidationFailedWithDetails() throws Exception {
+        for (String body : new String[] {"{}", "{\"refreshToken\":\"\"}", "{\"refreshToken\":\"" + "x".repeat(257) + "\"}"}) {
+            expectError(json(post("/api/auth/refresh"), null, body), 400, "VALIDATION_FAILED", "/api/auth/refresh")
+                    .andExpect(jsonPath("$.details[0].field").value("refreshToken"))
+                    .andExpect(jsonPath("$.details[0].code").isNotEmpty())
+                    .andExpect(jsonPath("$.details[0].msg").isNotEmpty());
+        }
+    }
+
+    @Test
+    void privilegedSessionGetsAFifteenMinuteCredentialAndRenewsWhileActive() throws Exception {
+        String phone = accountWithRole("ADMIN");
+        JsonNode tokens = login(phone);
+
+        long idleSeconds = jdbc.queryForObject("select extract(epoch from expires_at - created_at) from refresh_tokens "
+                + "where subject = ?", Long.class, String.valueOf(accountId(phone)));
+        org.assertj.core.api.Assertions.assertThat(idleSeconds).isEqualTo(15 * 60);
+
+        expectOk(refresh(tokens.get("refreshToken").asString()), 200, "/api/auth/refresh")
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.data.refreshToken").isNotEmpty());
+    }
+
+    @Test
+    void privilegedSessionIsRejectedAfterTheIdleTimeout() throws Exception {
+        String phone = accountWithRole("MODERATOR");
+        JsonNode tokens = login(phone);
+        jdbc.update("update refresh_tokens set created_at = now() - interval '16 minutes', "
+                + "expires_at = now() - interval '1 minute' where subject = ?", String.valueOf(accountId(phone)));
+
+        expectError(refresh(tokens.get("refreshToken").asString()), 401, "INVALID_REFRESH_TOKEN", "/api/auth/refresh");
+    }
+
+    @Test
+    void privilegedSessionIsRejectedAfterTheAbsoluteCapEvenWithContinuousActivity() throws Exception {
+        String phone = accountWithRole("ADMIN");
+        JsonNode tokens = login(phone);
+        jdbc.update("update refresh_tokens set session_started_at = now() - interval '9 hours' where subject = ?",
+                String.valueOf(accountId(phone)));
+
+        expectError(refresh(tokens.get("refreshToken").asString()), 401, "INVALID_REFRESH_TOKEN", "/api/auth/refresh");
+    }
+
+    @Test
+    void renewalKeepsTheOriginalSessionStart() throws Exception {
+        String phone = accountWithRole("ADMIN");
+        JsonNode tokens = login(phone);
+        jdbc.update("update refresh_tokens set session_started_at = now() - interval '3 hours' where subject = ?",
+                String.valueOf(accountId(phone)));
+        Long before = jdbc.queryForObject("select extract(epoch from session_started_at)::bigint from refresh_tokens "
+                + "where subject = ?", Long.class, String.valueOf(accountId(phone)));
+
+        refresh(tokens.get("refreshToken").asString()).andExpect(status().isOk());
+
+        List<Long> after = jdbc.queryForList("select extract(epoch from session_started_at)::bigint from refresh_tokens "
+                + "where subject = ?", Long.class, String.valueOf(accountId(phone)));
+        org.assertj.core.api.Assertions.assertThat(after).hasSize(2).containsOnly(before);
+    }
+
+    @Test
+    void nonPrivilegedSessionKeepsTheSevenDayCredential() throws Exception {
+        String phone = verifiedAccount();
+        login(phone);
+
+        long seconds = jdbc.queryForObject("select extract(epoch from expires_at - created_at) from refresh_tokens "
+                + "where subject = ?", Long.class, String.valueOf(accountId(phone)));
+        org.assertj.core.api.Assertions.assertThat(seconds).isEqualTo(7 * 24 * 3600);
     }
 
     @Test

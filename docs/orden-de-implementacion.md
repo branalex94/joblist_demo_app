@@ -1,6 +1,6 @@
 # Orden de implementación de los changes
 
-Guía del orden natural en que conviene implementar los changes de OpenSpec de BolsaTrabajo. Parte de las dependencias que declaran los `proposal.md`, del código existente y de las decisiones tomadas hasta ahora. Fecha del análisis: 2026-11-14. Última actualización del estado: 2026-11-18.
+Guía del orden natural en que conviene implementar los changes de OpenSpec de BolsaTrabajo. Parte de las dependencias que declaran los `proposal.md`, del código existente y de las decisiones tomadas hasta ahora. Fecha del análisis: 2026-11-14. Última actualización del estado: 2026-11-19.
 
 > **Qué está decidido y qué es sugerencia.** Las siguientes decisiones están confirmadas: el primer hito es un **piloto cerrado y funcional en Puerto Asís** (moderación manual); el proveedor de SMS real se pospone y el piloto usa el canal provisional por log; la recuperación de contraseña entra en el MVP porque es la vía del primer administrador; el MFA (TOTP) es solo para `ADMIN` y obligatorio antes de abrir al público; las sesiones de `ADMIN` y `MODERATOR` vencen a los 15 minutos de inactividad; y el **contrato de la API** (errores y respuestas uniformes) es **urgente** y obligatorio para endpoints existentes y nuevos: está declarado como regla en `openspec/config.yaml` y se resuelve en la Ola 0. El resto del orden es una propuesta basada en dependencias: puedes reordenar las olas, pero respeta las dependencias "duras" de la tabla de cada ola.
 
@@ -17,7 +17,9 @@ Guía del orden natural en que conviene implementar los changes de OpenSpec de B
 | `add-profile-search-ui` (#27) | ✅ Implementado y archivado (2026-11-18). Se hizo sin #6 ni #7: la búsqueda no ofrece contacto (solo se expone al postularse), así que esa dependencia dejó de aplicar |
 | `add-profile-search-filters` | ✅ Implementado y archivado (2026-11-18). Etiquetas en el perfil laboral y filtros por etiqueta en «Buscar trabajadores»; sincronizó `job-seeker-profiles` |
 | `add-password-recovery-ui` (#1) | ✅ Implementado y archivado (2026-11-18); sincronizó `user-auth` |
-| Los otros 27 | 📝 Solo tienen `proposal.md`, incluidos los últimos creados: `harden-admin-sessions` y `add-admin-mfa-totp`. **Siguiente: Ola 1** (`add-logout-ui`) |
+| `add-logout-ui` (#2) | ✅ Implementado y archivado (2026-11-18); sincronizó `user-auth` |
+| `harden-admin-sessions` (#3) | ✅ Implementado y archivado (2026-11-19); sincronizó `user-auth`. Sesión de `ADMIN` y `MODERATOR` con 15 min de inactividad, 8 h de tope y token de acceso de 5 min; roles de `/api/admin/**` leídos de la cuenta; migración `V3`. **La Ola 1 está completa.** Quedó sin confirmar el recorrido visual en el navegador (redirección al login por sesión vencida) |
+| Los otros 25 | 📝 Solo tienen `proposal.md`, incluido `add-admin-mfa-totp`. **Siguiente: Ola 2** (`add-admin-company-verification-ui`) |
 
 Un change con solo `proposal.md` necesita `/opsx:propose <nombre>` (genera specs, diseño y tareas) antes de `/opsx:apply <nombre>`.
 
@@ -28,10 +30,10 @@ OLA 0  Contrato de la API  [COMPLETA]
  U1 standardize-api-errors --> U2 standardize-api-responses      U3 fix-profile-search-without-query
         |
         v
-OLA 1  Acceso operable            OLA 2  Flujo principal               OLA 3  Moderacion minima
- recovery-ui                       company-verification-ui              split-report-categories
- logout-ui                         clarify-publisher-eligibility        report-ui
- harden-admin-sessions             whatsapp-contact                     admin-offer-moderation-actions-ui
+OLA 1  Acceso operable [COMPLETA] OLA 2  Flujo principal               OLA 3  Moderacion minima
+ recovery-ui (hecho)               company-verification-ui              split-report-categories
+ logout-ui (hecho)                 clarify-publisher-eligibility        report-ui
+ harden-admin-sessions (hecho)     whatsapp-contact                     admin-offer-moderation-actions-ui
         |                          service-offer-contact                route-reported-offers-to-review
         v                          offer-close-ui                       moderation-notices-ui
    [bootstrap listo]               public-and-user-dashboards                  |
@@ -54,7 +56,7 @@ OLA 7  Crecimiento (en cualquier momento tras el hito A, segun prioridad)
 
 | Hito | Se alcanza al terminar | Qué permite |
 |---|---|---|
-| **A. Piloto funcional** | Olas 0 (✅ completa), 1 y 2 (la Ola 0 iba primero: cada pantalla nueva se construye sobre el contrato de la API) | Un grupo cerrado y conocido se registra, una empresa se verifica, publica, otras personas se postulan y se contactan por WhatsApp. El operador entrega los códigos a mano y modera con la interfaz actual. |
+| **A. Piloto funcional** | Olas 0 y 1 (✅ completas) y 2 (la Ola 0 iba primero: cada pantalla nueva se construye sobre el contrato de la API) | Un grupo cerrado y conocido se registra, una empresa se verifica, publica, otras personas se postulan y se contactan por WhatsApp. El operador entrega los códigos a mano y modera con la interfaz actual. |
 | **B. Moderación operativa** | Olas 3 y 4 | Cualquier usuario reporta, las ofertas muy reportadas pasan a revisión, los avisos llegan al afectado y hay sanciones progresivas auditables. |
 | **C. Abrir al público** | Ola 6 (más las olas 3 a 5 recomendadas) | Códigos por SMS reales, MFA obligatorio para administradores y apelaciones para suspendidos sin sesión. |
 
@@ -81,7 +83,9 @@ Notas:
 - **Efecto en los demás changes.** `add-password-recovery-ui` (códigos inválidos o vencidos), `add-report-ui` (409 y 400 con campos) y las demás pantallas deben leer `code` y `details` en lugar de adivinar por el estado HTTP. `add-admin-moderation-history-ui` debe usar el cuerpo de paginación de U2.
 - Backend y frontend se despliegan juntos: ambos cambios rompen la forma anterior, que solo consume este frontend.
 
-## Ola 1 · Acceso operable (hito A)
+## Ola 1 · Acceso operable (hito A) ✅ completa
+
+Estado: los tres changes están implementados y archivados (2026-11-18 y 2026-11-19). Lo que sigue se conserva como contexto.
 
 Objetivo: que el operador pueda crear al primer administrador y que este pueda entrar y operar con seguridad.
 
@@ -89,13 +93,13 @@ Objetivo: que el operador pueda crear al primer administrador y que este pueda e
 |---|---|---|---|---|
 | — | `bootstrap-platform-admin` ✅ archivado | `add-placeholder-verification-sender` ✅ | — | Quién es el operador técnico |
 | 1 ✅ | `add-password-recovery-ui` | Canal de entrega de códigos ✅ | `bootstrap-platform-admin`, **U1** (lee `code` en los errores de código inválido o vencido) | Ninguna |
-| 2 | `add-logout-ui` | Ninguna | `add-public-and-user-dashboards` (layout) | Ninguna. Si el layout global no existe, el botón va temporalmente en `account-page` |
-| 3 | `harden-admin-sessions` | Ninguna | `bootstrap-platform-admin` | Tope absoluto (8 h), si `MODERATOR` lleva los mismos valores y el margen del token de acceso |
+| 2 ✅ | `add-logout-ui` | Ninguna | `add-public-and-user-dashboards` (layout) | Archivado. El botón vive donde exista cada pantalla; cuando llegue el layout global (#9) se mueve allí |
+| 3 ✅ | `harden-admin-sessions` | Ninguna | `bootstrap-platform-admin` | Archivado. Decidido: tope de 8 h y token de acceso de 5 min, mismos valores para `MODERATOR`, y se acepta el margen de 5 min tras cerrar sesión (el estado de la cuenta ya se verifica en cada petición) |
 
 Notas:
 - Sin el #1 el primer administrador solo puede entrar por la API. Despliégalo antes de crear al administrador en producción. Está implementado y archivado (2026-11-18): pantallas `/recovery` y `/recovery/confirm`; el recorrido visual en el navegador quedó sin confirmar.
 - El #1 cambia el destino por defecto del login de `/account` a `/offers` (aplica a todos los inicios de sesión). Cuando el #9 cree el landing en `/`, debe cambiar la constante `DEFAULT_DESTINATION` (`core/navigation/default-destination.ts`) a `/`: la usan el login, `guestGuard`, `adminGuard` y la ruta `**`.
-- El #3 agrega una columna a `refresh_tokens`: es una migración Flyway.
+- El #3 agregó `refresh_tokens.session_started_at` con la migración `V3`. Los valores de sesión privilegiada se configuran con `SECURITY_SESSION_PRIVILEGED_*` (ver [deploy-render.md](deploy-render.md)) y su duración por rol está en [api.md](api.md). Con él, una sesión `ADMIN` vencida lleva al inicio de sesión con el aviso «Tu sesión venció»; el recorrido visual en el navegador quedó sin confirmar.
 
 ## Ola 2 · Flujo principal (hito A)
 
@@ -108,7 +112,7 @@ Objetivo: el recorrido registro → verificar empresa → publicar → postulars
 | 6 | `add-whatsapp-contact` | Ninguna | #5 | ¿`contactEmail` por oferta o en un perfil de empresa? |
 | 7 | `add-service-offer-contact` | **#6** (reutiliza `contact-channel`) | — | Límite diario de contactos revelados |
 | 8 | `add-offer-close-ui` | Ninguna | — | ¿Qué pasa con las postulaciones abiertas al cerrar? ¿Se puede cerrar una oferta `INACTIVE`? |
-| 9 | `add-public-and-user-dashboards` | #2 (el botón de cerrar sesión vive en su layout) | #4 a #8 | Qué muestra el dashboard público; si se conserva la guía de diseño. **Sugerido para que el MVP sea presentable:** hoy la ruta raíz muestra la guía de estilos. **Debe mover el destino por defecto del login de `/offers` a `/`** (lo fijó el #1) |
+| 9 | `add-public-and-user-dashboards` | #2 ✅ (el botón de cerrar sesión pasa a su layout) | #4 a #8 | Qué muestra el dashboard público; si se conserva la guía de diseño. **Sugerido para que el MVP sea presentable:** hoy la ruta raíz muestra la guía de estilos. **Debe mover el destino por defecto del login de `/offers` a `/`** (lo fijó el #1) |
 
 Notas:
 - **Orden peligroso:** si el #5 llega antes que el #4, nadie puede publicar ofertas `JOB`, porque nadie llega a `EMPLOYER`.
@@ -163,7 +167,7 @@ Objetivo: lo que es obligatorio antes de que cualquier persona pueda registrarse
 | # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
 |---|---|---|---|---|
 | 23 | `add-sms-verification-provider` | Canal de entrega ✅ | — | Elegir proveedor; quién asume el costo |
-| 24 | `add-admin-mfa-totp` | `bootstrap-platform-admin`, `add-password-recovery-ui` (#1) | `harden-admin-sessions` (#3) | Qué pasa con los admins existentes al activar `required`; cantidad de códigos de respaldo; cómo se cierra la ventana de la inscripción inicial |
+| 24 | `add-admin-mfa-totp` | `bootstrap-platform-admin`, `add-password-recovery-ui` (#1) | `harden-admin-sessions` ✅ (#3) | Qué pasa con los admins existentes al activar `required`; cantidad de códigos de respaldo; cómo se cierra la ventana de la inscripción inicial |
 | 25 | `add-appeal-ui` | **#23** (apelación sin sesión con código) | #14 | ¿Evidencia solo texto? ¿Cómo apela quien está suspendido? |
 | 26 | `add-admin-appeals-ui` | **#25** | — | Ninguna propia |
 
@@ -198,7 +202,7 @@ add-placeholder-verification-sender (hecho)
    +--> add-password-recovery-ui ----------+--> add-admin-mfa-totp
 
 add-whatsapp-contact --> add-service-offer-contact
-add-logout-ui --> add-public-and-user-dashboards
+add-logout-ui (hecho) --> add-public-and-user-dashboards
 add-user-warnings --> add-automatic-temporary-suspension
 add-sms-verification-provider --> add-appeal-ui --> add-admin-appeals-ui
 ```
@@ -206,7 +210,7 @@ add-sms-verification-provider --> add-appeal-ui --> add-admin-appeals-ui
 ## Reglas para no tropezar
 
 1. **Un change a la vez**, en este ciclo: `/opsx:propose` → revisión → `/opsx:apply` → `/opsx:archive`. Archiva cada change antes de empezar el siguiente que modifique el mismo spec, para que las deltas apliquen sobre el spec principal.
-2. **Migraciones de Flyway.** Varios changes agregan una (`harden-admin-sessions`, `add-admin-mfa-totp`, `split-report-categories`, `clarify-publisher-eligibility`, `show-address-to-verified-users`, `limit-review-to-new-publishers`, `add-automatic-temporary-suspension`, `add-sensitive-word-review`, `add-whatsapp-contact`, entre otros). El número de versión (`V2`, `V3`…) se asigna al implementar, en orden; sigue [database-migrations.md](database-migrations.md).
+2. **Migraciones de Flyway.** Varios changes agregan una (`add-admin-mfa-totp`, `split-report-categories`, `clarify-publisher-eligibility`, `show-address-to-verified-users`, `limit-review-to-new-publishers`, `add-automatic-temporary-suspension`, `add-sensitive-word-review`, `add-whatsapp-contact`, entre otros). El número de versión se asigna al implementar, en orden (`V2` y `V3` ya están usadas, por `add-profile-search-filters` y `harden-admin-sessions`; la siguiente es `V4`); sigue [database-migrations.md](database-migrations.md).
 3. **Proposals con texto desactualizado.** Al ejecutar `/opsx:propose` sobre ellos, corrige:
    - `add-whatsapp-contact` y `add-service-offer-contact` piden archivar `initial-project-setup`: ya está archivado.
    - `split-report-categories` dice que no hay Flyway: ya existe, y la migración de categorías es una migración versionada.

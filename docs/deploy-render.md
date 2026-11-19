@@ -42,6 +42,11 @@ El frontend reenvía `/api` al backend mediante Nginx. Configura los servicios e
    | `CORS_ALLOWED_ORIGINS` | URL pública del frontend, por ejemplo `https://bolsatrabajo-ui.onrender.com` |
    | `JWT_PRIVATE_KEY_LOCATION` | `file:/etc/secrets/private_key.pem` |
    | `JWT_PUBLIC_KEY_LOCATION` | `file:/etc/secrets/public_key.pem` |
+   | `SECURITY_SESSION_PRIVILEGED_IDLE_TIMEOUT` | Opcional. Inactividad máxima de `ADMIN` y `MODERATOR`; por defecto `PT15M` |
+   | `SECURITY_SESSION_PRIVILEGED_ABSOLUTE_LIFETIME` | Opcional. Duración máxima de su sesión desde el inicio de sesión; por defecto `PT8H` |
+   | `SECURITY_SESSION_PRIVILEGED_ACCESS_TOKEN_TTL` | Opcional. Vigencia de su token de acceso; por defecto `PT5M` |
+
+   Los tres valores de sesión privilegiada usan formato ISO-8601 y se validan al iniciar: deben ser positivos, la inactividad mayor que la vigencia del token de acceso, y la duración absoluta no menor que la inactividad. Si no lo son, el backend no arranca y el mensaje nombra la propiedad. Pasada la inactividad máxima o la duración absoluta, la persona vuelve a iniciar sesión; los usuarios sin rol administrativo no se ven afectados.
 
 5. Genera una pareja RSA fuera del repositorio. Por ejemplo, con OpenSSL:
 

@@ -12,9 +12,22 @@ export class SessionService {
   private readonly authApi = inject(AuthApiService);
   private readonly platformId = inject(PLATFORM_ID);
   private readonly accessToken = signal<string | null>(null);
+  private readonly expired = signal(false);
   private refreshInFlight?: Observable<string>;
 
   readonly isAuthenticated = this.accessToken.asReadonly();
+  /**
+   * `true` cuando el servidor rechazó la renovación de una sesión que existía (inactividad, tope de duración,
+   * revocación). No se activa si no había sesión ni al cerrar sesión por voluntad de la persona.
+   */
+  readonly sessionExpired = this.expired.asReadonly();
+
+  /** Lee el aviso de sesión vencida y lo reinicia, para que se muestre una sola vez en el inicio de sesión. */
+  consumeSessionExpired(): boolean {
+    const value = this.expired();
+    this.expired.set(false);
+    return value;
+  }
 
   getAccessToken(): string | null {
     return this.accessToken();
@@ -53,6 +66,9 @@ export class SessionService {
       map((tokens) => tokens.accessToken),
       catchError((error: unknown) => {
         this.clear();
+        if ((error as { status?: unknown } | null)?.status === 401) {
+          this.expired.set(true);
+        }
         return throwError(() => error);
       }),
       finalize(() => this.refreshInFlight = undefined),
@@ -75,6 +91,7 @@ export class SessionService {
   }
 
   private accept(tokens: TokenPair): void {
+    this.expired.set(false);
     this.accessToken.set(tokens.accessToken);
     this.writeRefreshToken(tokens.refreshToken);
   }

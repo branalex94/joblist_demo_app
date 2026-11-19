@@ -47,13 +47,14 @@ import co.brandon.bolsatrabajo.security.ClockConfig;
 import co.brandon.bolsatrabajo.security.JwtAuthFilter;
 import co.brandon.bolsatrabajo.security.JwtService;
 import co.brandon.bolsatrabajo.security.LocalRsaKeyConfig;
+import co.brandon.bolsatrabajo.security.PrivilegedSessionProperties;
 import co.brandon.bolsatrabajo.security.SecurityErrorWriter;
 import co.brandon.bolsatrabajo.security.WebSecurityConfig;
 
 /** Contrato de entradas inválidas en los listados paginados: 400 con code estable, nunca 500. */
 @WebMvcTest({OfferController.class, JobSeekerProfileController.class})
 @Import({WebMvcContractConfig.class, WebSecurityConfig.class, JwtAuthFilter.class, SecurityErrorWriter.class,
-        ApiErrorFactory.class, ApiErrorController.class, GlobalExceptionHandler.class, JwtService.class,
+        ApiErrorFactory.class, ApiErrorController.class, GlobalExceptionHandler.class, JwtService.class, PrivilegedSessionProperties.class,
         ClockConfig.class, LocalRsaKeyConfig.class})
 @ActiveProfiles("local")
 class PaginationContractTest {
