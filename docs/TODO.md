@@ -60,9 +60,17 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] ⚪ ¿Un usuario que sale de una suspensión vuelve a requerir revisión previa? Recomendación: sí, durante sus siguientes 3 publicaciones.
 
 ### `clarify-publisher-eligibility`
-- [ ] 🟡 Los pequeños comerciantes sin NIT no podrán publicar vacantes. ¿Se acepta, o se crea una verificación alterna de "negocio" (ej. RUT de persona natural, registro de la cámara de comercio)?
-- [ ] 🟡 Ofertas `JOB` existentes de autores sin rol `EMPLOYER`: ¿se inactivan o se respetan hasta su cierre?
-- [ ] ⚪ Si se revoca la verificación de una empresa, ¿sus ofertas `JOB` activas se inactivan? Recomendación: sí, con aviso.
+- [x] Comerciantes sin NIT: se acepta su RUT como NIT; el número y el dígito de verificación se separan en `split-tax-id-check-digit`.
+- [x] Ofertas `JOB` existentes de autores sin `EMPLOYER`: no hay ofertas reales, se despliega desde cero; sin transición.
+- [x] Efecto de revocar la verificación: se mueve al change futuro `add-company-verification-revocation`.
+
+### `split-tax-id-check-digit`
+- [ ] ⚪ ¿Se valida el DV con el algoritmo de la DIAN? Recomendación: solo formato en el MVP.
+
+### `add-company-verification-revocation`
+- [ ] ⚪ Si se revoca la verificación, ¿sus ofertas `JOB` activas se inactivan? Recomendación: sí, con aviso.
+- [ ] ⚪ ¿La cuenta revocada puede volver a solicitar la verificación? Recomendación: sí.
+- [ ] ⚪ ¿Quién puede revocar: moderadores y administradores, o solo administradores?
 
 ### `show-address-to-verified-users`
 - [ ] ⚪ ¿La referencia general (barrio/sector) de personas es pública o solo para usuarios verificados? Recomendación: pública, porque ya no es un dato sensible.

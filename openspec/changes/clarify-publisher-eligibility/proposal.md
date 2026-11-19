@@ -8,13 +8,15 @@ La sección 6 dice "puede publicar empresas certificadas", pero la sección 3 di
 
 - **Ofertas de empleo (`JOB`):** solo empresas verificadas (rol `EMPLOYER`).
 - **Ofertas de servicios (`SERVICE`):** cualquier usuario verificado (teléfono verificado, cuenta activa, términos aceptados).
+- **Comerciantes sin NIT:** se aceptan con su RUT, que funciona como NIT en la verificación de empresa. No se crea una verificación alterna de "negocio". Separar el número del dígito de verificación para no generar fricción es un change aparte: `split-tax-id-check-digit`.
+- **Ofertas `JOB` existentes:** no hay ofertas reales; se despliega desde cero. No se necesita regla de transición, migración ni script.
+- **Revocar la verificación:** fuera de alcance. Hoy solo se puede rechazar una solicitud `PENDING`; no existe un camino de `VERIFIED` a revocado. Se define en el change futuro `add-company-verification-revocation`.
 
 ## What Changes
 
-- Validar en el backend que una oferta `JOB` solo la cree o edite una cuenta con rol `EMPLOYER` vigente; cualquier otro caso responde 403 con un mensaje que invite a verificar la empresa.
+- Validar en el backend que una oferta `JOB` solo la cree o edite una cuenta con rol `EMPLOYER` vigente; cualquier otro caso responde 403 con un mensaje que invite a verificar la empresa con NIT o RUT.
 - Mantener los requisitos actuales para `SERVICE`.
 - En el formulario de publicación, mostrar el tipo `JOB` solo a empresas verificadas; para el resto, mostrar un acceso a "Verificar mi empresa".
-- Definir qué pasa con ofertas `JOB` existentes de cuentas sin rol `EMPLOYER` y con ofertas `JOB` activas si se revoca la verificación de la empresa.
 
 ## Capabilities
 
@@ -28,15 +30,11 @@ Ninguna.
 
 ## Impact
 
-- Backend: `UserAccount` (regla por tipo), `OfferService.create/update`, `CompanyVerificationService` (efecto de revocar).
+- Backend: `UserAccount` (regla por tipo), `OfferService.create/update`.
 - Frontend: `publish-offer-page`.
-- **Producto:** los pequeños comerciantes sin NIT no podrán publicar vacantes. Pueden publicar servicios o verificar su negocio (ver `docs/TODO.md`).
-- **Datos:** las ofertas `JOB` existentes de autores sin rol `EMPLOYER` necesitan una regla de transición.
+- **Producto:** quien no tenga NIT ni RUT no podrá publicar vacantes; sí puede publicar servicios.
 
-## Configuración para producción
+## Dependencias
 
-- Antes de desplegar, ejecutar un script que pase a `INACTIVE` (o deje como están, según se decida) las ofertas `JOB` de autores sin rol `EMPLOYER`.
-
-## Pendientes
-
-- Ver `docs/TODO.md`: verificación para comerciantes sin NIT, transición de ofertas existentes y efecto de revocar la verificación.
+- Depende de `add-admin-company-verification-ui` (archivado): sin él nadie llega a `EMPLOYER`.
+- Conviene después de `split-tax-id-check-digit` para que el acceso "Verificar mi empresa" ya acepte el RUT sin fricción.

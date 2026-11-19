@@ -109,7 +109,8 @@ Objetivo: el recorrido registro → verificar empresa → publicar → postulars
 | # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
 |---|---|---|---|---|
 | 4 ✅ | `add-admin-company-verification-ui` | `bootstrap-platform-admin` (sin administrador no hay pantalla utilizable) | — | Archivado. NIT: consulta manual en el RUES en el MVP, sin adjuntos |
-| 5 | `clarify-publisher-eligibility` | **#4** | — | Qué pasa con las ofertas `JOB` existentes de autores sin `EMPLOYER`; comerciantes sin NIT; efecto de revocar la verificación |
+| 4b | `split-tax-id-check-digit` | **#4** | Antes del #5 | NIT o RUT con número y dígito de verificación separados; validar el DV solo por formato en el MVP |
+| 5 | `clarify-publisher-eligibility` | **#4** | #4b | Ninguna. Decidido: RUT cuenta como NIT; sin ofertas existentes; revocar va en `add-company-verification-revocation` (ver Ola 3) |
 | 6 | `add-whatsapp-contact` | Ninguna | #5 | ¿`contactEmail` por oferta o en un perfil de empresa? |
 | 7 | `add-service-offer-contact` | **#6** (reutiliza `contact-channel`) | — | Límite diario de contactos revelados |
 | 8 | `add-offer-close-ui` | Ninguna | — | ¿Qué pasa con las postulaciones abiertas al cerrar? ¿Se puede cerrar una oferta `INACTIVE`? |
@@ -118,7 +119,7 @@ Objetivo: el recorrido registro → verificar empresa → publicar → postulars
 Notas:
 - **Orden peligroso:** si el #5 llega antes que el #4, nadie puede publicar ofertas `JOB`, porque nadie llega a `EMPLOYER`.
 - El #9 es grande (layout + dos dashboards + capability nueva). Una forma de acortar el camino al hito A es entregar primero el layout y el dashboard público, y dejar para después lo que depende de la Ola 3 (avisos de moderación en el dashboard de usuario). Es una decisión pendiente.
-- El #5 migra datos de ofertas existentes: va como migración Flyway, no como script manual.
+- El #5 ya no migra datos: no hay ofertas reales y se despliega desde cero.
 
 ## Ola 3 · Moderación mínima (hito B)
 
@@ -131,6 +132,7 @@ Objetivo: que los reportes tengan entrada real y consecuencias visibles.
 | 12 | `add-admin-offer-moderation-actions-ui` | Ninguna | — | Ninguna |
 | 13 | `route-reported-offers-to-review` | Ninguna | **#11** (sin reportes reales no hay umbral que alcanzar) | Umbral 3 o 10; actualizar el documento de producto |
 | 14 | `add-moderation-notices-ui` | Ninguna | #9 (indicador en el layout) | Una cuenta suspendida no ve su aviso: ¿motivo en la respuesta de login rechazado? |
+| 14b | `add-company-verification-revocation` | **#5** | #14 (el aviso al autor usa los avisos de moderación) | Efecto sobre las ofertas `JOB` activas (recomendado: inactivar con aviso); si la cuenta puede volver a solicitar; quién puede revocar |
 
 Notas:
 - El #13 alimenta las sanciones: al rechazar u ocultar, los reportes se resuelven como válidos y cuentan para la Ola 4.
