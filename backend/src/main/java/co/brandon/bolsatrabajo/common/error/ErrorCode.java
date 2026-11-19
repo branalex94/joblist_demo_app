@@ -45,6 +45,8 @@ public enum ErrorCode {
             "Necesitas una cuenta activa, con teléfono verificado y términos aceptados para publicar."),
     VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB(HttpStatus.FORBIDDEN,
             "Para publicar ofertas de empleo verifica tu empresa con NIT o RUT."),
+    CONTACT_EMAIL_NOT_ALLOWED(HttpStatus.BAD_REQUEST,
+            "El correo empresarial solo se admite en las ofertas de empleo."),
     SALARY_RANGE_INVALID(HttpStatus.BAD_REQUEST, "El salario mínimo no puede superar al máximo."),
     CATEGORY_NOT_FOUND(HttpStatus.NOT_FOUND, "La categoría no existe."),
     CATEGORY_ALREADY_EXISTS(HttpStatus.CONFLICT, "Ya existe una categoría con ese nombre."),

@@ -159,6 +159,7 @@ $serviceBody = @{
 }
 Assert-Status 'Cuenta común publica un servicio' (Invoke-Api POST '/offers' $serviceBody $worker.accessToken) 201
 $unverifiedJob = Invoke-Api POST '/offers' ($serviceBody.Clone() | ForEach-Object { $_.type = 'JOB'; $_ }) $company.accessToken
+Assert-Status 'Un servicio no admite correo empresarial' (Invoke-Api POST '/offers' ($serviceBody.Clone() | ForEach-Object { $_.contactEmail = 'a@b.co'; $_ }) $worker.accessToken) 400
 Assert-Status 'Cuenta sin empresa verificada no publica empleos' $unverifiedJob 403
 Assert-True 'El error indica verificar la empresa' ($unverifiedJob.Code -eq 'VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB' -and $null -eq $unverifiedJob.Envelope.data)
 
@@ -177,6 +178,7 @@ $offerBody = @{
     type = 'JOB'; categoryId = $categoryId; title = "Auxiliar de bodega E2E $runId"
     description = 'Apoyo en inventario y despacho.'; responsibilities = 'Recibir y organizar mercancia.'
     municipality = 'Puerto Asis'; salaryMin = 1300000; salaryMax = 1600000; address = 'Barrio Centro'
+    contactEmail = "rrhh$runId@empresa.test"
 }
 $offer = Invoke-Api POST '/offers' $offerBody $company.accessToken
 Assert-Status 'Empresa verificada publica un empleo' $offer 201
@@ -188,6 +190,7 @@ Assert-Status 'Aprobar sin motivo es rechazado' (Invoke-Api PATCH "/admin/offers
 Assert-Status 'Administrador aprueba la oferta' (Invoke-Api PATCH "/admin/offers/$offerId/review" @{ approved = $true; reason = 'Cumple las reglas' } $admin.accessToken) 200
 $publicOffer = Invoke-Api GET "/offers/$offerId"
 Assert-Status 'Oferta aprobada es visible públicamente' $publicOffer 200
+Assert-True 'El detalle público incluye el correo empresarial' ($publicOffer.Body.contactEmail -eq "rrhh$runId@empresa.test") "obtenido: $($publicOffer.Body.contactEmail)"
 Assert-True 'Detalle público sin teléfono ni dirección' (-not ($publicOffer.Raw -match [regex]::Escape($companyPhone)) -and -not ($publicOffer.Raw -match 'Barrio Centro'))
 $search = Invoke-Api GET "/offers?q=$runId"
 Assert-True 'Búsqueda pública encuentra la oferta activa' ($search.Status -eq 200 -and @($search.Body.content | Where-Object { $_.id -eq $offerId }).Count -eq 1)

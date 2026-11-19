@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 import co.brandon.bolsatrabajo.offers.domain.OfferType;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -18,4 +19,5 @@ public record OfferRequest(
         @NotBlank @Size(max = 80) String municipality,
         @DecimalMin("0.00") BigDecimal salaryMin,
         @DecimalMin("0.00") BigDecimal salaryMax,
-        @Size(max = 240) String address) {}
+        @Size(max = 240) String address,
+        @Email @Size(max = 254) String contactEmail) {}

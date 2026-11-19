@@ -57,6 +57,9 @@ public class JobOffer {
     @Column(length = 240)
     private String address;
 
+    @Column(name = "contact_email", length = 254)
+    private String contactEmail;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 24)
     private OfferStatus status;
@@ -81,6 +84,13 @@ public class JobOffer {
     public JobOffer(UserAccount author, OfferCategory category, OfferType type, String title,
             String description, String responsibilities, String municipality, BigDecimal salaryMin,
             BigDecimal salaryMax, String address, Instant now) {
+        this(author, category, type, title, description, responsibilities, municipality, salaryMin, salaryMax,
+                address, null, now);
+    }
+
+    public JobOffer(UserAccount author, OfferCategory category, OfferType type, String title,
+            String description, String responsibilities, String municipality, BigDecimal salaryMin,
+            BigDecimal salaryMax, String address, String contactEmail, Instant now) {
         this.author = author;
         this.category = category;
         this.type = type;
@@ -91,6 +101,7 @@ public class JobOffer {
         this.salaryMin = salaryMin;
         this.salaryMax = salaryMax;
         this.address = address;
+        this.contactEmail = contactEmail;
         this.status = OfferStatus.PENDING_REVIEW;
         this.createdAt = now;
         this.updatedAt = now;
@@ -98,7 +109,7 @@ public class JobOffer {
 
     public void update(OfferCategory category, OfferType type, String title, String description,
             String responsibilities, String municipality, BigDecimal salaryMin, BigDecimal salaryMax,
-            String address, Instant now) {
+            String address, String contactEmail, Instant now) {
         this.category = category;
         this.type = type;
         this.title = title;
@@ -108,6 +119,7 @@ public class JobOffer {
         this.salaryMin = salaryMin;
         this.salaryMax = salaryMax;
         this.address = address;
+        this.contactEmail = contactEmail;
         if (status == OfferStatus.ACTIVE || status == OfferStatus.INACTIVE) {
             this.status = OfferStatus.PENDING_REVIEW;
         }
@@ -155,6 +167,7 @@ public class JobOffer {
     public BigDecimal getSalaryMin() { return salaryMin; }
     public BigDecimal getSalaryMax() { return salaryMax; }
     public String getAddress() { return address; }
+    public String getContactEmail() { return contactEmail; }
     public OfferStatus getStatus() { return status; }
     public String getReviewReason() { return reviewReason; }
     public boolean isFlaggedForReview() { return flaggedForReview; }

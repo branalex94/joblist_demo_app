@@ -113,6 +113,39 @@ class OfferServiceTest {
     }
 
     @Test
+    void jobOffersKeepATrimmedContactEmailAndBlankOnesBecomeNull() {
+        UserAccount author = employerAccount(42L);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(categories.findByIdAndActiveTrue(7L)).thenReturn(Optional.of(category(7L)));
+        when(offers.save(any(JobOffer.class))).thenAnswer(invocation -> {
+            JobOffer saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", 90L);
+            return saved;
+        });
+
+        assertThat(service.create("42", request(OfferType.JOB, "Auxiliar", null, null, "  rrhh@empresa.co "))
+                .contactEmail()).isEqualTo("rrhh@empresa.co");
+        assertThat(service.create("42", request(OfferType.JOB, "Auxiliar", null, null, "   ")).contactEmail()).isNull();
+        assertThat(service.create("42", request(OfferType.JOB, "Auxiliar", null, null)).contactEmail()).isNull();
+    }
+
+    @Test
+    void serviceOffersRejectAContactEmailOnCreateAndUpdateButAcceptABlankOne() {
+        UserAccount author = activeAccount(42L);
+        JobOffer offer = new JobOffer(author, category(7L), OfferType.SERVICE, "Plomería",
+                "Descripción", "Servicios", "Puerto Asís", null, null, null, NOW);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(offers.findByIdAndAuthor_Id(88L, 42L)).thenReturn(Optional.of(offer));
+
+        assertThatThrownBy(() -> service.create("42", request(OfferType.SERVICE, "Plomería", null, null, "a@b.co")))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.CONTACT_EMAIL_NOT_ALLOWED));
+        assertThatThrownBy(() -> service.update("42", 88L, request(OfferType.SERVICE, "Plomería", null, null, "a@b.co")))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.CONTACT_EMAIL_NOT_ALLOWED));
+        verify(offers, never()).save(any());
+        assertThat(offer.getContactEmail()).isNull();
+    }
+
+    @Test
     void ineligibleAccountGetsTheGeneralErrorBeforeTheEmployerOne() {
         UserAccount pending = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
         when(accounts.findById(42L)).thenReturn(Optional.of(pending));
@@ -249,8 +282,13 @@ class OfferServiceTest {
     }
 
     private static OfferRequest request(OfferType type, String title, BigDecimal minimum, BigDecimal maximum) {
+        return request(type, title, minimum, maximum, null);
+    }
+
+    private static OfferRequest request(OfferType type, String title, BigDecimal minimum, BigDecimal maximum,
+            String contactEmail) {
         return new OfferRequest(type, 7L, title, "Descripción de la oferta", "Atender clientes",
-                "Puerto Asís", minimum, maximum, null);
+                "Puerto Asís", minimum, maximum, null, contactEmail);
     }
 
     private static UserAccount employerAccount(long id) {

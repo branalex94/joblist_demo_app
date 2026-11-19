@@ -56,6 +56,64 @@ class OffersContractTest extends ApiContractIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("PENDING_REVIEW"));
     }
 
+    private String withContactEmail(String body, String email) {
+        return body.replace("\"address\":null}", "\"address\":null,\"contactEmail\":\"" + email + "\"}");
+    }
+
+    @Test
+    void aJobOfferKeepsItsContactEmailInTheCreationDetailAndListings() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long categoryId = newCategory(admin);
+
+        long offerId = dataOf(expectOk(json(post("/api/offers"), owner,
+                withContactEmail(offerBody(categoryId, "Con correo"), "rrhh@empresa.co")), 201, "/api/offers")
+                .andExpect(jsonPath("$.data.contactEmail").value("rrhh@empresa.co"))).get("id").asLong();
+        long withoutEmail = publish(owner, categoryId, "Sin correo").get("id").asLong();
+        approve(admin, offerId);
+        approve(admin, withoutEmail);
+
+        expectOk(send(get("/api/offers/" + offerId), null), 200, "/api/offers/" + offerId)
+                .andExpect(jsonPath("$.data.contactEmail").value("rrhh@empresa.co"));
+        expectOk(send(get("/api/offers/" + withoutEmail), null), 200, "/api/offers/" + withoutEmail)
+                .andExpect(jsonPath("$.data.contactEmail").value((Object) null));
+        JsonNode search = dataOf(send(get("/api/offers?q=Con correo&size=100"), null)).get("content");
+        assertThat(search.get(0).has("contactEmail")).isTrue();
+        JsonNode mine = dataOf(send(get("/api/offers/mine?size=100"), owner)).get("content");
+        assertThat(mine.get(0).has("contactEmail")).isTrue();
+    }
+
+    @Test
+    void anInvalidContactEmailIs400WithFieldDetails() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long categoryId = newCategory(admin);
+        long offerId = publish(owner, categoryId, "Para editar").get("id").asLong();
+
+        expectError(json(post("/api/offers"), owner, withContactEmail(offerBody(categoryId, "Mal correo"), "sin-arroba")),
+                400, "VALIDATION_FAILED", "/api/offers")
+                .andExpect(jsonPath("$.details[?(@.field=='contactEmail')]").isNotEmpty());
+        String path = "/api/offers/" + offerId;
+        expectError(json(patch(path), owner, withContactEmail(offerBody(categoryId, "Mal correo"), "sin-arroba")),
+                400, "VALIDATION_FAILED", path)
+                .andExpect(jsonPath("$.details[?(@.field=='contactEmail')]").isNotEmpty());
+    }
+
+    @Test
+    void aServiceOfferWithAContactEmailIs400OnCreateAndUpdate() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long categoryId = newCategory(admin);
+        String service = offerBody(categoryId, "Plomería").replace("\"JOB\"", "\"SERVICE\"");
+        long serviceId = dataOf(json(post("/api/offers"), owner, service)).get("id").asLong();
+
+        expectError(json(post("/api/offers"), owner, withContactEmail(service, "a@b.co")), 400,
+                "CONTACT_EMAIL_NOT_ALLOWED", "/api/offers");
+        String path = "/api/offers/" + serviceId;
+        expectError(json(patch(path), owner, withContactEmail(service, "a@b.co")), 400,
+                "CONTACT_EMAIL_NOT_ALLOWED", path);
+    }
+
     @Test
     void aServiceOfferFromAnOrdinaryAccountIs201() throws Exception {
         String admin = adminToken();

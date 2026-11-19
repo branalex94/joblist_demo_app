@@ -45,17 +45,25 @@ public class OfferService {
             throw new ApiException(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_PUBLISH);
         }
         requireEmployerForJob(author, request.type());
+        requireJobForContactEmail(request);
         OfferCategory category = findActiveCategory(request.categoryId());
         validateSalaryRange(request);
         Instant now = clock.instant();
         return response(offers.save(new JobOffer(author, category, request.type(), request.title().trim(),
                 request.description().trim(), request.responsibilities().trim(), request.municipality().trim(),
-                request.salaryMin(), request.salaryMax(), normalize(request.address()), now)));
+                request.salaryMin(), request.salaryMax(), normalize(request.address()), normalize(request.contactEmail()),
+                now)));
     }
 
     private static void requireEmployerForJob(UserAccount author, OfferType type) {
         if (type == OfferType.JOB && !author.isEmployer()) {
             throw new ApiException(ErrorCode.VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB);
+        }
+    }
+
+    private static void requireJobForContactEmail(OfferRequest request) {
+        if (request.type() == OfferType.SERVICE && normalize(request.contactEmail()) != null) {
+            throw new ApiException(ErrorCode.CONTACT_EMAIL_NOT_ALLOWED);
         }
     }
 
@@ -65,6 +73,7 @@ public class OfferService {
         JobOffer offer = offers.findByIdAndAuthor_Id(offerId, author.getId())
                 .orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND));
         requireEmployerForJob(author, request.type());
+        requireJobForContactEmail(request);
         if (offer.getStatus() != OfferStatus.PENDING_REVIEW && offer.getStatus() != OfferStatus.ACTIVE
                 && offer.getStatus() != OfferStatus.INACTIVE) {
             throw new ApiException(ErrorCode.OFFER_NOT_EDITABLE);
@@ -73,7 +82,7 @@ public class OfferService {
         validateSalaryRange(request);
         offer.update(category, request.type(), request.title().trim(), request.description().trim(),
                 request.responsibilities().trim(), request.municipality().trim(), request.salaryMin(),
-                request.salaryMax(), normalize(request.address()), clock.instant());
+                request.salaryMax(), normalize(request.address()), normalize(request.contactEmail()), clock.instant());
         return response(offer);
     }
 
@@ -165,13 +174,13 @@ public class OfferService {
                 offer.getAuthor().getPhone(), offer.getCategory().getId(), offer.getCategory().getName(),
                 offer.getType(), offer.getTitle(), offer.getDescription(), offer.getResponsibilities(),
                 offer.getMunicipality(), offer.getSalaryMin(), offer.getSalaryMax(), offer.getAddress(),
-                offer.getStatus(), offer.getReviewReason(), offer.getCreatedAt(), offer.getUpdatedAt());
+                offer.getContactEmail(), offer.getStatus(), offer.getReviewReason(), offer.getCreatedAt(), offer.getUpdatedAt());
     }
 
     private static PublicOfferResponse publicResponse(JobOffer offer) {
         return new PublicOfferResponse(offer.getId(), offer.getAuthor().getFullName(), offer.getCategory().getId(),
                 offer.getCategory().getName(), offer.getType(), offer.getTitle(), offer.getDescription(),
                 offer.getResponsibilities(), offer.getMunicipality(), offer.getSalaryMin(), offer.getSalaryMax(),
-                offer.getCreatedAt());
+                offer.getContactEmail(), offer.getCreatedAt());
     }
 }
