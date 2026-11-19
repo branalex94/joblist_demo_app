@@ -356,7 +356,7 @@ La respuesta de una solicitud de verificación de empresa SHALL incluir `request
 
 #### Scenario: Cola de pendientes con solicitante
 - **WHEN** un moderador o administrador consulta `GET /api/admin/company-verifications/pending`
-- **THEN** responde `200` con el sobre `ApiResponse` completo (`code` `OK`, `details` vacío) y `data` es una página `{ content, page: { size, number, totalElements, totalPages } }` ordenada por `submittedAt` ascendente con `id` de desempate, y cada elemento incluye `id`, `accountId`, `requesterName`, `companyName`, `taxId`, `status`, `reviewReason`, `submittedAt`, `reviewedAt` y `reviewedBy`
+- **THEN** responde `200` con el sobre `ApiResponse` completo (`code` `OK`, `details` vacío) y `data` es una página `{ content, page: { size, number, totalElements, totalPages } }` ordenada por `submittedAt` ascendente con `id` de desempate, y cada elemento incluye `id`, `accountId`, `requesterName`, `companyName`, `taxId`, `checkDigit`, `status`, `reviewReason`, `submittedAt`, `reviewedAt` y `reviewedBy`
 
 #### Scenario: Sin datos de contacto del solicitante
 - **WHEN** se devuelve cualquier solicitud de verificación
@@ -375,11 +375,11 @@ La respuesta de una solicitud de verificación de empresa SHALL incluir `request
 - **THEN** responde `400` con `code` `INVALID_PARAMETER` y `data` `null`
 
 ### Requirement: Revisión de verificación de empresa en la interfaz
-La interfaz SHALL indicar en cada solicitud que el motivo es opcional al aprobar y obligatorio al rechazar. La interfaz SHALL ofrecer la página `/admin/company-verifications`, accesible solo a cuentas administrativas, con las solicitudes pendientes de la más antigua a la más reciente. Cada solicitud SHALL mostrar empresa, NIT, nombre del solicitante y fecha de solicitud, y SHALL permitir aprobar o rechazar. El motivo SHALL ser opcional al aprobar y obligatorio al rechazar.
+La interfaz SHALL indicar en cada solicitud que el motivo es opcional al aprobar y obligatorio al rechazar. La interfaz SHALL ofrecer la página `/admin/company-verifications`, accesible solo a cuentas administrativas, con las solicitudes pendientes de la más antigua a la más reciente. Cada solicitud SHALL mostrar empresa, NIT o RUT con su dígito de verificación (`número-dígito`), nombre del solicitante y fecha de solicitud, y SHALL permitir aprobar o rechazar. El motivo SHALL ser opcional al aprobar y obligatorio al rechazar.
 
 #### Scenario: Listado de pendientes
 - **WHEN** un moderador o administrador abre `/admin/company-verifications`
-- **THEN** la interfaz muestra cada solicitud pendiente con empresa, NIT, solicitante y fecha, sin teléfono
+- **THEN** la interfaz muestra cada solicitud pendiente con empresa, NIT o RUT como `número-dígito`, solicitante y fecha, sin teléfono
 
 #### Scenario: Sin solicitudes pendientes
 - **WHEN** no hay solicitudes pendientes
@@ -454,3 +454,57 @@ La interfaz SHALL mostrar el enlace «Moderación», que lleva a `/admin/offers`
 #### Scenario: Cabecera administrativa sin cambios en el destino del login
 - **WHEN** una persona con rol administrativo inicia sesión
 - **THEN** la interfaz la lleva a `/offers`, desde donde puede entrar a la sección con «Moderación»
+
+### Requirement: Identificador tributario con dígito de verificación
+La solicitud de verificación de empresa SHALL identificar a la empresa con un NIT o un RUT, que se aceptan por igual, en dos campos separados: `taxId`, el número sin dígito de verificación, y `checkDigit`, el dígito de verificación. `taxId` SHALL contener solo dígitos, de 5 a 15. `checkDigit` SHALL ser un único dígito. El servidor NO SHALL aceptar puntos, guiones ni espacios dentro de `taxId`. Toda ruta que devuelve la solicitud SHALL incluir `taxId` y `checkDigit` con la misma forma.
+
+#### Scenario: Solicitud con número y dígito separados
+- **WHEN** una cuenta habilitada envía `POST /api/me/company-verification` con `companyName`, `taxId` `900123456` y `checkDigit` `7`
+- **THEN** responde `201` con el sobre `ApiResponse` completo (`code` `OK`, `details` vacío) y `data` es la solicitud en estado `PENDING` con `taxId` `900123456` y `checkDigit` `7`
+
+#### Scenario: Misma forma al consultar
+- **WHEN** la cuenta consulta `GET /api/me/company-verification`
+- **THEN** responde `200` con `data` que incluye los mismos `taxId` y `checkDigit`
+
+#### Scenario: Número con separadores
+- **WHEN** `POST /api/me/company-verification` recibe un `taxId` con puntos, guiones, espacios o letras, o con menos de 5 o más de 15 dígitos
+- **THEN** responde `400` con `code` `VALIDATION_FAILED`, `data` `null` y un elemento en `details` con `field` `taxId`
+
+#### Scenario: Dígito de verificación inválido
+- **WHEN** `POST /api/me/company-verification` recibe un `checkDigit` ausente, vacío, con más de un carácter o que no es un dígito
+- **THEN** responde `400` con `code` `VALIDATION_FAILED`, `data` `null` y un elemento en `details` con `field` `checkDigit`
+
+#### Scenario: Reenvío tras un rechazo
+- **WHEN** una cuenta con una solicitud `REJECTED` envía de nuevo `POST /api/me/company-verification` con `taxId` y `checkDigit` válidos
+- **THEN** responde `201` con la solicitud en estado `PENDING` y los nuevos `taxId` y `checkDigit`
+
+#### Scenario: Solicitud ya activa
+- **WHEN** una cuenta con una solicitud `PENDING` o `VERIFIED` envía `POST /api/me/company-verification`
+- **THEN** responde `409` con `code` `VERIFICATION_REQUEST_ACTIVE` y `data` `null`
+
+#### Scenario: Sin sesión o cuenta no habilitada
+- **WHEN** `POST /api/me/company-verification` se llama sin sesión válida, o con una cuenta inactiva o sin teléfono verificado
+- **THEN** responde `401` con `code` `UNAUTHENTICATED`, o `403` con `code` `VERIFIED_ACCOUNT_REQUIRED`, con `data` `null`
+
+### Requirement: Captura del NIT o RUT en la interfaz
+El formulario de verificación de empresa SHALL pedir el identificador bajo la etiqueta «NIT o RUT», con un campo para el número y otro, más corto, para el dígito de verificación. Cuando la persona escribe o pega en el campo del número un valor con el formato `número-dígito`, con o sin puntos de miles, la interfaz SHALL separar el dígito en el campo de dígito de verificación y dejar en el campo del número solo los dígitos. La interfaz SHALL mostrar el identificador de una solicitud como `número-dígito`.
+
+#### Scenario: Pegar el identificador completo
+- **WHEN** la persona pega `900.123.456-7` en el campo del número
+- **THEN** el campo del número queda con `900123456` y el campo de dígito de verificación con `7`
+
+#### Scenario: Escribir número y dígito por separado
+- **WHEN** la persona escribe `900123456` en el campo del número y `7` en el de dígito de verificación y envía el formulario
+- **THEN** la interfaz envía `taxId` `900123456` y `checkDigit` `7`
+
+#### Scenario: Valores inválidos
+- **WHEN** el campo del número queda con letras o con menos de 5 dígitos, o el de dígito de verificación queda vacío o con algo distinto de un dígito
+- **THEN** la interfaz marca el campo, muestra un aviso junto a él y no envía la solicitud
+
+#### Scenario: Solicitud rechazada precarga el formulario
+- **WHEN** la persona abre la verificación con una solicitud `REJECTED`
+- **THEN** el formulario aparece con el nombre de la empresa, el número y el dígito de verificación de esa solicitud
+
+#### Scenario: Estado de la solicitud
+- **WHEN** la persona tiene una solicitud
+- **THEN** la interfaz muestra «NIT o RUT: 900123456-7»
