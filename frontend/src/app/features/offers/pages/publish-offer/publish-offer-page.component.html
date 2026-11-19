@@ -1,8 +1,8 @@
 
     <main class="shell"><header><a routerLink="/offers">← Volver a oportunidades</a><app-logout-button /></header><section class="heading"><p class="eyebrow">Comparte una oportunidad</p><h1>{{ editing() ? 'Editar oferta' : 'Publicar una oferta' }}</h1><p>La publicación quedará en revisión antes de aparecer en la búsqueda.</p></section>
-      @if (loading()) { <app-loading-state message="Cargando formulario…" /> } @if (error()) { <app-error-state [message]="error()!" /> } @if (success()) { <p class="success">{{ success() }}</p> }
+      @if (loading()) { <app-loading-state message="Cargando formulario…" /> } @if (error()) { <app-error-state [message]="error()!" /> } @if (companyRequired()) { <a class="company-link" routerLink="/company-verification">Verificar mi empresa</a> } @if (success()) { <p class="success">{{ success() }}</p> }
       <app-card><form [formGroup]="form" (ngSubmit)="save()" [attr.aria-busy]="loading() || categoriesLoading() || saving()">
-        <label>Tipo<select formControlName="type"><option value="JOB">Empleo</option><option value="SERVICE">Servicio</option></select></label>
+        <label>Tipo<select formControlName="type">@if (canPublishJobs() || editingJob()) { <option value="JOB">Empleo</option> }<option value="SERVICE">Servicio</option></select>@if (!canPublishJobs()) { <small>Las ofertas de empleo son solo para empresas verificadas. <a routerLink="/company-verification">Verificar mi empresa</a></small> }</label>
         <label>Categoría<select formControlName="categoryId"><option value="">Selecciona una categoría</option>@for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }</select></label>
         <label>Cargo o título<input formControlName="title" maxlength="120" /></label>
         <label>Descripción<textarea formControlName="description" rows="5" maxlength="5000"></textarea></label>
