@@ -19,7 +19,8 @@ Guía del orden natural en que conviene implementar los changes de OpenSpec de B
 | `add-password-recovery-ui` (#1) | ✅ Implementado y archivado (2026-11-18); sincronizó `user-auth` |
 | `add-logout-ui` (#2) | ✅ Implementado y archivado (2026-11-18); sincronizó `user-auth` |
 | `harden-admin-sessions` (#3) | ✅ Implementado y archivado (2026-11-19); sincronizó `user-auth`. Sesión de `ADMIN` y `MODERATOR` con 15 min de inactividad, 8 h de tope y token de acceso de 5 min; roles de `/api/admin/**` leídos de la cuenta; migración `V3`. **La Ola 1 está completa.** Quedó sin confirmar el recorrido visual en el navegador (redirección al login por sesión vencida) |
-| Los otros 27 | 📝 Solo tienen `proposal.md`, incluido `add-admin-mfa-totp`, `localize-domain-labels` (#30) y `add-ui-transitions` (#31), ambos de la Ola 7. **Siguiente: Ola 2** (`add-admin-company-verification-ui`) |
+| `add-admin-company-verification-ui` (#4) | ✅ Implementado y archivado (2026-11-19); sincronizó `user-auth`. Pantalla `/admin/company-verifications` (motivo opcional al aprobar, obligatorio al rechazar), `requesterName` en la solicitud (sin teléfono) y enlace «Moderación» en `/offers` y `/account` para cuentas administrativas. Quedó sin confirmar el recorrido completo en el navegador (tarea 5.3) |
+| Los otros 26 | 📝 Solo tienen `proposal.md`, incluido `add-admin-mfa-totp`, `localize-domain-labels` (#30) y `add-ui-transitions` (#31), ambos de la Ola 7. **Siguiente: Ola 2** (`clarify-publisher-eligibility`) |
 
 Un change con solo `proposal.md` necesita `/opsx:propose <nombre>` (genera specs, diseño y tareas) antes de `/opsx:apply <nombre>`.
 
@@ -107,7 +108,7 @@ Objetivo: el recorrido registro → verificar empresa → publicar → postulars
 
 | # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
 |---|---|---|---|---|
-| 4 | `add-admin-company-verification-ui` | `bootstrap-platform-admin` (sin administrador no hay pantalla utilizable) | — | Cómo valida el moderador el NIT (consulta manual en el RUES o adjuntos) |
+| 4 ✅ | `add-admin-company-verification-ui` | `bootstrap-platform-admin` (sin administrador no hay pantalla utilizable) | — | Archivado. NIT: consulta manual en el RUES en el MVP, sin adjuntos |
 | 5 | `clarify-publisher-eligibility` | **#4** | — | Qué pasa con las ofertas `JOB` existentes de autores sin `EMPLOYER`; comerciantes sin NIT; efecto de revocar la verificación |
 | 6 | `add-whatsapp-contact` | Ninguna | #5 | ¿`contactEmail` por oferta o en un perfil de empresa? |
 | 7 | `add-service-offer-contact` | **#6** (reutiliza `contact-channel`) | — | Límite diario de contactos revelados |
