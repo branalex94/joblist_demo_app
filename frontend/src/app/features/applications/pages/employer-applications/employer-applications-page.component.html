@@ -1,46 +1,80 @@
 <main class="shell">
   <header>
     <a [routerLink]="['/offers', offerId()]">← Volver a la oferta</a>
-    <span style="display:flex;align-items:center;gap:18px"><a routerLink="/account">Mi cuenta</a><app-logout-button /></span>
+    <span style="display: flex; align-items: center; gap: 18px"
+      ><a routerLink="/account">Mi cuenta</a><app-logout-button
+    /></span>
   </header>
   <section class="heading">
     <p class="eyebrow">Gestión de talento</p>
     <h1>Postulaciones recibidas</h1>
-    <p>Actualiza el estado de cada postulación. El contacto solo se consulta cuando el servidor lo autoriza.</p>
+    <p>
+      Actualiza el estado de cada postulación. El contacto solo se consulta cuando el servidor lo
+      autoriza.
+    </p>
   </section>
 
-  @if (loading()) { <app-loading-state message="Cargando postulaciones…" /> }
-  @if (updatingApplicationId() !== null) { <app-loading-state message="Actualizando el estado…" /> }
-  @if (revealingApplicationId() !== null) { <app-loading-state message="Consultando el contacto…" /> }
-  @if (error()) { <app-error-state [message]="error()!" /> }
+  @if (loading()) {
+    <app-loading-state message="Cargando postulaciones…" />
+  }
+  @if (updatingApplicationId() !== null) {
+    <app-loading-state message="Actualizando el estado…" />
+  }
+  @if (revealingApplicationId() !== null) {
+    <app-loading-state message="Consultando el contacto…" />
+  }
+  @if (error()) {
+    <app-error-state [message]="error()!" />
+  }
 
-  <section class="list" [attr.aria-busy]="loading() || updatingApplicationId() !== null || revealingApplicationId() !== null">
+  <section
+    class="list"
+    [attr.aria-busy]="
+      loading() || updatingApplicationId() !== null || revealingApplicationId() !== null
+    "
+  >
     @for (application of applications(); track application.id) {
       <app-card>
         <div class="item">
           <div>
             <h2>{{ application.applicantName }}</h2>
-            <p>{{ application.offerTitle }} · {{ application.appliedAt | date:'mediumDate' }}</p>
+            <p>{{ application.offerTitle }} · {{ application.appliedAt | date: 'mediumDate' }}</p>
           </div>
           <span class="status">{{ statusLabel(application.status) }}</span>
         </div>
         <div class="actions">
           @if (application.status === 'SUBMITTED') {
-            <app-button size="sm" variant="secondary"
-              [disabled]="loading() || updatingApplicationId() !== null || revealingApplicationId() !== null"
-              (click)="updateStatus(application, 'IN_REVIEW')">
-              {{ updatingApplicationId() === application.id ? 'Actualizando…' : 'Marcar en revisión' }}
+            <app-button
+              size="sm"
+              variant="secondary"
+              [disabled]="
+                loading() || updatingApplicationId() !== null || revealingApplicationId() !== null
+              "
+              (click)="updateStatus(application, 'IN_REVIEW')"
+            >
+              {{
+                updatingApplicationId() === application.id ? 'Actualizando…' : 'Marcar en revisión'
+              }}
             </app-button>
           }
           @if (application.status === 'SUBMITTED' || application.status === 'IN_REVIEW') {
-            <app-button size="sm"
-              [disabled]="loading() || updatingApplicationId() !== null || revealingApplicationId() !== null"
-              (click)="updateStatus(application, 'ACCEPTED')">
+            <app-button
+              size="sm"
+              [disabled]="
+                loading() || updatingApplicationId() !== null || revealingApplicationId() !== null
+              "
+              (click)="updateStatus(application, 'ACCEPTED')"
+            >
               {{ updatingApplicationId() === application.id ? 'Actualizando…' : 'Aceptar' }}
             </app-button>
-            <app-button size="sm" variant="secondary"
-              [disabled]="loading() || updatingApplicationId() !== null || revealingApplicationId() !== null"
-              (click)="updateStatus(application, 'REJECTED')">
+            <app-button
+              size="sm"
+              variant="secondary"
+              [disabled]="
+                loading() || updatingApplicationId() !== null || revealingApplicationId() !== null
+              "
+              (click)="updateStatus(application, 'REJECTED')"
+            >
               {{ updatingApplicationId() === application.id ? 'Actualizando…' : 'No seleccionar' }}
             </app-button>
           }
@@ -48,12 +82,25 @@
         <div class="contact">
           @if (contacts()[application.id]; as contact) {
             <strong>Teléfono verificado: {{ contact.phone }}</strong>
-            <a class="whatsapp-link" [href]="contact.whatsappUrl" target="_blank" rel="noopener noreferrer">Contactar por WhatsApp</a>
+            <a
+              class="whatsapp-link"
+              [href]="contact.whatsappUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Contactar por WhatsApp</a
+            >
           } @else if (application.contactAvailable) {
-            <app-button size="sm" variant="ghost"
-              [disabled]="loading() || updatingApplicationId() !== null || revealingApplicationId() !== null"
-              (click)="revealContact(application)">
-              {{ revealingApplicationId() === application.id ? 'Consultando…' : 'Consultar teléfono' }}
+            <app-button
+              size="sm"
+              variant="ghost"
+              [disabled]="
+                loading() || updatingApplicationId() !== null || revealingApplicationId() !== null
+              "
+              (click)="revealContact(application)"
+            >
+              {{
+                revealingApplicationId() === application.id ? 'Consultando…' : 'Consultar teléfono'
+              }}
             </app-button>
           } @else {
             <span>Verifica tu empresa para habilitar el contacto.</span>
@@ -61,7 +108,9 @@
         </div>
       </app-card>
     } @empty {
-      @if (!loading() && !error()) { <app-card><p>Aún no se han recibido postulaciones.</p></app-card> }
+      @if (!loading() && !error()) {
+        <app-card><p>Aún no se han recibido postulaciones.</p></app-card>
+      }
     }
   </section>
 </main>

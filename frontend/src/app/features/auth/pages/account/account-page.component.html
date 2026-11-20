@@ -1,29 +1,85 @@
-
-    <main class="page-shell">
-      <header><a routerLink="/">← Inicio</a><span class="brand">Bolsa de trabajo</span><span class="header-actions"><app-admin-link /><app-logout-button /></span></header>
-      <section class="page-heading"><p class="eyebrow">Tu espacio</p><h1>Mi perfil</h1><p>Administra la información de tu cuenta.</p></section>
-      @if (loading()) { <app-loading-state message="Cargando tu perfil…" /> }
-      @if (errorMessage()) { <app-error-state [message]="errorMessage()!" /> }
-      @if (account(); as current) {
-        <div class="layout-grid">
-          <app-card>
-            <div class="card-heading"><div><h2>Datos personales</h2><p>Tu teléfono verificado no se puede cambiar desde aquí.</p></div><app-badge [variant]="current.phoneVerified ? 'success' : 'warning'">{{ current.phoneVerified ? 'Teléfono verificado' : 'Pendiente de verificación' }}</app-badge></div>
-            @if (successMessage()) { <p class="success-message">{{ successMessage() }}</p> }
-            <form [formGroup]="form" (ngSubmit)="save()" novalidate [attr.aria-busy]="saving()">
-              <label for="fullName">Nombre completo</label><input id="fullName" autocomplete="name" formControlName="fullName" [disabled]="saving()" />
-              @if (form.controls.fullName.touched && form.controls.fullName.invalid) { <span class="field-error">Escribe un nombre de 2 a 120 caracteres.</span> }
-              <label for="phone">Teléfono</label><input id="phone" type="tel" [value]="current.phone" readonly />
-              <label for="status">Estado de cuenta</label><input id="status" [value]="current.status" readonly />
-              <app-button type="submit" [disabled]="form.invalid || saving()">Guardar cambios</app-button>
-              @if (saving()) { <app-loading-state message="Guardando…" /> }
-            </form>
-          </app-card>
-          <app-card>
-            <p class="eyebrow">Para empresas</p><h2>Publica oportunidades</h2>
-            <p>Solicita la verificación para acceder a las funciones reservadas a empresas verificadas.</p>
-            <a class="text-link" routerLink="/company-verification">Verificación de empresa →</a>
-          </app-card>
+<main class="page-shell">
+  <header>
+    <a routerLink="/">← Inicio</a><span class="brand">Bolsa de trabajo</span
+    ><span class="header-actions"><app-admin-link /><app-logout-button /></span>
+  </header>
+  <section class="page-heading">
+    <p class="eyebrow">Tu espacio</p>
+    <h1>Mi perfil</h1>
+    <p>Administra la información de tu cuenta.</p>
+  </section>
+  @if (loading()) {
+    <app-loading-state message="Cargando tu perfil…" />
+  }
+  @if (errorMessage()) {
+    <app-error-state [message]="errorMessage()!" />
+  }
+  @if (account(); as current) {
+    <div class="layout-grid">
+      <app-card>
+        <div class="card-heading">
+          <div>
+            <h2>Datos personales</h2>
+            <p>Tu teléfono verificado no se puede cambiar desde aquí.</p>
+          </div>
+          <app-badge [variant]="current.phoneVerified ? 'success' : 'warning'">{{
+            current.phoneVerified ? 'Teléfono verificado' : 'Pendiente de verificación'
+          }}</app-badge>
         </div>
-      }
-    </main>
-
+        @if (successMessage()) {
+          <p class="success-message">{{ successMessage() }}</p>
+        }
+        <form
+          [formGroup]="form"
+          (ngSubmit)="save()"
+          novalidate
+          [attr.aria-busy]="saving()"
+        >
+          <label for="fullName">Nombre completo</label
+          ><input
+            id="fullName"
+            autocomplete="name"
+            formControlName="fullName"
+            [disabled]="saving()"
+          />
+          @if (form.controls.fullName.touched && form.controls.fullName.invalid) {
+            <span class="field-error">Escribe un nombre de 2 a 120 caracteres.</span>
+          }
+          <label for="phone">Teléfono</label
+          ><input
+            id="phone"
+            type="tel"
+            [value]="current.phone"
+            readonly
+          />
+          <label for="status">Estado de cuenta</label
+          ><input
+            id="status"
+            [value]="current.status"
+            readonly
+          />
+          <app-button
+            type="submit"
+            [disabled]="form.invalid || saving()"
+            >Guardar cambios</app-button
+          >
+          @if (saving()) {
+            <app-loading-state message="Guardando…" />
+          }
+        </form>
+      </app-card>
+      <app-card>
+        <p class="eyebrow">Para empresas</p>
+        <h2>Publica oportunidades</h2>
+        <p>
+          Solicita la verificación para acceder a las funciones reservadas a empresas verificadas.
+        </p>
+        <a
+          class="text-link"
+          routerLink="/company-verification"
+          >Verificación de empresa →</a
+        >
+      </app-card>
+    </div>
+  }
+</main>

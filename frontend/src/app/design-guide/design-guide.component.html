@@ -1,80 +1,158 @@
+<div class="page-shell">
+  <header class="topbar">
+    <a
+      class="brand"
+      href="/"
+      aria-label="Bolsa de trabajo, inicio"
+    >
+      <span class="brand-mark">BT</span>
+      <span>Bolsa de trabajo <small>Puerto Asís · Putumayo</small></span>
+    </a>
+    <nav
+      class="top-actions"
+      aria-label="Navegación principal"
+    >
+      <a routerLink="/offers">Explorar oportunidades</a>
+      <a href="/login">Iniciar sesión</a>
+      <a
+        class="register-link"
+        href="/register"
+        >Crear cuenta</a
+      >
+    </nav>
+  </header>
 
-    <div class="page-shell">
-      <header class="topbar">
-        <a class="brand" href="/" aria-label="Bolsa de trabajo, inicio">
-          <span class="brand-mark">BT</span>
-          <span>Bolsa de trabajo <small>Puerto Asís · Putumayo</small></span>
-        </a>
-        <nav class="top-actions" aria-label="Navegación principal">
-          <a routerLink="/offers">Explorar oportunidades</a>
-          <a href="/login">Iniciar sesión</a>
-          <a class="register-link" href="/register">Crear cuenta</a>
-        </nav>
-      </header>
+  <main>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">Sistema visual · Versión inicial</p>
+        <h1>Oportunidades que conectan nuestra comunidad.</h1>
+        <p class="intro">
+          Una interfaz clara y cercana para encontrar empleo, ofrecer servicios y conectar con
+          personas de Puerto Asís.
+        </p>
+        <div class="hero-actions">
+          <a routerLink="/offers"><app-button>Explorar oportunidades</app-button></a>
+          <a routerLink="/publish-offer"
+            ><app-button variant="secondary">Publicar una oferta</app-button></a
+          >
+          <a routerLink="/workers"
+            ><app-button variant="secondary">Buscar trabajadores</app-button></a
+          >
+        </div>
+      </div>
+      <div
+        class="hero-art"
+        aria-hidden="true"
+      >
+        <div class="sun"></div>
+        <div class="hill hill-back"></div>
+        <div class="hill hill-front"></div>
+        <div class="art-note"><span>Empleo local</span><strong>Más cerca de ti</strong></div>
+      </div>
+    </section>
 
-      <main>
-        <section class="hero">
-          <div>
-            <p class="eyebrow">Sistema visual · Versión inicial</p>
-            <h1>Oportunidades que conectan nuestra comunidad.</h1>
-            <p class="intro">Una interfaz clara y cercana para encontrar empleo, ofrecer servicios y conectar con personas de Puerto Asís.</p>
-            <div class="hero-actions">
-              <a routerLink="/offers"><app-button>Explorar oportunidades</app-button></a>
-              <a routerLink="/publish-offer"><app-button variant="secondary">Publicar una oferta</app-button></a>
-              <a routerLink="/workers"><app-button variant="secondary">Buscar trabajadores</app-button></a>
-            </div>
+    <section class="guide-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">01 · Identidad</p>
+          <h2>Color y tipografía</h2>
+        </div>
+        <p>Verde profundo para confianza, tonos cálidos para acompañar la experiencia.</p>
+      </div>
+      <div class="color-grid">
+        @for (color of colors; track color.name) {
+          <div class="swatch">
+            <span
+              class="swatch-color"
+              [style.background]="color.value"
+            ></span
+            ><strong>{{ color.name }}</strong
+            ><code>{{ color.value }}</code>
           </div>
-          <div class="hero-art" aria-hidden="true">
-            <div class="sun"></div><div class="hill hill-back"></div><div class="hill hill-front"></div>
-            <div class="art-note"><span>Empleo local</span><strong>Más cerca de ti</strong></div>
-          </div>
-        </section>
+        }
+      </div>
+      <div class="type-sample">
+        <span>Interfaz accesible y legible</span><strong>Aa</strong>
+        <p>Publica una oferta y encuentra el talento que necesitas.</p>
+      </div>
+    </section>
 
-        <section class="guide-section">
-          <div class="section-heading"><div><p class="eyebrow">01 · Identidad</p><h2>Color y tipografía</h2></div><p>Verde profundo para confianza, tonos cálidos para acompañar la experiencia.</p></div>
-          <div class="color-grid">
-            @for (color of colors; track color.name) {
-              <div class="swatch"><span class="swatch-color" [style.background]="color.value"></span><strong>{{ color.name }}</strong><code>{{ color.value }}</code></div>
+    <section class="guide-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">02 · Acciones</p>
+          <h2>Botones e indicadores</h2>
+        </div>
+        <p>Acciones principales, secundarias y estados visibles en cada pantalla.</p>
+      </div>
+      <app-card>
+        <div class="component-row">
+          <div><strong>Botones</strong><small>Variantes reutilizables</small></div>
+          <div class="button-list">
+            @for (variant of buttonVariants; track variant) {
+              <app-button [variant]="variant">{{ buttonLabels[variant] }}</app-button>
+            }
+            <app-button
+              size="sm"
+              variant="secondary"
+              >Tamaño pequeño</app-button
+            >
+          </div>
+        </div>
+        <div class="component-row">
+          <div><strong>Estados</strong><small>Lectura rápida del estado de una oferta</small></div>
+          <div class="badge-list">
+            @for (badge of badges; track badge.label) {
+              <app-badge [variant]="badge.variant">{{ badge.label }}</app-badge>
             }
           </div>
-          <div class="type-sample"><span>Interfaz accesible y legible</span><strong>Aa</strong><p>Publica una oferta y encuentra el talento que necesitas.</p></div>
-        </section>
+        </div>
+      </app-card>
+    </section>
 
-        <section class="guide-section">
-          <div class="section-heading"><div><p class="eyebrow">02 · Acciones</p><h2>Botones e indicadores</h2></div><p>Acciones principales, secundarias y estados visibles en cada pantalla.</p></div>
-          <app-card>
-            <div class="component-row"><div><strong>Botones</strong><small>Variantes reutilizables</small></div><div class="button-list">
-              @for (variant of buttonVariants; track variant) { <app-button [variant]="variant">{{ buttonLabels[variant] }}</app-button> }
-              <app-button size="sm" variant="secondary">Tamaño pequeño</app-button>
-            </div></div>
-            <div class="component-row"><div><strong>Estados</strong><small>Lectura rápida del estado de una oferta</small></div><div class="badge-list">
-              @for (badge of badges; track badge.label) { <app-badge [variant]="badge.variant">{{ badge.label }}</app-badge> }
-            </div></div>
-          </app-card>
-        </section>
-
-        <section class="guide-section">
-          <div class="section-heading"><div><p class="eyebrow">03 · Contenido</p><h2>Tarjetas y campos</h2></div><p>La información importante primero, con espacio para leer y decidir.</p></div>
-          <div class="content-grid">
-            <app-card>
-              <div class="offer-top"><app-badge variant="success">Oferta activa</app-badge><span class="muted">Puerto Asís · Hace 2 días</span></div>
-              <h3>Auxiliar administrativo</h3>
-              <p class="muted">Comercializadora del Putumayo</p>
-              <div class="offer-meta"><span>Tiempo completo</span><span>Presencial</span></div>
-              <div class="offer-bottom"><strong>$1.600.000 <small>mensuales</small></strong><app-button size="sm">Ver oferta</app-button></div>
-            </app-card>
-            <app-card>
-              <form class="sample-form">
-                <label for="job-title">Cargo o servicio</label>
-                <input id="job-title" type="text" placeholder="Ej. Auxiliar de ventas" />
-                <label for="job-city">Municipio</label>
-                <select id="job-city"><option>Selecciona un municipio</option><option>Puerto Asís</option></select>
-                <p class="field-hint">Usamos estos datos para que encuentres oportunidades relevantes.</p>
-              </form>
-            </app-card>
+    <section class="guide-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">03 · Contenido</p>
+          <h2>Tarjetas y campos</h2>
+        </div>
+        <p>La información importante primero, con espacio para leer y decidir.</p>
+      </div>
+      <div class="content-grid">
+        <app-card>
+          <div class="offer-top">
+            <app-badge variant="success">Oferta activa</app-badge
+            ><span class="muted">Puerto Asís · Hace 2 días</span>
           </div>
-        </section>
-      </main>
-      <footer>Bolsa de trabajo · Puerto Asís, Putumayo</footer>
-    </div>
-  
+          <h3>Auxiliar administrativo</h3>
+          <p class="muted">Comercializadora del Putumayo</p>
+          <div class="offer-meta"><span>Tiempo completo</span><span>Presencial</span></div>
+          <div class="offer-bottom">
+            <strong>$1.600.000 <small>mensuales</small></strong
+            ><app-button size="sm">Ver oferta</app-button>
+          </div>
+        </app-card>
+        <app-card>
+          <form class="sample-form">
+            <label for="job-title">Cargo o servicio</label>
+            <input
+              id="job-title"
+              type="text"
+              placeholder="Ej. Auxiliar de ventas"
+            />
+            <label for="job-city">Municipio</label>
+            <select id="job-city">
+              <option>Selecciona un municipio</option>
+              <option>Puerto Asís</option>
+            </select>
+            <p class="field-hint">
+              Usamos estos datos para que encuentres oportunidades relevantes.
+            </p>
+          </form>
+        </app-card>
+      </div>
+    </section>
+  </main>
+  <footer>Bolsa de trabajo · Puerto Asís, Putumayo</footer>
+</div>

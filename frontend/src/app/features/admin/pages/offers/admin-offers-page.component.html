@@ -1,21 +1,40 @@
 <main class="shell">
   <header>
-    <a routerLink="/" class="brand">Bolsa de trabajo · Moderación</a>
+    <a
+      routerLink="/"
+      class="brand"
+      >Bolsa de trabajo · Moderación</a
+    >
     <nav>
       <a routerLink="/admin/reports">Reportes</a>
       <a routerLink="/admin/users">Usuarios</a>
       <a routerLink="/admin/categories">Categorías</a>
       <a routerLink="/admin/company-verifications">Verificación de empresas</a>
-    <app-logout-button /></nav>
+      <app-logout-button />
+    </nav>
   </header>
 
   <h1>Ofertas pendientes</h1>
-  <label>Motivo de la decisión
-    <textarea [value]="reason()" (input)="reason.set($any($event.target).value)" rows="2"
-      [disabled]="loading() || reviewingOfferId() !== null"></textarea>
+  <label
+    >Motivo de la decisión
+    <textarea
+      [value]="reason()"
+      (input)="reason.set($any($event.target).value)"
+      rows="2"
+      [disabled]="loading() || reviewingOfferId() !== null"
+    ></textarea>
   </label>
-  @if (message()) { <p class="message" role="status">{{ message() }}</p> }
-  @if (loading()) { <app-loading-state message="Cargando ofertas pendientes…" /> }
+  @if (message()) {
+    <p
+      class="message"
+      role="status"
+    >
+      {{ message() }}
+    </p>
+  }
+  @if (loading()) {
+    <app-loading-state message="Cargando ofertas pendientes…" />
+  }
 
   <section [attr.aria-busy]="loading() || reviewingOfferId() !== null">
     @for (offer of offers(); track offer.id) {
@@ -26,16 +45,25 @@
           <p>Publicado por {{ offer.authorName }}</p>
         </div>
         <div class="actions">
-          <button [disabled]="loading() || reviewingOfferId() !== null" (click)="review(offer, true)">
+          <button
+            [disabled]="loading() || reviewingOfferId() !== null"
+            (click)="review(offer, true)"
+          >
             {{ reviewingOfferId() === offer.id ? 'Guardando…' : 'Aprobar' }}
           </button>
-          <button class="danger" [disabled]="loading() || reviewingOfferId() !== null" (click)="review(offer, false)">
+          <button
+            class="danger"
+            [disabled]="loading() || reviewingOfferId() !== null"
+            (click)="review(offer, false)"
+          >
             {{ reviewingOfferId() === offer.id ? 'Guardando…' : 'Rechazar' }}
           </button>
         </div>
       </article>
     } @empty {
-      @if (!loading()) { <p>No hay ofertas pendientes de revisión.</p> }
+      @if (!loading()) {
+        <p>No hay ofertas pendientes de revisión.</p>
+      }
     }
   </section>
 </main>

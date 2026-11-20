@@ -1,26 +1,71 @@
 <main class="auth-layout">
-  <a class="back-link" routerLink="/login">← Volver a iniciar sesión</a>
+  <a
+    class="back-link"
+    routerLink="/login"
+    >← Volver a iniciar sesión</a
+  >
   <section class="auth-card">
     <p class="eyebrow">Recupera tu acceso</p>
     <h1>¿Olvidaste tu contraseña?</h1>
-    <p class="subheading">Escribe el teléfono de tu cuenta y te ayudaremos a elegir una contraseña nueva con un código de seis dígitos.</p>
-    @if (errorMessage()) { <app-error-state [message]="errorMessage()!" /> }
-    @if (requested()) {
-      <p class="success-message" role="status">{{ genericMessage }}</p>
+    <p class="subheading">
+      Escribe el teléfono de tu cuenta y te ayudaremos a elegir una contraseña nueva con un código
+      de seis dígitos.
+    </p>
+    @if (errorMessage()) {
+      <app-error-state [message]="errorMessage()!" />
     }
-    <form [formGroup]="form" (ngSubmit)="submit()" novalidate [attr.aria-busy]="submitting()">
+    @if (requested()) {
+      <p
+        class="success-message"
+        role="status"
+      >
+        {{ genericMessage }}
+      </p>
+    }
+    <form
+      [formGroup]="form"
+      (ngSubmit)="submit()"
+      novalidate
+      [attr.aria-busy]="submitting()"
+    >
       <label for="phone">Teléfono</label>
-      <input id="phone" type="tel" autocomplete="tel" formControlName="phone" placeholder="+573001234567" />
-      @if (form.controls.phone.touched && form.controls.phone.invalid) { <span class="field-error">Ingresa un teléfono válido.</span> }
-      <app-button type="submit" [disabled]="form.invalid || submitting()">{{ requested() ? 'Pedir otro código' : 'Pedir código' }}</app-button>
-      @if (submitting()) { <app-loading-state message="Enviando tu solicitud…" /> }
+      <input
+        id="phone"
+        type="tel"
+        autocomplete="tel"
+        formControlName="phone"
+        placeholder="+573001234567"
+      />
+      @if (form.controls.phone.touched && form.controls.phone.invalid) {
+        <span class="field-error">Ingresa un teléfono válido.</span>
+      }
+      <app-button
+        type="submit"
+        [disabled]="form.invalid || submitting()"
+        >{{ requested() ? 'Pedir otro código' : 'Pedir código' }}</app-button
+      >
+      @if (submitting()) {
+        <app-loading-state message="Enviando tu solicitud…" />
+      }
     </form>
     @if (requested()) {
-      <app-button type="button" [disabled]="submitting()" (click)="continueToConfirmation()">Continuar con el código</app-button>
+      <app-button
+        type="button"
+        [disabled]="submitting()"
+        (click)="continueToConfirmation()"
+        >Continuar con el código</app-button
+      >
     }
     <p class="footer-copy">
       ¿Ya tienes un código?
-      <button type="button" class="link-button" [disabled]="submitting()" (click)="alreadyHaveCode()">Ya tengo un código</button>
+      <button
+        type="button"
+        class="link-button"
+        [disabled]="submitting()"
+        (click)="alreadyHaveCode()"
+      >
+        Ya tengo un código
+      </button>
     </p>
   </section>
 </main>

@@ -5,6 +5,7 @@ context: |
   Frontend de referencia para guía de estilos y componentes reutilizables: C:\Users\USER\Desktop\projects\angular\spring_api_restaurant_demo_web
   Convención Angular: mantener cada pantalla standalone en una carpeta propia con archivos TypeScript, HTML y SCSS externos; generar carpetas automáticamente para las pantallas nuevas.
   Backend: usar el identificador organizacional co.brandon y conservar bolsatrabajo como nombre del proyecto.
+  Orden de implementación: en cualquier acción de OpenSpec (explorar, proponer, aplicar, archivar, sincronizar) tener en cuenta docs/orden-de-implementacion.md. Define las olas, las dependencias duras entre changes, el estado de cada uno y cuál es el siguiente; no proponer ni implementar un change cuyas dependencias duras no estén archivadas sin avisarlo, y si el documento contradice el estado real (changes archivados en openspec/changes/archive), señalarlo.
   Angular project conventions:
     - Utilizar de referencia para el proyecto frontend el archivo de contexto ubicado en fullstack_apps\bolsa_trabajo_app\docs\frontend_conventions.md
   Contrato de la API (obligatorio para todos los endpoints, existentes y nuevos; el frontend no debe adivinar la forma de ninguna respuesta):
@@ -100,6 +101,12 @@ rules:
       frontend (ng test y ng build) sin pruebas omitidas, y comprueba que ningún controlador devuelve Page, List,
       void ni ResponseEntity sin ApiResponse. Si el change modifica el contrato, actualiza el spec api-contract y el
       bloque de contrato de este archivo.
+    - >-
+      Formato de HTML, CSS y SCSS: todo archivo .html, .css o .scss de frontend/src debe quedar formateado con
+      Prettier (frontend/.prettierrc.json) de modo que un humano lo revise fácilmente: un elemento o atributo por
+      línea, reglas CSS expandidas, sin minificar ni dejar el archivo en una sola línea. Cada sección de tareas que
+      cree o modifique uno de esos archivos lo formatea en el mismo commit (npm run format, en frontend), y la
+      sección final de verificación ejecuta npm run format:check sin archivos pendientes.
 
 operations:
   apply:
@@ -111,6 +118,17 @@ operations:
         continuar, en lugar de desviarse en silencio.
       - Al completar una sección numerada de tasks.md, agrupar el código, las pruebas y la documentación relacionados en un commit.
       - Usar mensajes de commit breves que indiquen el número de sección y el cambio realizado.
+      - >-
+        Cada vez que se cree o modifique un archivo .html, .css o .scss de frontend/src, aplicarle Prettier de inmediato
+        (el hook de .claude/settings.json lo hace tras cada Edit o Write; si no corre, ejecutar npm run format en
+        frontend) y revisar que el archivo quedó legible: un elemento por línea, sin minificar. No entregar archivos de
+        ese tipo sin formatear.
+  archive:
+    guidance:
+      - >-
+        Al archivar un change, actualizar docs/orden-de-implementacion.md: marcarlo como archivado (✅ con la fecha) en
+        «Estado actual» y en la tabla de su ola, corregir el siguiente change recomendado, ajustar el número de
+        migraciones usadas si agregó una y quitar de las tablas las decisiones pendientes que resolvió.
 # Project context (optional)
 # Add only constraints that should guide OpenSpec artifacts and workflows.
 # Include constraints an agent cannot infer by reading the code.

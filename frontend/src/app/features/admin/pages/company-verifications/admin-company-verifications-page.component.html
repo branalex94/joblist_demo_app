@@ -1,50 +1,87 @@
 <main class="shell">
   <header>
-    <a routerLink="/" class="brand">Bolsa de trabajo · Moderación</a>
+    <a
+      routerLink="/"
+      class="brand"
+      >Bolsa de trabajo · Moderación</a
+    >
     <nav>
       <a routerLink="/admin/offers">Ofertas</a>
       <a routerLink="/admin/reports">Reportes</a>
       <a routerLink="/admin/users">Usuarios</a>
       <a routerLink="/admin/categories">Categorías</a>
       <a routerLink="/admin/company-verifications">Verificación de empresas</a>
-    <app-logout-button /></nav>
+      <app-logout-button />
+    </nav>
   </header>
 
   <h1>Verificación de empresas</h1>
-  @if (message()) { <p class="message" role="status">{{ message() }}</p> }
-  @if (loading()) { <app-loading-state message="Cargando solicitudes pendientes…" /> }
+  @if (message()) {
+    <p
+      class="message"
+      role="status"
+    >
+      {{ message() }}
+    </p>
+  }
+  @if (loading()) {
+    <app-loading-state message="Cargando solicitudes pendientes…" />
+  }
 
   <section [attr.aria-busy]="loading() || reviewingId() !== null">
     @for (request of requests(); track request.id) {
       <article>
         <div class="info">
-          <small>Solicitada el {{ request.submittedAt | date:'medium' }}</small>
+          <small>Solicitada el {{ request.submittedAt | date: 'medium' }}</small>
           <h2>{{ request.companyName }}</h2>
           <p>NIT o RUT {{ formatTaxId(request.taxId, request.checkDigit) }}</p>
           <p>Solicitante: {{ request.requesterName }}</p>
         </div>
         <div class="decision">
-          <label>Motivo <span class="hint">(opcional al aprobar, obligatorio al rechazar)</span>
-            <textarea rows="2" [id]="'reason-' + request.id" [class.invalid]="reasonMissingId() === request.id"
-              [attr.aria-invalid]="reasonMissingId() === request.id" [attr.aria-describedby]="reasonMissingId() === request.id ? 'reason-error-' + request.id : null"
-              [value]="reasonOf(request.id)" (input)="setReason(request.id, $any($event.target).value)"
-              [disabled]="loading() || reviewingId() !== null"></textarea>
+          <label
+            >Motivo <span class="hint">(opcional al aprobar, obligatorio al rechazar)</span>
+            <textarea
+              rows="2"
+              [id]="'reason-' + request.id"
+              [class.invalid]="reasonMissingId() === request.id"
+              [attr.aria-invalid]="reasonMissingId() === request.id"
+              [attr.aria-describedby]="
+                reasonMissingId() === request.id ? 'reason-error-' + request.id : null
+              "
+              [value]="reasonOf(request.id)"
+              (input)="setReason(request.id, $any($event.target).value)"
+              [disabled]="loading() || reviewingId() !== null"
+            ></textarea>
             @if (reasonMissingId() === request.id) {
-              <span class="field-error" role="alert" [id]="'reason-error-' + request.id">Escribe el motivo del rechazo.</span>
+              <span
+                class="field-error"
+                role="alert"
+                [id]="'reason-error-' + request.id"
+                >Escribe el motivo del rechazo.</span
+              >
             }
           </label>
           <div class="actions">
-            <button [disabled]="loading() || reviewingId() !== null" (click)="review(request, true)">
+            <button
+              [disabled]="loading() || reviewingId() !== null"
+              (click)="review(request, true)"
+            >
               {{ reviewingId() === request.id ? 'Guardando…' : 'Aprobar' }}
             </button>
-            <button class="danger" [disabled]="loading() || reviewingId() !== null" (click)="review(request, false)">
+            <button
+              class="danger"
+              [disabled]="loading() || reviewingId() !== null"
+              (click)="review(request, false)"
+            >
               {{ reviewingId() === request.id ? 'Guardando…' : 'Rechazar' }}
             </button>
           </div>
         </div>
       </article>
     } @empty {
-      @if (!loading()) { <p>No hay solicitudes de verificación pendientes.</p> }
+      @if (!loading()) {
+        <p>No hay solicitudes de verificación pendientes.</p>
+      }
     }
   </section>
 </main>

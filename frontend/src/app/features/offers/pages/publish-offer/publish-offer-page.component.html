@@ -1,17 +1,140 @@
-
-    <main class="shell"><header><a routerLink="/offers">← Volver a oportunidades</a><app-logout-button /></header><section class="heading"><p class="eyebrow">Comparte una oportunidad</p><h1>{{ editing() ? 'Editar oferta' : 'Publicar una oferta' }}</h1><p>La publicación quedará en revisión antes de aparecer en la búsqueda.</p></section>
-      @if (loading()) { <app-loading-state message="Cargando formulario…" /> } @if (error()) { <app-error-state [message]="error()!" /> } @if (companyRequired()) { <a class="company-link" routerLink="/company-verification">Verificar mi empresa</a> } @if (success()) { <p class="success">{{ success() }}</p> }
-      <app-card><form [formGroup]="form" (ngSubmit)="save()" [attr.aria-busy]="loading() || categoriesLoading() || saving()">
-        <label>Tipo<select formControlName="type">@if (canPublishJobs() || editingJob()) { <option value="JOB">Empleo</option> }<option value="SERVICE">Servicio</option></select>@if (!canPublishJobs()) { <small>Las ofertas de empleo son solo para empresas verificadas. <a routerLink="/company-verification">Verificar mi empresa</a></small> }</label>
-        <label>Categoría<select formControlName="categoryId"><option value="">Selecciona una categoría</option>@for (category of categories(); track category.id) { <option [value]="category.id">{{ category.name }}</option> }</select></label>
-        <label>Cargo o título<input formControlName="title" maxlength="120" /></label>
-        <label>Descripción<textarea formControlName="description" rows="5" maxlength="5000"></textarea></label>
-        <label>Responsabilidades o servicios<textarea formControlName="responsibilities" rows="4" maxlength="10000"></textarea></label>
-        <label>Municipio<input formControlName="municipality" maxlength="80" /></label>
-        <div class="row"><label>Salario mínimo<input type="number" formControlName="salaryMin" min="0" /></label><label>Salario máximo<input type="number" formControlName="salaryMax" min="0" /></label></div>
-        @if (form.controls.type.value === 'JOB') { <label>Correo empresarial (opcional)<input type="email" formControlName="contactEmail" maxlength="254" /><small>Se muestra públicamente en la oferta para que los postulantes puedan escribirte.</small></label> }
-        <label>Dirección exacta (opcional)<input formControlName="address" maxlength="240" /><small>La dirección exacta no se muestra en la búsqueda pública.</small></label>
-        <app-button type="submit" [disabled]="form.invalid || saving()">{{ saving() ? 'Guardando…' : 'Enviar a revisión' }}</app-button>
-      </form></app-card>
-      @if (!editing() && ownOffers().length) { <section class="owned"><h2>Tus ofertas</h2><div class="owned-list">@for (offer of ownOffers(); track offer.id) { <app-card><div class="owned-item"><div><strong>{{ offer.title }}</strong><span>{{ offer.status }} · {{ offer.municipality }}</span></div><nav><a [routerLink]="['/offers/edit', offer.id]">Editar</a>@if (offer.status === 'ACTIVE') { <a [routerLink]="['/offers', offer.id, 'applications']">Postulaciones</a> }</nav></div>@if (offer.reviewReason) { <p class="review-reason">Motivo: {{ offer.reviewReason }}</p> }</app-card> }</div></section> }
-    </main>
+<main class="shell">
+  <header><a routerLink="/offers">← Volver a oportunidades</a><app-logout-button /></header>
+  <section class="heading">
+    <p class="eyebrow">Comparte una oportunidad</p>
+    <h1>{{ editing() ? 'Editar oferta' : 'Publicar una oferta' }}</h1>
+    <p>La publicación quedará en revisión antes de aparecer en la búsqueda.</p>
+  </section>
+  @if (loading()) {
+    <app-loading-state message="Cargando formulario…" />
+  }
+  @if (error()) {
+    <app-error-state [message]="error()!" />
+  }
+  @if (companyRequired()) {
+    <a
+      class="company-link"
+      routerLink="/company-verification"
+      >Verificar mi empresa</a
+    >
+  }
+  @if (success()) {
+    <p class="success">{{ success() }}</p>
+  }
+  <app-card
+    ><form
+      [formGroup]="form"
+      (ngSubmit)="save()"
+      [attr.aria-busy]="loading() || categoriesLoading() || saving()"
+    >
+      <label
+        >Tipo<select formControlName="type">
+          @if (canPublishJobs() || editingJob()) {
+            <option value="JOB">Empleo</option>
+          }
+          <option value="SERVICE">Servicio</option>
+        </select>
+        @if (!canPublishJobs()) {
+          <small
+            >Las ofertas de empleo son solo para empresas verificadas.
+            <a routerLink="/company-verification">Verificar mi empresa</a></small
+          >
+        }
+      </label>
+      <label
+        >Categoría<select formControlName="categoryId">
+          <option value="">Selecciona una categoría</option>
+          @for (category of categories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
+          }
+        </select></label
+      >
+      <label
+        >Cargo o título<input
+          formControlName="title"
+          maxlength="120"
+      /></label>
+      <label
+        >Descripción<textarea
+          formControlName="description"
+          rows="5"
+          maxlength="5000"
+        ></textarea>
+      </label>
+      <label
+        >Responsabilidades o servicios<textarea
+          formControlName="responsibilities"
+          rows="4"
+          maxlength="10000"
+        ></textarea>
+      </label>
+      <label
+        >Municipio<input
+          formControlName="municipality"
+          maxlength="80"
+      /></label>
+      <div class="row">
+        <label
+          >Salario mínimo<input
+            type="number"
+            formControlName="salaryMin"
+            min="0" /></label
+        ><label
+          >Salario máximo<input
+            type="number"
+            formControlName="salaryMax"
+            min="0"
+        /></label>
+      </div>
+      @if (form.controls.type.value === 'JOB') {
+        <label
+          >Correo empresarial (opcional)<input
+            type="email"
+            formControlName="contactEmail"
+            maxlength="254"
+          /><small
+            >Se muestra públicamente en la oferta para que los postulantes puedan escribirte.</small
+          ></label
+        >
+      }
+      <label
+        >Dirección exacta (opcional)<input
+          formControlName="address"
+          maxlength="240"
+        /><small>La dirección exacta no se muestra en la búsqueda pública.</small></label
+      >
+      <app-button
+        type="submit"
+        [disabled]="form.invalid || saving()"
+        >{{ saving() ? 'Guardando…' : 'Enviar a revisión' }}</app-button
+      >
+    </form></app-card
+  >
+  @if (!editing() && ownOffers().length) {
+    <section class="owned">
+      <h2>Tus ofertas</h2>
+      <div class="owned-list">
+        @for (offer of ownOffers(); track offer.id) {
+          <app-card
+            ><div class="owned-item">
+              <div>
+                <strong>{{ offer.title }}</strong><span
+                  >{{ offer.status }} · {{ offer.municipality }}</span
+                >
+              </div>
+              <nav>
+                <a [routerLink]="['/offers/edit', offer.id]">Editar</a>
+                @if (offer.status === 'ACTIVE') {
+                  <a [routerLink]="['/offers', offer.id, 'applications']">Postulaciones</a>
+                }
+              </nav>
+            </div>
+            @if (offer.reviewReason) {
+              <p class="review-reason">Motivo: {{ offer.reviewReason }}</p>
+            }
+          </app-card>
+        }
+      </div>
+    </section>
+  }
+</main>
