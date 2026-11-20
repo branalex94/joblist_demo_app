@@ -54,7 +54,7 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] ⚪ ¿El correo empresarial se define en cada oferta o una sola vez en una **página o perfil público de empresa**? Hoy esa página no existe; crearla sería otro change. Recomendación: campo en el perfil de la empresa, reutilizado por todas sus ofertas.
 
 ### `add-service-offer-contact`
-- [ ] ⚪ Límite diario de contactos revelados por usuario (anti-scraping). Recomendación: sí, `APP_CONTACT_REVEAL_DAILY_LIMIT=30`.
+- [x] Límite diario de contactos revelados por usuario (anti-scraping): hasta 30 ofertas de servicio distintas por cuenta en una ventana móvil de 24 horas, configurable con `APP_CONTACT_REVEAL_DAILY_LIMIT`; repetir una oferta ya revelada no consume cupo.
 
 ### `limit-review-to-new-publishers`
 - [ ] ⚪ ¿Un usuario que sale de una suspensión vuelve a requerir revisión previa? Recomendación: sí, durante sus siguientes 3 publicaciones.

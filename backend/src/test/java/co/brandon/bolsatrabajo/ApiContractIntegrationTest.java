@@ -54,6 +54,7 @@ public abstract class ApiContractIntegrationTest extends PostgresIntegrationTest
             for (Long id : jdbc.queryForList("select id from user_accounts where phone = ?", Long.class, phone)) {
                 String owned = "select id from job_offers where author_id = " + id;
                 jdbc.update("delete from job_applications where applicant_id = ? or offer_id in (" + owned + ")", id);
+                jdbc.update("delete from offer_contact_reveals where viewer_id = ? or offer_id in (" + owned + ")", id);
                 jdbc.update("delete from moderation_reports where reporter_id = ? or (target_type = 'USER' and target_id = ?)"
                         + " or (target_type = 'OFFER' and target_id in (" + owned + "))", id, id);
                 jdbc.update("delete from moderation_appeals where appellant_id = ?", id);

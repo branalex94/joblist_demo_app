@@ -157,7 +157,9 @@ $serviceBody = @{
     description = 'Reparaciones del hogar.'; responsibilities = 'Instalación y arreglo de tuberías.'
     municipality = 'Puerto Asis'
 }
-Assert-Status 'Cuenta común publica un servicio' (Invoke-Api POST '/offers' $serviceBody $worker.accessToken) 201
+$service = Invoke-Api POST '/offers' $serviceBody $worker.accessToken
+Assert-Status 'Cuenta común publica un servicio' $service 201
+$serviceId = $service.Body.id
 $unverifiedJob = Invoke-Api POST '/offers' ($serviceBody.Clone() | ForEach-Object { $_.type = 'JOB'; $_ }) $company.accessToken
 Assert-Status 'Un servicio no admite correo empresarial' (Invoke-Api POST '/offers' ($serviceBody.Clone() | ForEach-Object { $_.contactEmail = 'a@b.co'; $_ }) $worker.accessToken) 400
 Assert-Status 'Cuenta sin empresa verificada no publica empleos' $unverifiedJob 403
@@ -214,6 +216,26 @@ Assert-Status 'Empresa verificada titular obtiene el teléfono' $contact 200
 Assert-True 'El teléfono revelado es el del postulante' ($contact.Body.phone -eq $workerPhone) "obtenido: $($contact.Body.phone)"
 Assert-True 'El contacto incluye el enlace de WhatsApp del postulante' ($contact.Body.whatsappUrl -like ('https://wa.me/' + $workerPhone.TrimStart('+') + '?text=*')) "obtenido: $($contact.Body.whatsappUrl)"
 Assert-Status 'Tercero no obtiene el teléfono del postulante' (Invoke-Api GET "/applications/$applicationId/contact" -Token $other.accessToken) 403, 404
+
+Write-Host "`n== Contacto de ofertas de servicio" -ForegroundColor Cyan
+Assert-Status 'Administrador aprueba el servicio' (Invoke-Api PATCH "/admin/offers/$serviceId/review" @{ approved = $true; reason = 'Cumple las reglas' } $admin.accessToken) 200
+$publicService = Invoke-Api GET "/offers/$serviceId"
+Assert-Status 'El servicio aprobado es visible públicamente' $publicService 200
+Assert-True 'El detalle público del servicio no trae teléfono ni enlace' (-not ($publicService.Raw -match [regex]::Escape($workerPhone)) -and -not ($publicService.Raw -match 'whatsappUrl'))
+$serviceContactPath = "/offers/$serviceId/contact"
+$unauthenticatedContact = Invoke-Api GET $serviceContactPath
+Assert-Status 'El visitante no obtiene el contacto del servicio' $unauthenticatedContact 401
+Assert-True 'El error del visitante trae el code UNAUTHENTICATED' ($unauthenticatedContact.Code -eq 'UNAUTHENTICATED' -and $null -eq $unauthenticatedContact.Envelope.data)
+$serviceContact = Invoke-Api GET $serviceContactPath -Token $other.accessToken
+Assert-Status 'Cuenta verificada obtiene el contacto del servicio' $serviceContact 200
+Assert-True 'El contacto del servicio es el teléfono del autor' ($serviceContact.Body.phone -eq $workerPhone) "obtenido: $($serviceContact.Body.phone)"
+Assert-True 'El contacto del servicio incluye el enlace de WhatsApp del autor' ($serviceContact.Body.whatsappUrl -like ('https://wa.me/' + $workerPhone.TrimStart('+') + '?text=*')) "obtenido: $($serviceContact.Body.whatsappUrl)"
+$ownContact = Invoke-Api GET $serviceContactPath -Token $worker.accessToken
+Assert-Status 'El autor no consulta el contacto de su propio servicio' $ownContact 409
+Assert-True 'El rechazo del autor trae el code CANNOT_CONTACT_OWN_OFFER' ($ownContact.Code -eq 'CANNOT_CONTACT_OWN_OFFER')
+$jobContact = Invoke-Api GET "/offers/$offerId/contact" -Token $other.accessToken
+Assert-Status 'Un empleo no ofrece contacto directo' $jobContact 409
+Assert-True 'El rechazo del empleo trae el code OFFER_CONTACT_NOT_AVAILABLE' ($jobContact.Code -eq 'OFFER_CONTACT_NOT_AVAILABLE')
 
 Write-Host "`n== Reportes, suspensión y apelación" -ForegroundColor Cyan
 $report = Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'SPAM'; explanation = 'Prueba E2E' } $other.accessToken

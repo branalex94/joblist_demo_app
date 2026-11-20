@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { apiOk, apiPage } from '../http/api-envelope.testing';
 import { Page } from '../models/page.model';
-import { OfferCategory, OffersApiService, OwnOffer, PublicOffer } from './offers-api.service';
+import { OfferCategory, OfferContact, OffersApiService, OwnOffer, PublicOffer } from './offers-api.service';
 
 describe('OffersApiService', () => {
   let service: OffersApiService;
@@ -53,6 +53,17 @@ describe('OffersApiService', () => {
       .flush(apiPage([{ id: 7 } as OwnOffer]));
 
     expect(result?.map((offer) => offer.id)).toEqual([7]);
+  });
+
+  it('unwraps the author contact of a service offer from its own endpoint', () => {
+    let result: OfferContact | undefined;
+    service.contact(7).subscribe((value) => result = value);
+
+    const request = controller.expectOne('http://localhost:8080/api/offers/7/contact');
+    expect(request.request.method).toBe('GET');
+    request.flush(apiOk({ phone: '+573001234567', whatsappUrl: 'https://wa.me/573001234567?text=Hola' }));
+
+    expect(result).toEqual({ phone: '+573001234567', whatsappUrl: 'https://wa.me/573001234567?text=Hola' });
   });
 
   it('returns the created offer from create', () => {

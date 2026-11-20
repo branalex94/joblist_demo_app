@@ -36,6 +36,7 @@ import co.brandon.bolsatrabajo.common.error.ApiErrorController;
 import co.brandon.bolsatrabajo.common.error.ApiErrorFactory;
 import co.brandon.bolsatrabajo.common.error.GlobalExceptionHandler;
 import co.brandon.bolsatrabajo.offers.api.OfferController;
+import co.brandon.bolsatrabajo.offers.application.OfferContactService;
 import co.brandon.bolsatrabajo.offers.application.OfferService;
 import co.brandon.bolsatrabajo.offers.dto.PublicOfferResponse;
 import co.brandon.bolsatrabajo.profiles.api.JobSeekerProfileController;
@@ -59,6 +60,7 @@ import co.brandon.bolsatrabajo.security.WebSecurityConfig;
 @ActiveProfiles("local")
 class PaginationContractTest {
     @MockitoBean private OfferService offers;
+    @MockitoBean private OfferContactService offerContacts;
     @MockitoBean private JobSeekerProfileService profiles;
     @MockitoBean private UserAccountRepository accounts;
     @Autowired private MockMvc mockMvc;

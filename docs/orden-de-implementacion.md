@@ -1,6 +1,6 @@
 # Orden de implementación de los changes
 
-Guía del orden natural en que conviene implementar los changes de OpenSpec de BolsaTrabajo. Parte de las dependencias que declaran los `proposal.md`, del código existente y de las decisiones tomadas hasta ahora. Fecha del análisis: 2026-11-14. Última actualización del estado: 2026-11-19.
+Guía del orden natural en que conviene implementar los changes de OpenSpec de BolsaTrabajo. Parte de las dependencias que declaran los `proposal.md`, del código existente y de las decisiones tomadas hasta ahora. Fecha del análisis: 2026-11-14. Última actualización del estado: 2026-11-20.
 
 > **Qué está decidido y qué es sugerencia.** Las siguientes decisiones están confirmadas: el primer hito es un **piloto cerrado y funcional en Puerto Asís** (moderación manual); el proveedor de SMS real se pospone y el piloto usa el canal provisional por log; la recuperación de contraseña entra en el MVP porque es la vía del primer administrador; el MFA (TOTP) es solo para `ADMIN` y obligatorio antes de abrir al público; las sesiones de `ADMIN` y `MODERATOR` vencen a los 15 minutos de inactividad; y el **contrato de la API** (errores y respuestas uniformes) es **urgente** y obligatorio para endpoints existentes y nuevos: está declarado como regla en `openspec/config.yaml` y se resuelve en la Ola 0. El resto del orden es una propuesta basada en dependencias: puedes reordenar las olas, pero respeta las dependencias "duras" de la tabla de cada ola.
 
@@ -20,7 +20,11 @@ Guía del orden natural en que conviene implementar los changes de OpenSpec de B
 | `add-logout-ui` (#2) | ✅ Implementado y archivado (2026-11-18); sincronizó `user-auth` |
 | `harden-admin-sessions` (#3) | ✅ Implementado y archivado (2026-11-19); sincronizó `user-auth`. Sesión de `ADMIN` y `MODERATOR` con 15 min de inactividad, 8 h de tope y token de acceso de 5 min; roles de `/api/admin/**` leídos de la cuenta; migración `V3`. **La Ola 1 está completa.** Quedó sin confirmar el recorrido visual en el navegador (redirección al login por sesión vencida) |
 | `add-admin-company-verification-ui` (#4) | ✅ Implementado y archivado (2026-11-19); sincronizó `user-auth`. Pantalla `/admin/company-verifications` (motivo opcional al aprobar, obligatorio al rechazar), `requesterName` en la solicitud (sin teléfono) y enlace «Moderación» en `/offers` y `/account` para cuentas administrativas. Quedó sin confirmar el recorrido completo en el navegador (tarea 5.3) |
-| Los otros 26 | 📝 Solo tienen `proposal.md`, incluido `add-admin-mfa-totp`, `localize-domain-labels` (#30) y `add-ui-transitions` (#31), ambos de la Ola 7. **Siguiente: Ola 2** (`clarify-publisher-eligibility`) |
+| `split-tax-id-check-digit` (#4b) | ✅ Implementado y archivado (2026-11-19); migración `V4` |
+| `clarify-publisher-eligibility` (#5) | ✅ Implementado y archivado (2026-11-19) |
+| `add-whatsapp-contact` (#6) | ✅ Implementado y archivado (2026-11-19); creó el spec `contact-channel`; migración `V5` (`contactEmail` por oferta) |
+| `add-service-offer-contact` (#7) | ✅ Implementado y archivado (2026-11-20); sincronizó `job-offers` y `contact-channel`. `GET /offers/{offerId}/contact` entrega el teléfono del autor de un servicio solo a cuentas verificadas, con registro de consultas (migración `V6`) y límite de 30 ofertas distintas por cuenta en 24 h (`APP_CONTACT_REVEAL_DAILY_LIMIT`). En el navegador se confirmó el modo visitante (sin aviso de postulación en servicios); quedó sin confirmar el recorrido como cuenta verificada y como autor (tarea 4.2) |
+| Los otros 24 | 📝 Solo tienen `proposal.md`, incluido `add-admin-mfa-totp`, `localize-domain-labels` (#30) y `add-ui-transitions` (#31), ambos de la Ola 7. **Siguiente: #8 `add-offer-close-ui`** (Ola 2) |
 
 Un change con solo `proposal.md` necesita `/opsx:propose <nombre>` (genera specs, diseño y tareas) antes de `/opsx:apply <nombre>`.
 
@@ -109,10 +113,10 @@ Objetivo: el recorrido registro → verificar empresa → publicar → postulars
 | # | Change | Depende de (duro) | Conviene después de (suave) | Decisión pendiente en su proposal |
 |---|---|---|---|---|
 | 4 ✅ | `add-admin-company-verification-ui` | `bootstrap-platform-admin` (sin administrador no hay pantalla utilizable) | — | Archivado. NIT: consulta manual en el RUES en el MVP, sin adjuntos |
-| 4b | `split-tax-id-check-digit` | **#4** | Antes del #5 | NIT o RUT con número y dígito de verificación separados; validar el DV solo por formato en el MVP |
-| 5 | `clarify-publisher-eligibility` | **#4** | #4b | Ninguna. Decidido: RUT cuenta como NIT; sin ofertas existentes; revocar va en `add-company-verification-revocation` (ver Ola 3) |
-| 6 | `add-whatsapp-contact` | Ninguna | #5 | ¿`contactEmail` por oferta o en un perfil de empresa? |
-| 7 | `add-service-offer-contact` | **#6** (reutiliza `contact-channel`) | — | Límite diario de contactos revelados |
+| 4b ✅ | `split-tax-id-check-digit` | **#4** | Antes del #5 | Archivado. NIT o RUT con número y dígito de verificación separados; DV validado solo por formato en el MVP |
+| 5 ✅ | `clarify-publisher-eligibility` | **#4** | #4b | Archivado. RUT cuenta como NIT; sin ofertas existentes; revocar va en `add-company-verification-revocation` (ver Ola 3) |
+| 6 ✅ | `add-whatsapp-contact` | Ninguna | #5 | Archivado. `contactEmail` por oferta (solo `JOB`) |
+| 7 ✅ | `add-service-offer-contact` | **#6** (reutiliza `contact-channel`) | — | Archivado. Decidido: 30 contactos distintos por cuenta en 24 h, configurable |
 | 8 | `add-offer-close-ui` | Ninguna | — | ¿Qué pasa con las postulaciones abiertas al cerrar? ¿Se puede cerrar una oferta `INACTIVE`? |
 | 9 | `add-public-and-user-dashboards` | #2 ✅ (el botón de cerrar sesión pasa a su layout) | #4 a #8 | Qué muestra el dashboard público; si se conserva la guía de diseño. **Sugerido para que el MVP sea presentable:** hoy la ruta raíz muestra la guía de estilos. **Debe mover el destino por defecto del login de `/offers` a `/`** (lo fijó el #1) |
 
@@ -215,7 +219,7 @@ add-sms-verification-provider --> add-appeal-ui --> add-admin-appeals-ui
 ## Reglas para no tropezar
 
 1. **Un change a la vez**, en este ciclo: `/opsx:propose` → revisión → `/opsx:apply` → `/opsx:archive`. Archiva cada change antes de empezar el siguiente que modifique el mismo spec, para que las deltas apliquen sobre el spec principal.
-2. **Migraciones de Flyway.** Varios changes agregan una (`add-admin-mfa-totp`, `split-report-categories`, `clarify-publisher-eligibility`, `show-address-to-verified-users`, `limit-review-to-new-publishers`, `add-automatic-temporary-suspension`, `add-sensitive-word-review`, `add-whatsapp-contact`, entre otros). El número de versión se asigna al implementar, en orden (`V2` y `V3` ya están usadas, por `add-profile-search-filters` y `harden-admin-sessions`; la siguiente es `V4`); sigue [database-migrations.md](database-migrations.md).
+2. **Migraciones de Flyway.** Varios changes agregan una (`add-admin-mfa-totp`, `split-report-categories`, `clarify-publisher-eligibility`, `show-address-to-verified-users`, `limit-review-to-new-publishers`, `add-automatic-temporary-suspension`, `add-sensitive-word-review`, `add-whatsapp-contact`, entre otros). El número de versión se asigna al implementar, en orden (`V2` a `V6` ya están usadas, por `add-profile-search-filters`, `harden-admin-sessions`, `split-tax-id-check-digit`, `add-whatsapp-contact` y `add-service-offer-contact`; la siguiente es `V7`); sigue [database-migrations.md](database-migrations.md).
 3. **Proposals con texto desactualizado.** Al ejecutar `/opsx:propose` sobre ellos, corrige:
    - `add-whatsapp-contact` y `add-service-offer-contact` piden archivar `initial-project-setup`: ya está archivado.
    - `split-report-categories` dice que no hay Flyway: ya existe, y la migración de categorías es una migración versionada.

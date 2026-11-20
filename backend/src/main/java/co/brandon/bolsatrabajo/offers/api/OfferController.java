@@ -19,8 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 import co.brandon.bolsatrabajo.common.web.ApiResponse;
 import co.brandon.bolsatrabajo.common.web.PageRequests;
 import co.brandon.bolsatrabajo.common.web.PageResponse;
+import co.brandon.bolsatrabajo.offers.application.OfferContactService;
 import co.brandon.bolsatrabajo.offers.application.OfferService;
 import co.brandon.bolsatrabajo.offers.domain.OfferType;
+import co.brandon.bolsatrabajo.offers.dto.OfferContactResponse;
 import co.brandon.bolsatrabajo.offers.dto.OfferRequest;
 import co.brandon.bolsatrabajo.offers.dto.OfferResponse;
 import co.brandon.bolsatrabajo.offers.dto.PublicOfferResponse;
@@ -33,9 +35,11 @@ public class OfferController {
     static final Set<String> SORTABLE = Set.of("createdAt", "title", "municipality");
 
     private final OfferService offers;
+    private final OfferContactService contacts;
 
-    public OfferController(OfferService offers) {
+    public OfferController(OfferService offers, OfferContactService contacts) {
         this.offers = offers;
+        this.contacts = contacts;
     }
 
     @GetMapping
@@ -50,6 +54,12 @@ public class OfferController {
     @GetMapping("/{offerId}")
     public ApiResponse<PublicOfferResponse> publicOffer(@PathVariable long offerId) {
         return ApiResponse.ok(offers.publicOffer(offerId));
+    }
+
+    /** El contacto del autor de un servicio; exige sesión (la ruta cae en {@code /api/**} autenticado). */
+    @GetMapping("/{offerId}/contact")
+    public ApiResponse<OfferContactResponse> contact(Authentication authentication, @PathVariable long offerId) {
+        return ApiResponse.ok(contacts.contact(authentication.getName(), offerId));
     }
 
     @PostMapping

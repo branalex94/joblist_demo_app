@@ -1,7 +1,7 @@
 import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { OffersApiService, PublicOffer } from '../../../../core/offers/offers-api.service';
+import { OfferContact, OffersApiService, PublicOffer } from '../../../../core/offers/offers-api.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
 import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
@@ -27,6 +27,9 @@ export class OfferDetailPageComponent implements OnInit {
   readonly applying = signal(false);
   readonly applicationError = signal<string | null>(null);
   readonly applicationSuccess = signal<string | null>(null);
+  readonly contact = signal<OfferContact | null>(null);
+  readonly contactLoading = signal(false);
+  readonly contactError = signal<string | null>(null);
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     if (!Number.isInteger(id) || id < 1) { this.error.set('La oferta solicitada no existe.'); this.loading.set(false); return; }
@@ -34,6 +37,18 @@ export class OfferDetailPageComponent implements OnInit {
       next: (offer) => this.offer.set(offer),
       error: (failure: unknown) => { this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible cargar la oferta.'); this.loading.set(false); },
       complete: () => this.loading.set(false),
+    });
+  }
+
+  /** Consulta el contacto solo al pedirlo, para que el registro y el límite cuenten consultas intencionales. */
+  revealContact(offerId: number): void {
+    if (this.contactLoading()) return;
+    this.contactError.set(null);
+    this.contactLoading.set(true);
+    this.api.contact(offerId).subscribe({
+      next: (contact) => this.contact.set(contact),
+      error: (failure: unknown) => { this.contactError.set(failure instanceof ApiFailure ? failure.message : 'No fue posible obtener el contacto.'); this.contactLoading.set(false); },
+      complete: () => this.contactLoading.set(false),
     });
   }
 

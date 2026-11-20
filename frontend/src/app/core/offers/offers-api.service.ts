@@ -17,6 +17,8 @@ export interface PublicOffer {
   title: string; description: string; responsibilities: string; municipality: string;
   salaryMin: number | null; salaryMax: number | null; contactEmail: string | null; createdAt: string;
 }
+/** El contacto del autor de una oferta de servicio, solo para cuentas verificadas. */
+export interface OfferContact { phone: string; whatsappUrl: string; }
 export interface OwnOffer extends PublicOffer {
   authorId: number; authorPhone: string; address: string | null; status: OfferStatus;
   reviewReason: string | null; updatedAt: string;
@@ -36,6 +38,7 @@ export class OffersApiService {
     return this.api.get<Page<PublicOffer>>('/offers', params);
   }
   get(id: number) { return this.api.get<PublicOffer>(`/offers/${id}`); }
+  contact(id: number) { return this.api.get<OfferContact>(`/offers/${id}/contact`); }
   mine() { return this.api.getAllPages<OwnOffer>('/offers/mine'); }
   create(request: OfferRequest) { return this.api.post<OwnOffer, OfferRequest>('/offers', request); }
   update(id: number, request: OfferRequest) { return this.api.patch<OwnOffer, OfferRequest>(`/offers/${id}`, request); }

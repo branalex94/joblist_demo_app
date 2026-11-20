@@ -1,1 +1,92 @@
-<main class="shell"><header><a routerLink="/offers">← Volver a oportunidades</a><span style="display:flex;align-items:center;gap:18px"><a routerLink="/my-applications">Mis postulaciones</a><app-logout-button /></span></header>@if (loading()) { <app-loading-state message="Cargando oferta…" /> } @if (error()) { <app-error-state [message]="error()!" /> } @if (offer(); as item) { <section class="heading"><span>{{ item.type === 'JOB' ? 'Empleo' : 'Servicio' }} · {{ item.categoryName }}</span><h1>{{ item.title }}</h1><p>{{ item.municipality }} · Publicada por {{ item.authorName }}</p></section><app-card><h2>Descripción</h2><p>{{ item.description }}</p><h2>Responsabilidades o servicios</h2><p>{{ item.responsibilities }}</p>@if (item.salaryMin || item.salaryMax) { <h2>Rango salarial</h2><p>{{ item.salaryMin ?? '—' }} – {{ item.salaryMax ?? '—' }}</p> }@if (item.contactEmail) { <h2>Correo de contacto</h2><p><a [href]="'mailto:' + item.contactEmail">{{ item.contactEmail }}</a></p> }<div class="apply-action">@if (isAuthenticated()) { <app-button [disabled]="applying()" (click)="apply(item.id)">{{ applying() ? 'Enviando…' : 'Postularme' }}</app-button> } @else { <a class="login-link" routerLink="/login">Inicia sesión para postularte</a> }</div>@if (applicationSuccess()) { <p class="success">{{ applicationSuccess() }}</p> }@if (applicationError()) { <app-error-state [message]="applicationError()!" /> }</app-card> }</main>
+<main class="shell">
+  <header>
+    <a routerLink="/offers">← Volver a oportunidades</a
+    ><span style="display: flex; align-items: center; gap: 18px"
+      ><a routerLink="/my-applications">Mis postulaciones</a><app-logout-button
+    /></span>
+  </header>
+  @if (loading()) {
+    <app-loading-state message="Cargando oferta…" />
+  }
+  @if (error()) {
+    <app-error-state [message]="error()!" />
+  }
+  @if (offer(); as item) {
+    <section class="heading">
+      <span>{{ item.type === 'JOB' ? 'Empleo' : 'Servicio' }} · {{ item.categoryName }}</span>
+      <h1>{{ item.title }}</h1>
+      <p>{{ item.municipality }} · Publicada por {{ item.authorName }}</p>
+    </section>
+    <app-card
+      ><h2>Descripción</h2>
+      <p>{{ item.description }}</p>
+      <h2>Responsabilidades o servicios</h2>
+      <p>{{ item.responsibilities }}</p>
+      @if (item.salaryMin || item.salaryMax) {
+        <h2>Rango salarial</h2>
+        <p>{{ item.salaryMin ?? '—' }} – {{ item.salaryMax ?? '—' }}</p>
+      }
+      @if (item.contactEmail) {
+        <h2>Correo de contacto</h2>
+        <p>
+          <a [href]="'mailto:' + item.contactEmail">{{ item.contactEmail }}</a>
+        </p>
+      }
+      @if (item.type === 'SERVICE') {
+        <h2>Contacto</h2>
+        @if (contact(); as serviceContact) {
+          <p class="contact-result">
+            <strong>Teléfono: {{ serviceContact.phone }}</strong
+            ><a
+              class="whatsapp-link"
+              [href]="serviceContact.whatsappUrl"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Contactar por WhatsApp</a
+            >
+          </p>
+        } @else if (isAuthenticated()) {
+          <app-button
+            [disabled]="contactLoading()"
+            (click)="revealContact(item.id)"
+            >{{ contactLoading() ? 'Consultando…' : 'Ver contacto' }}</app-button
+          >
+          @if (contactLoading()) {
+            <app-loading-state message="Consultando el contacto…" />
+          }
+          @if (contactError()) {
+            <app-error-state [message]="contactError()!" />
+          }
+        } @else {
+          <p>Inicia sesión y verifica tu cuenta para ver el contacto.</p>
+          <a
+            class="login-link"
+            routerLink="/login"
+            >Iniciar sesión</a
+          >
+        }
+      }
+      <div class="apply-action">
+        @if (isAuthenticated()) {
+          <app-button
+            [disabled]="applying()"
+            (click)="apply(item.id)"
+            >{{ applying() ? 'Enviando…' : 'Postularme' }}</app-button
+          >
+        } @else if (item.type !== 'SERVICE') {
+          <a
+            class="login-link"
+            routerLink="/login"
+            >Inicia sesión para postularte</a
+          >
+        }
+      </div>
+      @if (applicationSuccess()) {
+        <p class="success">{{ applicationSuccess() }}</p>
+      }
+      @if (applicationError()) {
+        <app-error-state [message]="applicationError()!" />
+      }
+    </app-card>
+  }
+</main>

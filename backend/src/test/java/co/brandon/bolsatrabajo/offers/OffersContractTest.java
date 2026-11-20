@@ -338,4 +338,117 @@ class OffersContractTest extends ApiContractIntegrationTest {
         expectError(send(get("/api/admin/categories"), tokenOf(employerAccount())), 403, "ACCESS_DENIED",
                 "/api/admin/categories");
     }
+
+    // ---- contacto de ofertas de servicio ------------------------------------------------------------------
+
+    /** Publica y aprueba una oferta del tipo dado y devuelve su id. */
+    private long activeOffer(String admin, String authorToken, String type, String title) throws Exception {
+        String body = offerBody(newCategory(admin), title).replace("\"JOB\"", "\"" + type + "\"");
+        long id = dataOf(json(post("/api/offers"), authorToken, body)).get("id").asLong();
+        approve(admin, id);
+        return id;
+    }
+
+    private long reveals(String phone) {
+        return jdbc.queryForObject("select count(*) from offer_contact_reveals where viewer_id = "
+                + "(select id from user_accounts where phone = ?)", Long.class, phone);
+    }
+
+    @Test
+    void aVerifiedAccountGetsTheContactOfAnActiveServiceAndItIsRecorded() throws Exception {
+        String admin = adminToken();
+        String authorPhone = verifiedAccount();
+        long offerId = activeOffer(admin, tokenOf(authorPhone), "SERVICE", "Plomería a domicilio");
+        String viewerPhone = verifiedAccount();
+        String path = "/api/offers/" + offerId + "/contact";
+
+        expectOk(send(get(path), tokenOf(viewerPhone)), 200, path)
+                .andExpect(jsonPath("$.data.phone").value(authorPhone))
+                .andExpect(jsonPath("$.data.whatsappUrl").value(org.hamcrest.Matchers.startsWith(
+                        "https://wa.me/" + authorPhone.substring(1) + "?text=")))
+                .andExpect(jsonPath("$.details").isEmpty());
+        assertThat(reveals(viewerPhone)).isEqualTo(1);
+    }
+
+    @Test
+    void theContactIsNotInThePublicDetailNorInTheListings() throws Exception {
+        String admin = adminToken();
+        String authorPhone = verifiedAccount();
+        long offerId = activeOffer(admin, tokenOf(authorPhone), "SERVICE", "Electricista");
+
+        String detail = send(get("/api/offers/" + offerId), null).andReturn().getResponse().getContentAsString();
+        String listing = send(get("/api/offers?q=Electricista&size=100"), null).andReturn().getResponse()
+                .getContentAsString();
+
+        for (String body : new String[] {detail, listing}) {
+            assertThat(body).contains("Electricista").doesNotContain("whatsappUrl").doesNotContain("\"phone\"")
+                    .doesNotContain(authorPhone.substring(1));
+        }
+    }
+
+    @Test
+    void theContactWithoutASessionIs401() throws Exception {
+        String admin = adminToken();
+        long offerId = activeOffer(admin, tokenOf(verifiedAccount()), "SERVICE", "Pintura");
+        String path = "/api/offers/" + offerId + "/contact";
+
+        expectError(send(get(path), null), 401, "UNAUTHENTICATED", path);
+    }
+
+    @Test
+    void anAccountWithoutAVerifiedPhoneIs403AndNothingIsRecorded() throws Exception {
+        String admin = adminToken();
+        long offerId = activeOffer(admin, tokenOf(verifiedAccount()), "SERVICE", "Albañilería");
+        String viewerPhone = verifiedAccount();
+        String token = tokenOf(viewerPhone);
+        jdbc.update("update user_accounts set phone_verified = false where phone = ?", viewerPhone);
+        String path = "/api/offers/" + offerId + "/contact";
+
+        expectError(send(get(path), token), 403, "VERIFIED_ACCOUNT_REQUIRED", path);
+        assertThat(reveals(viewerPhone)).isZero();
+    }
+
+    @Test
+    void aMissingPendingOrSuspendedAuthorOfferIs404() throws Exception {
+        String admin = adminToken();
+        String viewer = tokenOf(verifiedAccount());
+        String authorPhone = verifiedAccount();
+        String author = tokenOf(authorPhone);
+        long pending = dataOf(json(post("/api/offers"), author,
+                offerBody(newCategory(admin), "Pendiente").replace("\"JOB\"", "\"SERVICE\""))).get("id").asLong();
+        long suspended = activeOffer(admin, author, "SERVICE", "Autor suspendido");
+        jdbc.update("update user_accounts set status = 'SUSPENDED' where phone = ?", authorPhone);
+
+        for (long id : new long[] {999_999_999L, pending, suspended}) {
+            expectError(send(get("/api/offers/" + id + "/contact"), viewer), 404, "OFFER_NOT_FOUND",
+                    "/api/offers/" + id + "/contact");
+        }
+    }
+
+    @Test
+    void aJobOfferHasNoContactEndpointResult() throws Exception {
+        String admin = adminToken();
+        long jobId = activeOffer(admin, tokenOf(employerAccount()), "JOB", "Auxiliar de bodega");
+        String path = "/api/offers/" + jobId + "/contact";
+
+        expectError(send(get(path), tokenOf(verifiedAccount())), 409, "OFFER_CONTACT_NOT_AVAILABLE", path);
+    }
+
+    @Test
+    void theAuthorConsultingTheirOwnServiceIs409AndNothingIsRecorded() throws Exception {
+        String admin = adminToken();
+        String authorPhone = verifiedAccount();
+        String author = tokenOf(authorPhone);
+        long offerId = activeOffer(admin, author, "SERVICE", "Mi servicio");
+        String path = "/api/offers/" + offerId + "/contact";
+
+        expectError(send(get(path), author), 409, "CANNOT_CONTACT_OWN_OFFER", path);
+        assertThat(reveals(authorPhone)).isZero();
+    }
+
+    @Test
+    void aNonNumericOfferIdIs400() throws Exception {
+        expectError(send(get("/api/offers/abc/contact"), tokenOf(verifiedAccount())), 400, "INVALID_PARAMETER",
+                "/api/offers/abc/contact");
+    }
 }

@@ -9,6 +9,7 @@ import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.MigrationState;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import co.brandon.bolsatrabajo.PostgresIntegrationTest;
 
@@ -20,6 +21,7 @@ import co.brandon.bolsatrabajo.PostgresIntegrationTest;
  */
 class SchemaMigrationTest extends PostgresIntegrationTest {
     @Autowired private Flyway flyway;
+    @Autowired private JdbcTemplate jdbc;
 
     @Test
     void migrationsBuildTheSchemaThatTheEntitiesExpect() {
@@ -30,5 +32,17 @@ class SchemaMigrationTest extends PostgresIntegrationTest {
         assertThat(Arrays.stream(applied).map(MigrationInfo::getState))
                 .allMatch(state -> state == MigrationState.SUCCESS);
         assertThat(flyway.info().pending()).isEmpty();
+    }
+
+    @Test
+    void contactRevealsTableHasItsForeignKeysAndLookupIndex() {
+        assertThat(jdbc.queryForList("""
+                select ccu.table_name from information_schema.table_constraints tc
+                join information_schema.constraint_column_usage ccu on ccu.constraint_name = tc.constraint_name
+                where tc.table_name = 'offer_contact_reveals' and tc.constraint_type = 'FOREIGN KEY'""", String.class))
+                .containsExactlyInAnyOrder("job_offers", "user_accounts");
+        assertThat(jdbc.queryForList(
+                "select indexdef from pg_indexes where indexname = 'idx_offer_contact_reveals_viewer_revealed_at'",
+                String.class)).singleElement().asString().contains("(viewer_id, revealed_at)");
     }
 }
