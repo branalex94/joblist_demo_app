@@ -145,8 +145,8 @@ $worker = Connect-Account $workerPhone
 $other = Connect-Account $otherPhone
 
 Write-Host "`n== Autorización administrativa" -ForegroundColor Cyan
-Assert-Status 'Anónimo no accede a /admin' (Invoke-Api GET '/admin/offers/pending') 401
-Assert-Status 'Usuario sin rol no accede a /admin' (Invoke-Api GET '/admin/offers/pending' -Token $worker.accessToken) 403
+Assert-Status 'Anónimo no accede a /admin' (Invoke-Api GET '/admin/offers') 401
+Assert-Status 'Usuario sin rol no accede a /admin' (Invoke-Api GET '/admin/offers' -Token $worker.accessToken) 403
 $category = Invoke-Api POST '/admin/categories' @{ name = "E2E Categoria $runId" } $admin.accessToken
 Assert-Status 'Administrador crea categoría' $category 201
 $categoryId = $category.Body.id
@@ -237,6 +237,30 @@ $jobContact = Invoke-Api GET "/offers/$offerId/contact" -Token $other.accessToke
 Assert-Status 'Un empleo no ofrece contacto directo' $jobContact 409
 Assert-True 'El rechazo del empleo trae el code OFFER_CONTACT_NOT_AVAILABLE' ($jobContact.Code -eq 'OFFER_CONTACT_NOT_AVAILABLE')
 
+Write-Host "`n== Moderación de ofertas publicadas" -ForegroundColor Cyan
+$pendingQueue = Invoke-Api GET '/admin/offers?size=100' -Token $admin.accessToken
+Assert-Status 'Sin estado el listado administrativo es la cola de pendientes' $pendingQueue 200
+Assert-True 'La cola solo contiene ofertas pendientes' (@($pendingQueue.Body.content | Where-Object { $_.status -ne 'PENDING_REVIEW' }).Count -eq 0)
+$activeQueue = Invoke-Api GET '/admin/offers?status=ACTIVE&size=100' -Token $admin.accessToken
+Assert-Status 'El administrador lista las ofertas activas' $activeQueue 200
+Assert-True 'El listado de activas incluye el servicio aprobado' (@($activeQueue.Body.content | Where-Object { $_.id -eq $serviceId -and $_.status -eq 'ACTIVE' }).Count -eq 1)
+Assert-Status 'Un estado desconocido en el listado es rechazado' (Invoke-Api GET '/admin/offers?status=ZZZ' -Token $admin.accessToken) 400
+Assert-Status 'Ocultar sin motivo es rechazado' (Invoke-Api PATCH "/admin/offers/$serviceId/moderation?action=HIDE" @{} $admin.accessToken) 400
+$hiddenService = Invoke-Api PATCH "/admin/offers/$serviceId/moderation?action=HIDE" @{ reason = 'Contenido dudoso' } $admin.accessToken
+Assert-Status 'El administrador oculta una oferta activa' $hiddenService 200
+Assert-True 'La oferta ocultada queda en estado HIDDEN' ($hiddenService.Body.status -eq 'HIDDEN') "estado: $($hiddenService.Body.status)"
+Assert-Status 'La oferta oculta deja de ser pública' (Invoke-Api GET "/offers/$serviceId") 404
+$hiddenQueue = Invoke-Api GET '/admin/offers?status=HIDDEN&size=100' -Token $admin.accessToken
+Assert-True 'La oferta oculta aparece en el listado de ocultas' (@($hiddenQueue.Body.content | Where-Object { $_.id -eq $serviceId }).Count -eq 1)
+$restoredService = Invoke-Api PATCH "/admin/offers/$serviceId/moderation?action=RESTORE" @{ reason = 'Revisada, es válida' } $admin.accessToken
+Assert-Status 'El administrador restaura la oferta oculta' $restoredService 200
+Assert-Status 'La oferta restaurada vuelve a ser pública' (Invoke-Api GET "/offers/$serviceId") 200
+$restoreActive = Invoke-Api PATCH "/admin/offers/$serviceId/moderation?action=RESTORE" @{ reason = 'Otra vez' } $admin.accessToken
+Assert-Status 'Restaurar una oferta activa es rechazado' $restoreActive 409
+Assert-True 'El rechazo trae el code OFFER_STATE_INVALID' ($restoreActive.Code -eq 'OFFER_STATE_INVALID' -and $null -eq $restoreActive.Envelope.data)
+Assert-Status 'El administrador cierra la oferta con motivo' (Invoke-Api PATCH "/admin/offers/$serviceId/moderation?action=CLOSE" @{ reason = 'Vacante cubierta' } $admin.accessToken) 200
+Assert-Status 'Ocultar una oferta cerrada es rechazado' (Invoke-Api PATCH "/admin/offers/$serviceId/moderation?action=HIDE" @{ reason = 'Tarde' } $admin.accessToken) 409
+
 Write-Host "`n== Reportes, suspensión y apelación" -ForegroundColor Cyan
 $report = Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'SPAM'; explanation = 'Prueba E2E' } $other.accessToken
 Assert-Status 'Usuario reporta una oferta' $report 201
@@ -258,7 +282,21 @@ $history = Invoke-Api GET '/admin/actions?size=100' -Token $admin.accessToken
 Assert-True 'Historial de moderación registra las acciones' ($history.Status -eq 200 -and @($history.Body.content | Where-Object { $_.targetId -eq $otherAccountId }).Count -ge 2)
 
 Write-Host "`n== Cierre de oferta y de sesión" -ForegroundColor Cyan
+# El trabajador ya se postuló a la oferta (SUBMITTED); otra persona se postula y la empresa la acepta antes del cierre.
+$acceptedApplicantPhone = New-VerifiedAccount 'E2E Aceptado' '5'
+$acceptedApplicant = Connect-Account $acceptedApplicantPhone
+$acceptedApplication = Invoke-Api POST '/applications' @{ offerId = $offerId } $acceptedApplicant.accessToken
+Assert-Status 'Otra persona se postula a la oferta' $acceptedApplication 201
+Assert-Status 'La empresa acepta esa postulación' (Invoke-Api PATCH "/applications/$($acceptedApplication.Body.id)/status" @{ status = 'ACCEPTED' } $company.accessToken) 200
 Assert-Status 'Titular cierra la oferta' (Invoke-Api POST "/offers/$offerId/close" -Token $company.accessToken) 200
+Assert-Status 'Cerrar de nuevo la oferta cerrada es rechazado' (Invoke-Api POST "/offers/$offerId/close" -Token $company.accessToken) 409
+$workerApplications = Invoke-Api GET '/applications/mine' -Token $worker.accessToken
+Assert-True 'La postulación abierta pasa a CLOSED al cerrar la oferta' (@($workerApplications.Body.content | Where-Object { $_.id -eq $applicationId -and $_.status -eq 'CLOSED' }).Count -eq 1) "estados: $(@($workerApplications.Body.content | ForEach-Object { $_.status }) -join ', ')"
+$acceptedApplications = Invoke-Api GET '/applications/mine' -Token $acceptedApplicant.accessToken
+Assert-True 'La postulación aceptada conserva su estado' (@($acceptedApplications.Body.content | Where-Object { $_.id -eq $acceptedApplication.Body.id -and $_.status -eq 'ACCEPTED' }).Count -eq 1)
+$closedByHand = Invoke-Api PATCH "/applications/$applicationId/status" @{ status = 'ACCEPTED' } $company.accessToken
+Assert-Status 'La empresa no puede cambiar una postulación CLOSED' $closedByHand 409
+Assert-True 'El rechazo trae el code APPLICATION_STATUS_INVALID' ($closedByHand.Code -eq 'APPLICATION_STATUS_INVALID' -and $null -eq $closedByHand.Envelope.data)
 Assert-Status 'Oferta cerrada deja de ser pública' (Invoke-Api GET "/offers/$offerId") 404
 Assert-Status 'Cierre de sesión' (Invoke-Api POST '/auth/logout' @{ refreshToken = $worker.refreshToken }) 200
 Assert-Status 'Refresh token revocado ya no sirve' (Invoke-Api POST '/auth/refresh' @{ refreshToken = $worker.refreshToken }) 401

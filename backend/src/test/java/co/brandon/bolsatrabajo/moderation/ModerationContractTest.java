@@ -135,6 +135,158 @@ class ModerationContractTest extends ApiContractIntegrationTest {
     }
 
     @Test
+    void closingAnOfferByModerationClosesItsOpenApplicationsToo() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        json(patch("/api/admin/offers/" + offer.id() + "/review"), admin, """
+                {"approved":true,"reason":"Cumple las reglas"}""");
+        String applicant = tokenOf(verifiedAccount());
+        long applicationId = dataOf(json(post("/api/applications"), applicant, """
+                {"offerId":%d}""".formatted(offer.id()))).get("id").asLong();
+        String path = "/api/admin/offers/" + offer.id() + "/moderation";
+
+        expectOk(json(patch(path + "?action=CLOSE"), admin, REASON), 200, path)
+                .andExpect(jsonPath("$.data.status").value("CLOSED"));
+
+        JsonNode mine = dataOf(send(get("/api/applications/mine?size=100"), applicant)).get("content");
+        assertThat(mine).filteredOn(item -> item.get("id").asLong() == applicationId)
+                .extracting(item -> item.get("status").asString()).containsExactly("CLOSED");
+    }
+
+    // ---- acciones de moderación sobre ofertas según su estado ----------------------------------------------
+
+    private Offer activeOffer(String admin) throws Exception {
+        Offer offer = publishedOffer(admin);
+        json(patch("/api/admin/offers/" + offer.id() + "/review"), admin, """
+                {"approved":true,"reason":"Cumple las reglas"}""");
+        return offer;
+    }
+
+    private org.springframework.test.web.servlet.ResultActions moderate(String token, long offerId, String action)
+            throws Exception {
+        return json(patch("/api/admin/offers/" + offerId + "/moderation?action=" + action), token, REASON);
+    }
+
+    private String statusOf(long offerId) {
+        return jdbc.queryForObject("select status from job_offers where id = ?", String.class, offerId);
+    }
+
+    @Test
+    void hidingAnActiveOfferTakesItOffThePublicListingAndRecordsTheDecision() throws Exception {
+        String admin = adminToken();
+        Offer offer = activeOffer(admin);
+        String path = "/api/admin/offers/" + offer.id() + "/moderation";
+
+        expectOk(moderate(admin, offer.id(), "HIDE"), 200, path)
+                .andExpect(jsonPath("$.data.status").value("HIDDEN"))
+                .andExpect(jsonPath("$.data.reviewReason").value("Motivo de la decisión"));
+
+        expectError(send(get("/api/offers/" + offer.id()), null), 404, "OFFER_NOT_FOUND", "/api/offers/" + offer.id());
+        expectOk(send(get("/api/admin/actions?size=100"), admin), 200, "/api/admin/actions")
+                .andExpect(jsonPath("$.data.content[?(@.targetId==" + offer.id() + ")].action")
+                        .value(org.hamcrest.Matchers.hasItem("HIDE")))
+                .andExpect(jsonPath("$.data.content[?(@.targetId==" + offer.id() + ")].reason")
+                        .value(org.hamcrest.Matchers.hasItem("Motivo de la decisión")));
+    }
+
+    @Test
+    void restoringAHiddenOrARejectedOfferMakesItActiveAndPublicAgain() throws Exception {
+        String admin = adminToken();
+        Offer hidden = activeOffer(admin);
+        moderate(admin, hidden.id(), "HIDE");
+        Offer rejected = publishedOffer(admin);
+        moderate(admin, rejected.id(), "REJECT");
+
+        for (Offer offer : new Offer[] {hidden, rejected}) {
+            String path = "/api/admin/offers/" + offer.id() + "/moderation";
+            expectOk(moderate(admin, offer.id(), "RESTORE"), 200, path)
+                    .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+            expectOk(send(get("/api/offers/" + offer.id()), null), 200, "/api/offers/" + offer.id());
+        }
+    }
+
+    @Test
+    void closingAnActiveOrHiddenOfferClosesItsOpenApplications() throws Exception {
+        String admin = adminToken();
+        Offer active = activeOffer(admin);
+        Offer hidden = activeOffer(admin);
+        String applicant = tokenOf(verifiedAccount());
+        long application = dataOf(json(post("/api/applications"), applicant, """
+                {"offerId":%d}""".formatted(active.id()))).get("id").asLong();
+        moderate(admin, hidden.id(), "HIDE");
+
+        expectOk(moderate(admin, active.id(), "CLOSE"), 200, "/api/admin/offers/" + active.id() + "/moderation")
+                .andExpect(jsonPath("$.data.status").value("CLOSED"));
+        expectOk(moderate(admin, hidden.id(), "CLOSE"), 200, "/api/admin/offers/" + hidden.id() + "/moderation")
+                .andExpect(jsonPath("$.data.status").value("CLOSED"));
+
+        assertThat(jdbc.queryForObject("select status from job_applications where id = ?", String.class, application))
+                .isEqualTo("CLOSED");
+    }
+
+    @Test
+    void theAuthorGetsANoticeForEachHideRestoreAndClose() throws Exception {
+        String admin = adminToken();
+        Offer offer = activeOffer(admin);
+
+        moderate(admin, offer.id(), "HIDE");
+        moderate(admin, offer.id(), "RESTORE");
+        moderate(admin, offer.id(), "CLOSE");
+
+        JsonNode notices = dataOf(send(get("/api/notifications/mine?size=100"), offer.owner())).get("content");
+        assertThat(notices).extracting(item -> item.get("action").asString())
+                .contains("HIDE", "RESTORE", "CLOSE");
+    }
+
+    @Test
+    void anActionTheStateDoesNotAdmitIs409AndChangesNothing() throws Exception {
+        String admin = adminToken();
+        Offer active = activeOffer(admin);
+        Offer closed = activeOffer(admin);
+        moderate(admin, closed.id(), "CLOSE");
+
+        expectError(moderate(admin, closed.id(), "HIDE"), 409, "OFFER_STATE_INVALID",
+                "/api/admin/offers/" + closed.id() + "/moderation");
+        expectError(moderate(admin, closed.id(), "CLOSE"), 409, "OFFER_STATE_INVALID",
+                "/api/admin/offers/" + closed.id() + "/moderation");
+        for (String action : new String[] {"RESTORE", "APPROVE", "REJECT"}) {
+            expectError(moderate(admin, active.id(), action), 409, "OFFER_STATE_INVALID",
+                    "/api/admin/offers/" + active.id() + "/moderation");
+        }
+
+        assertThat(statusOf(active.id())).isEqualTo("ACTIVE");
+        assertThat(statusOf(closed.id())).isEqualTo("CLOSED");
+    }
+
+    @Test
+    void aMissingOrBlankReasonIs400WithTheFieldAndChangesNothing() throws Exception {
+        String admin = adminToken();
+        Offer offer = activeOffer(admin);
+        String path = "/api/admin/offers/" + offer.id() + "/moderation";
+
+        for (String body : new String[] {"{}", "{\"reason\":\"\"}", "{\"reason\":\"   \"}"}) {
+            expectError(json(patch(path + "?action=HIDE"), admin, body), 400, "VALIDATION_FAILED", path)
+                    .andExpect(jsonPath("$.details[?(@.field=='reason')]").isNotEmpty());
+        }
+
+        assertThat(statusOf(offer.id())).isEqualTo("ACTIVE");
+    }
+
+    @Test
+    void aModeratorWithoutTheAdminRoleCanModerateAndOthersCannot() throws Exception {
+        String admin = adminToken();
+        Offer offer = activeOffer(admin);
+        String path = "/api/admin/offers/" + offer.id() + "/moderation";
+
+        expectError(moderate(null, offer.id(), "HIDE"), 401, "UNAUTHENTICATED", path);
+        expectError(moderate(offer.owner(), offer.id(), "HIDE"), 403, "ACCESS_DENIED", path);
+        assertThat(statusOf(offer.id())).isEqualTo("ACTIVE");
+
+        expectOk(moderate(moderatorToken(), offer.id(), "HIDE"), 200, path)
+                .andExpect(jsonPath("$.data.status").value("HIDDEN"));
+    }
+
+    @Test
     void suspendingAndRestoringAnAccountReturnTheAccountWithRolesAsText() throws Exception {
         String admin = adminToken();
         String targetToken = tokenOf(verifiedAccount());

@@ -153,6 +153,14 @@ public abstract class ApiContractIntegrationTest extends PostgresIntegrationTest
         return tokenOf(phone);
     }
 
+    /** Una cuenta verificada con el rol MODERATOR, sin ADMIN. */
+    protected String moderatorToken() throws Exception {
+        String phone = verifiedAccount();
+        jdbc.update("insert into account_roles (account_id, role) select id, 'MODERATOR' from user_accounts where phone = ?",
+                phone);
+        return tokenOf(phone);
+    }
+
     // ---- aserciones del sobre -----------------------------------------------------------------------------
 
     /** Un éxito: estado de cabecera, JSON UTF-8 y los seis campos del sobre con {@code code} OK. */

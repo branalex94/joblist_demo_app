@@ -123,8 +123,15 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] ⚪ Filtros adicionales (categoría, disponibilidad).
 
 ### `add-offer-close-ui`
-- [ ] ⚪ Al cerrar una oferta, ¿las postulaciones abiertas cambian de estado y se avisa al postulante? Recomendación: sí.
-- [ ] ⚪ ¿Se puede cerrar una oferta `INACTIVE`? Recomendación: sí.
+- [x] Al cerrar una oferta (autor o moderador), sus postulaciones `SUBMITTED` e `IN_REVIEW` pasan al estado nuevo `CLOSED` («Oferta cerrada»); las `ACCEPTED`, `REJECTED` y `WITHDRAWN` no cambian. El aviso al postulante es el estado visible en «Mis postulaciones».
+- [x] Cerrar una oferta `INACTIVE`: no se hace a mano; pasa al change `add-offer-lifecycle-expiration`.
+- [x] La empresa puede seguir consultando el contacto de una postulación `CLOSED` (`GET /applications/{id}/contact` no cambia).
+
+### `add-offer-lifecycle-expiration`
+- [x] Al suspender o desactivar al autor, sus ofertas `ACTIVE` pasan a `INACTIVE`; se restauran si vuelve antes de 30 días y si no se cierran solas (plazo configurable). Un ban permanente las cierra de inmediato.
+- [x] Un ban permanente es una suspensión sin fecha de fin; una suspensión con fecha es temporal.
+- [x] Una oferta `HIDDEN` de un autor que se suspende conserva `HIDDEN` al restaurar: solo se tocan las `ACTIVE`.
+- [x] Una cuenta desactivada que se reactiva restaura sus ofertas igual que tras una suspensión, dentro del plazo.
 
 ### `add-admin-company-verification-ui`
 - [ ] ⚪ ¿Cómo valida el moderador el NIT? Recomendación: consulta manual en el RUES en el MVP.

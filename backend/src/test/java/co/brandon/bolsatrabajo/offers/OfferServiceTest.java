@@ -3,7 +3,9 @@ package co.brandon.bolsatrabajo.offers;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -23,7 +25,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
+import co.brandon.bolsatrabajo.applications.application.ApplicationClosureService;
 import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ApiException;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
@@ -46,11 +50,12 @@ class OfferServiceTest {
     @Mock private JobOfferRepository offers;
     @Mock private OfferCategoryRepository categories;
     @Mock private UserAccountRepository accounts;
+    @Mock private ApplicationClosureService applicationClosure;
     private OfferService service;
 
     @BeforeEach
     void setUp() {
-        service = new OfferService(offers, categories, accounts, Clock.fixed(NOW, ZoneOffset.UTC));
+        service = new OfferService(offers, categories, accounts, applicationClosure, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -193,6 +198,37 @@ class OfferServiceTest {
     }
 
     @Test
+    void closingAnOfferClosesItsOpenApplicationsExactlyOnce() {
+        UserAccount author = activeAccount(42L);
+        JobOffer offer = new JobOffer(author, category(7L), OfferType.SERVICE, "Plomería",
+                "Descripción", "Servicios", "Puerto Asís", null, null, null, NOW);
+        offer.activate(NOW);
+        ReflectionTestUtils.setField(offer, "id", 88L);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(offers.findByIdAndAuthor_Id(88L, 42L)).thenReturn(Optional.of(offer));
+
+        service.close("42", 88L);
+        assertThatThrownBy(() -> service.close("42", 88L)).isInstanceOf(ApiException.class);
+
+        verify(applicationClosure, times(1)).closeOpenApplications(88L);
+    }
+
+    @Test
+    void anOfferThatCannotBeClosedLeavesItsApplicationsAlone() {
+        UserAccount author = activeAccount(42L);
+        JobOffer pending = new JobOffer(author, category(7L), OfferType.SERVICE, "Plomería",
+                "Descripción", "Servicios", "Puerto Asís", null, null, null, NOW);
+        ReflectionTestUtils.setField(pending, "id", 90L);
+        when(accounts.findById(42L)).thenReturn(Optional.of(author));
+        when(offers.findByIdAndAuthor_Id(90L, 42L)).thenReturn(Optional.of(pending));
+
+        assertThatThrownBy(() -> service.close("42", 90L))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_STATE_INVALID));
+
+        verify(applicationClosure, never()).closeOpenApplications(anyLong());
+    }
+
+    @Test
     void rejectsIneligibleAuthorsInactiveCategoriesAndInvalidSalaryRanges() {
         UserAccount pending = new UserAccount("Ana Torres", "+573001234567", "hash", NOW);
         when(accounts.findById(42L)).thenReturn(Optional.of(pending));
@@ -268,13 +304,35 @@ class OfferServiceTest {
     }
 
     @Test
-    void pendingReviewIsPagedByTheRepositoryAndOnlyForPendingOffers() {
+    void adminOffersAreFilteredByTheRequestedStatusAndPagedByTheRepository() {
         var pageable = PageRequest.of(0, 20);
-        when(offers.findAllByStatus(OfferStatus.PENDING_REVIEW, pageable)).thenReturn(org.springframework.data.domain.Page.empty(pageable));
+        for (OfferStatus status : OfferStatus.values()) {
+            when(offers.findAllByStatus(status, pageable)).thenReturn(org.springframework.data.domain.Page.empty(pageable));
 
-        assertThat(service.pendingReview(pageable).getContent()).isEmpty();
+            assertThat(service.adminOffers(status, pageable).getContent()).isEmpty();
 
-        verify(offers).findAllByStatus(OfferStatus.PENDING_REVIEW, pageable);
+            verify(offers).findAllByStatus(status, pageable);
+        }
+    }
+
+    @Test
+    void adminOffersMapEachOfferToTheOwnerView() {
+        UserAccount author = employerAccount(42L);
+        JobOffer offer = new JobOffer(author, category(7L), OfferType.SERVICE, "Plomería", "Descripción", "Servicios",
+                "Puerto Asís", null, null, null, NOW);
+        offer.activate(NOW);
+        ReflectionTestUtils.setField(offer, "id", 9L);
+        var pageable = PageRequest.of(0, 20);
+        when(offers.findAllByStatus(OfferStatus.ACTIVE, pageable)).thenReturn(new PageImpl<>(List.of(offer), pageable, 1));
+
+        var page = service.adminOffers(OfferStatus.ACTIVE, pageable);
+
+        assertThat(page.getContent()).singleElement().satisfies(item -> {
+            assertThat(item.id()).isEqualTo(9L);
+            assertThat(item.status()).isEqualTo(OfferStatus.ACTIVE);
+            assertThat(item.authorName()).isEqualTo("Ana Torres");
+            assertThat(item.description()).isEqualTo("Descripción");
+        });
     }
 
     private static OfferRequest request(String title, BigDecimal minimum, BigDecimal maximum) {

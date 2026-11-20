@@ -5,5 +5,7 @@ public enum ApplicationStatus {
     IN_REVIEW,
     ACCEPTED,
     REJECTED,
-    WITHDRAWN
+    WITHDRAWN,
+    /** La oferta se cerró mientras la postulación seguía abierta; lo asigna el sistema, nunca la empresa. */
+    CLOSED
 }

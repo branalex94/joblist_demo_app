@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { apiOk, apiPage } from '../http/api-envelope.testing';
-import { AdminAccount, AdminApiService, AdminCategory } from './admin-api.service';
+import { AdminAccount, AdminApiService, AdminCategory, AdminOffer } from './admin-api.service';
 import { CompanyVerificationResponse } from '../auth/auth-api.service';
 
 const ACCOUNT: AdminAccount = {
@@ -31,6 +31,40 @@ describe('AdminApiService', () => {
     request.flush(apiPage([ACCOUNT]));
 
     expect(result).toEqual([ACCOUNT]);
+  });
+
+  it('lists the offers of a status across pages, newest first outside the pending queue', () => {
+    let result: AdminOffer[] | undefined;
+    service.offers('ACTIVE').subscribe((value) => result = value);
+
+    const request = controller.expectOne((r) => r.url === 'http://localhost:8080/api/admin/offers');
+    expect(request.request.params.get('status')).toBe('ACTIVE');
+    expect(request.request.params.get('sort')).toBe('createdAt,desc');
+    expect(request.request.params.get('size')).toBe('100');
+    request.flush(apiPage([{ id: 3 } as AdminOffer]));
+
+    expect(result?.map((offer) => offer.id)).toEqual([3]);
+  });
+
+  it('asks for the pending queue in the default order, oldest first', () => {
+    service.offers('PENDING_REVIEW').subscribe();
+
+    const request = controller.expectOne((r) => r.url === 'http://localhost:8080/api/admin/offers');
+    expect(request.request.params.get('status')).toBe('PENDING_REVIEW');
+    expect(request.request.params.has('sort')).toBeFalse();
+    request.flush(apiPage([]));
+  });
+
+  it('applies a moderation action with its reason and returns the updated offer', () => {
+    let result: AdminOffer | undefined;
+    service.moderateOffer(9, 'HIDE', 'Contenido dudoso').subscribe((value) => result = value);
+
+    const request = controller.expectOne('http://localhost:8080/api/admin/offers/9/moderation?action=HIDE');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ reason: 'Contenido dudoso' });
+    request.flush(apiOk({ id: 9, status: 'HIDDEN' } as AdminOffer));
+
+    expect(result?.status).toBe('HIDDEN');
   });
 
   it('returns the updated account from a state action', () => {

@@ -1,7 +1,8 @@
 import { Injectable, inject } from '@angular/core';
 import { ApiHttpService } from '../http/api-http.service';
 
-export type ApplicationStatus = 'SUBMITTED' | 'IN_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN';
+/** `CLOSED` lo asigna el sistema al cerrarse la oferta; la empresa no puede fijarlo. */
+export type ApplicationStatus = 'SUBMITTED' | 'IN_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | 'CLOSED';
 export interface ApplicantApplication {
   id: number; offerId: number; offerTitle: string; status: ApplicationStatus; appliedAt: string;
 }

@@ -24,7 +24,9 @@ Guía del orden natural en que conviene implementar los changes de OpenSpec de B
 | `clarify-publisher-eligibility` (#5) | ✅ Implementado y archivado (2026-11-19) |
 | `add-whatsapp-contact` (#6) | ✅ Implementado y archivado (2026-11-19); creó el spec `contact-channel`; migración `V5` (`contactEmail` por oferta) |
 | `add-service-offer-contact` (#7) | ✅ Implementado y archivado (2026-11-20); sincronizó `job-offers` y `contact-channel`. `GET /offers/{offerId}/contact` entrega el teléfono del autor de un servicio solo a cuentas verificadas, con registro de consultas (migración `V6`) y límite de 30 ofertas distintas por cuenta en 24 h (`APP_CONTACT_REVEAL_DAILY_LIMIT`). En el navegador se confirmó el modo visitante (sin aviso de postulación en servicios); quedó sin confirmar el recorrido como cuenta verificada y como autor (tarea 4.2) |
-| Los otros 24 | 📝 Solo tienen `proposal.md`, incluido `add-admin-mfa-totp`, `localize-domain-labels` (#30) y `add-ui-transitions` (#31), ambos de la Ola 7. **Siguiente: #8 `add-offer-close-ui`** (Ola 2) |
+| `add-offer-close-ui` (#8) | ✅ Implementado y archivado (2026-11-20); sincronizó `job-offers` y `job-applications`. Botón «Cerrar oferta (vacante cubierta)» con confirmación en «Tus ofertas»; estado nuevo `CLOSED` de postulación («Oferta cerrada») que el sistema asigna a las `SUBMITTED` e `IN_REVIEW` al cerrarse la oferta, sea por el autor o por moderación (`ApplicationClosureService`, reutilizable por el #32); migraciones `V7` (restricción) y `V8` (datos). Quedó sin confirmar el recorrido visual en el navegador (tarea 4.2) |
+| `add-admin-offer-moderation-actions-ui` (#12) | ✅ Implementado y archivado (2026-11-20); sincronizó `moderation`. `GET /admin/offers?status=` (retira `GET /admin/offers/pending`) y panel de moderación con todos los estados: aprobar y rechazar pendientes, ocultar y cerrar activas e inactivas, restaurar y cerrar ocultas, restaurar rechazadas, con motivo obligatorio, el contenido de la oferta a la vista y un bloque de color con la decisión, su fecha y su motivo en las rechazadas, ocultas y cerradas; enlace «Moderar» desde el detalle para `MODERATOR` y `ADMIN`. Sin migraciones. Quedó sin confirmar el recorrido visual en el navegador (tarea 3.2) |
+| Los otros 23 | 📝 Solo tienen `proposal.md`, incluido `add-admin-mfa-totp`, `localize-domain-labels` (#30), `add-ui-transitions` (#31) y `add-offer-lifecycle-expiration` (#32), todos de la Ola 7. **Siguiente: #9 `add-public-and-user-dashboards`** (Ola 2, cierra el hito A) |
 
 Un change con solo `proposal.md` necesita `/opsx:propose <nombre>` (genera specs, diseño y tareas) antes de `/opsx:apply <nombre>`.
 
@@ -38,10 +40,11 @@ OLA 0  Contrato de la API  [COMPLETA]
 OLA 1  Acceso operable [COMPLETA] OLA 2  Flujo principal               OLA 3  Moderacion minima
  recovery-ui (hecho)               company-verification-ui              split-report-categories
  logout-ui (hecho)                 clarify-publisher-eligibility        report-ui
- harden-admin-sessions (hecho)     whatsapp-contact                     admin-offer-moderation-actions-ui
-        |                          service-offer-contact                route-reported-offers-to-review
-        v                          offer-close-ui                       moderation-notices-ui
-   [bootstrap listo]               public-and-user-dashboards                  |
+ harden-admin-sessions (hecho)     whatsapp-contact                     route-reported-offers-to-review
+        |                          service-offer-contact                moderation-notices-ui
+        v                          offer-close-ui                              |
+   [bootstrap listo]               admin-offer-moderation-actions-ui           |
+        |                          public-and-user-dashboards                  |
         |                                  |                                   v
         +--------------------------------->+---- HITO A: piloto funcional      |
                                                                                |
@@ -54,14 +57,15 @@ OLA 4  Sanciones                   OLA 5  Calidad de publicacion        OLA 6  A
         +---- HITO B: moderacion operativa +                                   +---- HITO C: abrir al publico
 
 OLA 7  Crecimiento (en cualquier momento tras el hito A, segun prioridad)
- admin-metrics   support-per-entity-deployment   (profile-search-ui: hecho)
+ admin-metrics   support-per-entity-deployment   offer-lifecycle-expiration (tras offer-close-ui)
+ (profile-search-ui: hecho)
 ```
 
 ## Hitos
 
 | Hito | Se alcanza al terminar | Qué permite |
 |---|---|---|
-| **A. Piloto funcional** | Olas 0 y 1 (✅ completas) y 2 (la Ola 0 iba primero: cada pantalla nueva se construye sobre el contrato de la API) | Un grupo cerrado y conocido se registra, una empresa se verifica, publica, otras personas se postulan y se contactan por WhatsApp. El operador entrega los códigos a mano y modera con la interfaz actual. |
+| **A. Piloto funcional** | Olas 0 y 1 (✅ completas) y 2 (la Ola 0 iba primero: cada pantalla nueva se construye sobre el contrato de la API) | Un grupo cerrado y conocido se registra, una empresa se verifica, publica, otras personas se postulan y se contactan por WhatsApp. El operador entrega los códigos a mano y modera desde el panel de moderación, que lista todas las ofertas y permite aprobar, rechazar, ocultar, restaurar y cerrar (#12). |
 | **B. Moderación operativa** | Olas 3 y 4 | Cualquier usuario reporta, las ofertas muy reportadas pasan a revisión, los avisos llegan al afectado y hay sanciones progresivas auditables. |
 | **C. Abrir al público** | Ola 6 (más las olas 3 a 5 recomendadas) | Códigos por SMS reales, MFA obligatorio para administradores y apelaciones para suspendidos sin sesión. |
 
@@ -117,8 +121,9 @@ Objetivo: el recorrido registro → verificar empresa → publicar → postulars
 | 5 ✅ | `clarify-publisher-eligibility` | **#4** | #4b | Archivado. RUT cuenta como NIT; sin ofertas existentes; revocar va en `add-company-verification-revocation` (ver Ola 3) |
 | 6 ✅ | `add-whatsapp-contact` | Ninguna | #5 | Archivado. `contactEmail` por oferta (solo `JOB`) |
 | 7 ✅ | `add-service-offer-contact` | **#6** (reutiliza `contact-channel`) | — | Archivado. Decidido: 30 contactos distintos por cuenta en 24 h, configurable |
-| 8 | `add-offer-close-ui` | Ninguna | — | ¿Qué pasa con las postulaciones abiertas al cerrar? ¿Se puede cerrar una oferta `INACTIVE`? |
-| 9 | `add-public-and-user-dashboards` | #2 ✅ (el botón de cerrar sesión pasa a su layout) | #4 a #8 | Qué muestra el dashboard público; si se conserva la guía de diseño. **Sugerido para que el MVP sea presentable:** hoy la ruta raíz muestra la guía de estilos. **Debe mover el destino por defecto del login de `/offers` a `/`** (lo fijó el #1) |
+| 8 ✅ | `add-offer-close-ui` | Ninguna | — | Archivado. Decidido: al cerrar la oferta (autor o moderador) sus postulaciones `SUBMITTED` e `IN_REVIEW` pasan al estado nuevo `CLOSED`; el aviso es el estado visible; cerrar ofertas `INACTIVE` va en el #32. Incluye backend, migración `V7` y los specs `job-offers` y `job-applications` |
+| 12 ✅ | `add-admin-offer-moderation-actions-ui` | Ninguna | #8 (el cierre de moderación cierra también las postulaciones abiertas) | Archivado. Decidido: el panel lista todas las ofertas con filtro por estado (por defecto `PENDING_REVIEW`) y ofrece, según el estado, aprobar o rechazar, ocultar, restaurar y cerrar con motivo; enlace «Moderar» desde el detalle para `MODERATOR` y `ADMIN`. Movido desde la Ola 3: sin él una oferta aprobada no puede retirarse desde la interfaz |
+| 9 | `add-public-and-user-dashboards` | #2 ✅ (el botón de cerrar sesión pasa a su layout) | #4 a #8 y #12 | Qué muestra el dashboard público; si se conserva la guía de diseño. **Sugerido para que el MVP sea presentable:** hoy la ruta raíz muestra la guía de estilos. **Debe mover el destino por defecto del login de `/offers` a `/`** (lo fijó el #1) |
 
 Notas:
 - **Orden peligroso:** si el #5 llega antes que el #4, nadie puede publicar ofertas `JOB`, porque nadie llega a `EMPLOYER`.
@@ -133,12 +138,12 @@ Objetivo: que los reportes tengan entrada real y consecuencias visibles.
 |---|---|---|---|---|
 | 10 | `split-report-categories` | Ninguna | Antes del #11 | ¿Se conservan `ILLEGAL` y `PRIVACY`? Migra datos (Flyway) |
 | 11 | `add-report-ui` | Ninguna | **#10** (el formulario usa las categorías nuevas) | ¿Dónde se reporta a un usuario si los perfiles no son públicos? |
-| 12 | `add-admin-offer-moderation-actions-ui` | Ninguna | — | Ninguna |
 | 13 | `route-reported-offers-to-review` | Ninguna | **#11** (sin reportes reales no hay umbral que alcanzar) | Umbral 3 o 10; actualizar el documento de producto |
 | 14 | `add-moderation-notices-ui` | Ninguna | #9 (indicador en el layout) | Una cuenta suspendida no ve su aviso: ¿motivo en la respuesta de login rechazado? |
 | 14b | `add-company-verification-revocation` | **#5** | #14 (el aviso al autor usa los avisos de moderación) | Efecto sobre las ofertas `JOB` activas (recomendado: inactivar con aviso); si la cuenta puede volver a solicitar; quién puede revocar |
 
 Notas:
+- El #12 (`add-admin-offer-moderation-actions-ui`) se movió a la Ola 2 porque el piloto del hito A modera con esa pantalla y necesita poder ocultar y cerrar ofertas ya publicadas.
 - El #13 alimenta las sanciones: al rechazar u ocultar, los reportes se resuelven como válidos y cuentan para la Ola 4.
 
 ## Ola 4 · Sanciones (hito B)
@@ -194,6 +199,7 @@ Pueden hacerse en cualquier momento después del hito A, según prioridad.
 | 29 | `support-per-entity-deployment` | `bootstrap-platform-admin` ✅ | #23 (credenciales SMS por entidad), #9 (layout con marca), #24 (emisor y clave de MFA por entidad) | La marca se define por variables de entorno o desde la interfaz. **Adelántalo si ya hay una segunda entidad esperando** |
 | 30 | `localize-domain-labels` | Ninguna | `add-admin-company-verification-ui` (#4) | Alcance de la primera entrega (roles y estado de cuenta en `/admin/users`; reportes y estado de oferta propia); textos exactos y cómo mostrar varios roles |
 | 31 | `add-ui-transitions` | Ninguna | `add-admin-company-verification-ui` (#4) | Mecanismo (CSS o módulo de animaciones de Angular); alcance de la primera entrega; duraciones y curvas; cómo probarlo sin specs lentos |
+| 32 | `add-offer-lifecycle-expiration` | **#8** (el estado `CLOSED` de postulación y su efecto al cerrar) | Ola 4 (sanciones: suspensión) | Decidido: al suspender o desactivar al autor sus ofertas `ACTIVE` pasan a `INACTIVE`; se restauran si vuelve antes de 30 días y si no se cierran solas; el ban permanente (suspensión sin fecha de fin) las cierra de inmediato; solo se tocan las `ACTIVE` y una cuenta desactivada que se reactiva restaura igual. Introduce el primer job programado |
 
 ---
 
@@ -211,6 +217,7 @@ add-placeholder-verification-sender (hecho)
    +--> add-password-recovery-ui ----------+--> add-admin-mfa-totp
 
 add-whatsapp-contact --> add-service-offer-contact
+add-offer-close-ui --> add-offer-lifecycle-expiration
 add-logout-ui (hecho) --> add-public-and-user-dashboards
 add-user-warnings --> add-automatic-temporary-suspension
 add-sms-verification-provider --> add-appeal-ui --> add-admin-appeals-ui
@@ -219,7 +226,7 @@ add-sms-verification-provider --> add-appeal-ui --> add-admin-appeals-ui
 ## Reglas para no tropezar
 
 1. **Un change a la vez**, en este ciclo: `/opsx:propose` → revisión → `/opsx:apply` → `/opsx:archive`. Archiva cada change antes de empezar el siguiente que modifique el mismo spec, para que las deltas apliquen sobre el spec principal.
-2. **Migraciones de Flyway.** Varios changes agregan una (`add-admin-mfa-totp`, `split-report-categories`, `clarify-publisher-eligibility`, `show-address-to-verified-users`, `limit-review-to-new-publishers`, `add-automatic-temporary-suspension`, `add-sensitive-word-review`, `add-whatsapp-contact`, entre otros). El número de versión se asigna al implementar, en orden (`V2` a `V6` ya están usadas, por `add-profile-search-filters`, `harden-admin-sessions`, `split-tax-id-check-digit`, `add-whatsapp-contact` y `add-service-offer-contact`; la siguiente es `V7`); sigue [database-migrations.md](database-migrations.md).
+2. **Migraciones de Flyway.** Varios changes agregan una (`add-admin-mfa-totp`, `split-report-categories`, `clarify-publisher-eligibility`, `show-address-to-verified-users`, `limit-review-to-new-publishers`, `add-automatic-temporary-suspension`, `add-sensitive-word-review`, `add-whatsapp-contact`, entre otros). El número de versión se asigna al implementar, en orden (`V2` a `V8` ya están usadas, por `add-profile-search-filters`, `harden-admin-sessions`, `split-tax-id-check-digit`, `add-whatsapp-contact`, `add-service-offer-contact` y `add-offer-close-ui` (`V7` y `V8`); la siguiente es `V9`); sigue [database-migrations.md](database-migrations.md).
 3. **Proposals con texto desactualizado.** Al ejecutar `/opsx:propose` sobre ellos, corrige:
    - `add-whatsapp-contact` y `add-service-offer-contact` piden archivar `initial-project-setup`: ya está archivado.
    - `split-report-categories` dice que no hay Flyway: ya existe, y la migración de categorías es una migración versionada.

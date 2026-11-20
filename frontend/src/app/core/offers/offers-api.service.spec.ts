@@ -66,6 +66,17 @@ describe('OffersApiService', () => {
     expect(result).toEqual({ phone: '+573001234567', whatsappUrl: 'https://wa.me/573001234567?text=Hola' });
   });
 
+  it('closes an own offer with a POST to its close endpoint and returns the closed offer', () => {
+    let result: OwnOffer | undefined;
+    service.close(7).subscribe((value) => result = value);
+
+    const request = controller.expectOne('http://localhost:8080/api/offers/7/close');
+    expect(request.request.method).toBe('POST');
+    request.flush(apiOk({ id: 7, status: 'CLOSED' } as OwnOffer));
+
+    expect(result?.status).toBe('CLOSED');
+  });
+
   it('returns the created offer from create', () => {
     let result: OwnOffer | undefined;
     service.create({

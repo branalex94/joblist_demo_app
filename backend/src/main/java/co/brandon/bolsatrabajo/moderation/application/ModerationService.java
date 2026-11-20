@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import co.brandon.bolsatrabajo.common.error.ApiException;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
+import co.brandon.bolsatrabajo.applications.application.ApplicationClosureService;
 import co.brandon.bolsatrabajo.auth.application.AccountAdministrationService;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
@@ -34,18 +35,21 @@ public class ModerationService {
     private final ModerationActionRepository actions;
     private final ModerationNoticeRepository notices;
     private final RefreshTokenRepository sessions;
+    private final ApplicationClosureService applicationClosure;
     private final Clock clock;
     public ModerationService(UserAccountRepository accounts, JobOfferRepository offers, ModerationReportRepository reports,
             ModerationAppealRepository appeals, ModerationActionRepository actions, ModerationNoticeRepository notices,
-            RefreshTokenRepository sessions, Clock clock) {
+            RefreshTokenRepository sessions, ApplicationClosureService applicationClosure, Clock clock) {
         this.accounts=accounts; this.offers=offers; this.reports=reports; this.appeals=appeals; this.actions=actions;
-        this.notices=notices; this.sessions=sessions; this.clock=clock;
+        this.notices=notices; this.sessions=sessions; this.applicationClosure=applicationClosure; this.clock=clock;
     }
 
     @Transactional
     public OfferResponse moderateOffer(String actor, long offerId, String action, String reason) {
         String normalized=requiredReason(reason); JobOffer offer=offers.findById(offerId).orElseThrow(() -> new ApiException(ErrorCode.OFFER_NOT_FOUND)); Instant now=clock.instant();
         try { offer.moderate(action, normalized, now); } catch (IllegalStateException ex) { throw new ApiException(ErrorCode.OFFER_STATE_INVALID); }
+        // Cerrar una oferta cierra también sus postulaciones abiertas, en la misma transacción.
+        if ("CLOSE".equals(action)) applicationClosure.closeOpenApplications(offerId);
         audit(actor,"OFFER",String.valueOf(offerId),action,normalized,now); notice(offer.getAuthor(),"OFFER",String.valueOf(offerId),action,normalized,now);
         return OfferService.response(offer);
     }

@@ -59,6 +59,16 @@ public class JobApplication {
     public ApplicationStatus getStatus() { return status; }
     public Instant getAppliedAt() { return appliedAt; }
 
+    /**
+     * Cierra una postulación abierta porque su oferta se cerró. Las que ya tienen un resultado o ya están cerradas
+     * no cambian, de modo que repetir el cierre es inofensivo.
+     */
+    public void closeWithOffer() {
+        if (status == ApplicationStatus.SUBMITTED || status == ApplicationStatus.IN_REVIEW) {
+            this.status = ApplicationStatus.CLOSED;
+        }
+    }
+
     public void updateStatus(ApplicationStatus nextStatus) {
         boolean allowed = status == ApplicationStatus.SUBMITTED
                 && (nextStatus == ApplicationStatus.IN_REVIEW || nextStatus == ApplicationStatus.ACCEPTED

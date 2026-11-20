@@ -59,7 +59,7 @@ export class EmployerApplicationsPageComponent implements OnInit {
     });
   }
   statusLabel(status: ApplicationStatus): string {
-    return ({ SUBMITTED: 'Enviada', IN_REVIEW: 'En revisión', ACCEPTED: 'Aceptada', REJECTED: 'No seleccionada', WITHDRAWN: 'Retirada' })[status];
+    return ({ SUBMITTED: 'Enviada', IN_REVIEW: 'En revisión', ACCEPTED: 'Aceptada', REJECTED: 'No seleccionada', WITHDRAWN: 'Retirada', CLOSED: 'Oferta cerrada' })[status];
   }
   private load(): void {
     this.api.forOffer(this.offerId()).subscribe({

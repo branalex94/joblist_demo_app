@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import co.brandon.bolsatrabajo.applications.application.ApplicationClosureService;
 import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
@@ -37,6 +38,7 @@ class ModerationServiceTest {
     private static final Instant NOW = Instant.parse("2026-10-20T12:00:00Z");
     @Mock private UserAccountRepository accounts;
     @Mock private JobOfferRepository offers;
+    @Mock private ApplicationClosureService applicationClosure;
     @Mock private ModerationReportRepository reports;
     @Mock private ModerationAppealRepository appeals;
     @Mock private ModerationActionRepository actions;
@@ -46,7 +48,7 @@ class ModerationServiceTest {
 
     @BeforeEach void setUp() {
         service = new ModerationService(accounts, offers, reports, appeals, actions, notices, sessions,
-                Clock.fixed(NOW, ZoneOffset.UTC));
+                applicationClosure, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test void suspensionRevokesRefreshSessionsAndRecordsReasonForAuditAndNotice() {
@@ -147,6 +149,50 @@ class ModerationServiceTest {
         lenient().when(account.getStatus()).thenReturn(status);
         lenient().when(account.getRoles()).thenReturn(EnumSet.of(AccountRole.USER, role));
         return account;
+    }
+
+    private JobOffer offerInModeration(long id) {
+        UserAccount author = mock(UserAccount.class);
+        OfferCategory category = new OfferCategory("Construcción", NOW);
+        JobOffer offer = new JobOffer(author, category, OfferType.JOB, "Albañil", "Descripción",
+                "Responsabilidades", "Puerto Asís", new BigDecimal("100"), null, null, NOW);
+        org.springframework.test.util.ReflectionTestUtils.setField(offer, "id", id);
+        org.springframework.test.util.ReflectionTestUtils.setField(category, "id", 3L);
+        lenient().when(author.getId()).thenReturn(5L);
+        when(offers.findById(id)).thenReturn(Optional.of(offer));
+        return offer;
+    }
+
+    @Test void closingAnOfferByModerationClosesItsOpenApplications() {
+        JobOffer offer = offerInModeration(12L);
+        offer.activate(NOW);
+
+        var response = service.moderateOffer("7", 12L, "CLOSE", "Vacante cubierta fuera de la plataforma");
+
+        assertThat(response.status()).isEqualTo(OfferStatus.CLOSED);
+        verify(applicationClosure).closeOpenApplications(12L);
+    }
+
+    @Test void otherModerationActionsLeaveTheApplicationsAlone() {
+        for (String action : new String[] {"HIDE", "REJECT"}) {
+            JobOffer offer = offerInModeration(12L);
+            if ("HIDE".equals(action)) offer.activate(NOW);
+
+            service.moderateOffer("7", 12L, action, "Motivo");
+        }
+
+        verify(applicationClosure, never()).closeOpenApplications(anyLong());
+    }
+
+    @Test void aCloseThatTheOfferCannotTakeLeavesTheApplicationsAlone() {
+        JobOffer offer = offerInModeration(12L);
+        offer.activate(NOW);
+        offer.close(NOW);
+
+        assertThatThrownBy(() -> service.moderateOffer("7", 12L, "CLOSE", "Motivo"))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_STATE_INVALID));
+
+        verify(applicationClosure, never()).closeOpenApplications(anyLong());
     }
 
     @Test void offerDecisionChangesVisibilityAndRecordsActorAndReason() {

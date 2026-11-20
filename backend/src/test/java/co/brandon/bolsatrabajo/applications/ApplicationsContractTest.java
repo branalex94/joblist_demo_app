@@ -242,4 +242,108 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
                 .andExpect(jsonPath("$.data.content").isEmpty());
         expectError(send(get("/api/profiles?sort=zzz"), token), 400, "INVALID_PARAMETER", "/api/profiles");
     }
+
+    // ---- cierre de la oferta y sus postulaciones ----------------------------------------------------------
+
+    private void setStatus(String employer, long applicationId, String status) throws Exception {
+        expectOk(json(patch("/api/applications/" + applicationId + "/status"), employer, """
+                {"status":"%s"}""".formatted(status)), 200, "/api/applications/" + applicationId + "/status");
+    }
+
+    private String statusOf(String applicant, long applicationId) throws Exception {
+        for (JsonNode item : dataOf(send(get("/api/applications/mine?size=100"), applicant)).get("content")) {
+            if (item.get("id").asLong() == applicationId) {
+                return item.get("status").asString();
+            }
+        }
+        throw new AssertionError("La postulación " + applicationId + " no aparece en «mis postulaciones»");
+    }
+
+    @Test
+    void closingTheOfferClosesTheOpenApplicationsAndKeepsTheOnesWithAnOutcome() throws Exception {
+        Scenario scenario = activeOffer();
+        String[] applicants = new String[4];
+        long[] applications = new long[4];
+        for (int index = 0; index < applicants.length; index++) {
+            applicants[index] = tokenOf(verifiedAccount());
+            applications[index] = apply(applicants[index], scenario.offerId()).get("id").asLong();
+        }
+        setStatus(scenario.employer(), applications[1], "IN_REVIEW");
+        setStatus(scenario.employer(), applications[2], "ACCEPTED");
+        setStatus(scenario.employer(), applications[3], "REJECTED");
+        String path = "/api/offers/" + scenario.offerId() + "/close";
+
+        expectOk(send(post(path), scenario.employer()), 200, path)
+                .andExpect(jsonPath("$.data.status").value("CLOSED"));
+
+        assertThat(statusOf(applicants[0], applications[0])).isEqualTo("CLOSED");
+        assertThat(statusOf(applicants[1], applications[1])).isEqualTo("CLOSED");
+        assertThat(statusOf(applicants[2], applications[2])).isEqualTo("ACCEPTED");
+        assertThat(statusOf(applicants[3], applications[3])).isEqualTo("REJECTED");
+        JsonNode forOffer = dataOf(send(get("/api/offers/" + scenario.offerId() + "/applications?size=100"),
+                scenario.employer())).get("content");
+        assertThat(forOffer).extracting(item -> item.get("status").asString())
+                .containsExactlyInAnyOrder("CLOSED", "CLOSED", "ACCEPTED", "REJECTED");
+    }
+
+    @Test
+    void theApplicationsOfOtherOffersAreNotClosed() throws Exception {
+        Scenario closing = activeOffer();
+        Scenario other = activeOffer();
+        String applicant = tokenOf(verifiedAccount());
+        long closedApplication = apply(applicant, closing.offerId()).get("id").asLong();
+        long untouched = apply(applicant, other.offerId()).get("id").asLong();
+
+        json(post("/api/offers/" + closing.offerId() + "/close"), closing.employer(), "{}");
+
+        assertThat(statusOf(applicant, closedApplication)).isEqualTo("CLOSED");
+        assertThat(statusOf(applicant, untouched)).isEqualTo("SUBMITTED");
+    }
+
+    @Test
+    void aCloseThatTheOfferRejectsLeavesItsApplicationsOpen() throws Exception {
+        Scenario scenario = activeOffer();
+        String applicant = tokenOf(verifiedAccount());
+        long applicationId = apply(applicant, scenario.offerId()).get("id").asLong();
+        json(patch("/api/admin/offers/" + scenario.offerId() + "/moderation?action=HIDE"), scenario.admin(), """
+                {"reason":"Oferta oculta"}""");
+        String path = "/api/offers/" + scenario.offerId() + "/close";
+
+        expectError(send(post(path), scenario.employer()), 409, "OFFER_STATE_INVALID", path);
+
+        assertThat(statusOf(applicant, applicationId)).isEqualTo("SUBMITTED");
+    }
+
+    @Test
+    void theCompanyCannotSetClosedByHandNorChangeAClosedApplication() throws Exception {
+        Scenario scenario = activeOffer();
+        String applicant = tokenOf(verifiedAccount());
+        long applicationId = apply(applicant, scenario.offerId()).get("id").asLong();
+        String path = "/api/applications/" + applicationId + "/status";
+
+        expectError(json(patch(path), scenario.employer(), """
+                {"status":"CLOSED"}"""), 409, "APPLICATION_STATUS_INVALID", path);
+        assertThat(statusOf(applicant, applicationId)).isEqualTo("SUBMITTED");
+
+        json(post("/api/offers/" + scenario.offerId() + "/close"), scenario.employer(), "{}");
+        for (String status : new String[] {"IN_REVIEW", "ACCEPTED", "REJECTED", "CLOSED"}) {
+            expectError(json(patch(path), scenario.employer(), """
+                    {"status":"%s"}""".formatted(status)), 409, "APPLICATION_STATUS_INVALID", path);
+        }
+        assertThat(statusOf(applicant, applicationId)).isEqualTo("CLOSED");
+    }
+
+    @Test
+    void theVerifiedCompanyStillGetsTheContactOfAClosedApplication() throws Exception {
+        Scenario scenario = activeOffer();
+        String employer = verifiedCompanyToken(scenario);
+        String applicantPhone = verifiedAccount();
+        long applicationId = apply(tokenOf(applicantPhone), scenario.offerId()).get("id").asLong();
+        json(post("/api/offers/" + scenario.offerId() + "/close"), employer, "{}");
+        String path = "/api/applications/" + applicationId + "/contact";
+
+        expectOk(send(get(path), employer), 200, path)
+                .andExpect(jsonPath("$.data.phone").value(applicantPhone))
+                .andExpect(jsonPath("$.data.whatsappUrl").value(org.hamcrest.Matchers.startsWith("https://wa.me/")));
+    }
 }

@@ -4,7 +4,7 @@ import { ApiHttpService } from '../http/api-http.service';
 import { Page } from '../models/page.model';
 
 export type OfferType = 'JOB' | 'SERVICE';
-export type OfferStatus = 'PENDING_REVIEW' | 'ACTIVE' | 'INACTIVE' | 'REJECTED' | 'WITHDRAWN' | 'CLOSED';
+export type OfferStatus = 'PENDING_REVIEW' | 'ACTIVE' | 'INACTIVE' | 'REJECTED' | 'WITHDRAWN' | 'HIDDEN' | 'CLOSED';
 
 export interface OfferCategory { id: number; name: string; }
 export interface OfferRequest {
@@ -42,4 +42,6 @@ export class OffersApiService {
   mine() { return this.api.getAllPages<OwnOffer>('/offers/mine'); }
   create(request: OfferRequest) { return this.api.post<OwnOffer, OfferRequest>('/offers', request); }
   update(id: number, request: OfferRequest) { return this.api.patch<OwnOffer, OfferRequest>(`/offers/${id}`, request); }
+  /** Cierra una oferta activa propia; el servidor cierra también sus postulaciones abiertas. */
+  close(id: number) { return this.api.post<OwnOffer, Record<string, never>>(`/offers/${id}/close`, {}); }
 }

@@ -28,6 +28,6 @@ export class MyApplicationsPageComponent implements OnInit {
     });
   }
   statusLabel(status: ApplicantApplication['status']): string {
-    return ({ SUBMITTED: 'Enviada', IN_REVIEW: 'En revisión', ACCEPTED: 'Aceptada', REJECTED: 'No seleccionada', WITHDRAWN: 'Retirada' })[status];
+    return ({ SUBMITTED: 'Enviada', IN_REVIEW: 'En revisión', ACCEPTED: 'Aceptada', REJECTED: 'No seleccionada', WITHDRAWN: 'Retirada', CLOSED: 'Oferta cerrada' })[status];
   }
 }

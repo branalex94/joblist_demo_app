@@ -27,6 +27,9 @@ export class PublishOfferPageComponent implements OnInit {
   readonly canPublishJobs = signal(false); readonly editingJob = signal(false); readonly companyRequired = signal(false);
   readonly error = signal<string | null>(null); readonly success = signal<string | null>(null);
   readonly form = this.fb.group({ type: ['SERVICE' as OfferType, Validators.required], categoryId: ['', Validators.required], title: ['', [Validators.required, Validators.maxLength(120)]], description: ['', [Validators.required, Validators.maxLength(5000)]], responsibilities: ['', [Validators.required, Validators.maxLength(10000)]], municipality: ['', [Validators.required, Validators.maxLength(80)]], salaryMin: [''], salaryMax: [''], address: [''], contactEmail: ['', [Validators.email, Validators.maxLength(254)]] });
+  readonly confirmingCloseId = signal<number | null>(null);
+  readonly closingId = signal<number | null>(null);
+  readonly closeError = signal<{ offerId: number; message: string } | null>(null);
   private editId: number | null = null;
 
   ngOnInit(): void {
@@ -52,6 +55,19 @@ export class PublishOfferPageComponent implements OnInit {
     const payload: OfferRequest = { ...raw, categoryId: Number(raw.categoryId), salaryMin: raw.salaryMin === '' ? null : Number(raw.salaryMin), salaryMax: raw.salaryMax === '' ? null : Number(raw.salaryMax), address: raw.address.trim() || null, contactEmail: raw.type === 'JOB' ? raw.contactEmail.trim() || null : null };
     const request = this.editId === null ? this.api.create(payload) : this.api.update(this.editId, payload);
     request.subscribe({ next: (offer) => { this.success.set(`La oferta quedó en estado ${this.statusLabel(offer)}.`); this.ownOffers.update((items) => [offer, ...items.filter((item) => item.id !== offer.id)]); if (this.editId === null) this.form.reset({ type: this.canPublishJobs() ? 'JOB' : 'SERVICE', categoryId: '', title: '', description: '', responsibilities: '', municipality: '', salaryMin: '', salaryMax: '', address: '', contactEmail: '' }); }, error: (failure: unknown) => { if (failure instanceof ApiFailure && failure.code === 'VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB') this.companyRequired.set(true); this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible guardar la oferta.'); }, complete: () => this.saving.set(false) });
+  }
+  /** Solo se rotula `CLOSED`; el resto de estados se traducirá en `localize-domain-labels`. */
+  offerStatusLabel(status: OwnOffer['status']): string { return status === 'CLOSED' ? 'Vacante cerrada' : status; }
+  askToClose(offerId: number): void { this.closeError.set(null); this.confirmingCloseId.set(offerId); }
+  cancelClose(): void { if (this.closingId() === null) this.confirmingCloseId.set(null); }
+  confirmClose(offerId: number): void {
+    if (this.closingId() !== null) return;
+    this.closeError.set(null);
+    this.closingId.set(offerId);
+    this.api.close(offerId).subscribe({
+      next: (closed) => { this.ownOffers.update((items) => items.map((item) => item.id === closed.id ? closed : item)); this.confirmingCloseId.set(null); this.closingId.set(null); },
+      error: (failure: unknown) => { this.closeError.set({ offerId, message: failure instanceof ApiFailure ? failure.message : 'No fue posible cerrar la oferta.' }); this.confirmingCloseId.set(null); this.closingId.set(null); },
+    });
   }
   private loadOwnOffers(): void {
     this.api.mine().subscribe({ next: (offers) => this.ownOffers.set(offers), error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudieron cargar tus ofertas.') });

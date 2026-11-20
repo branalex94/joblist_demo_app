@@ -122,3 +122,18 @@ textarea {
     flex-direction: column;
   }
 }
+.close-confirm {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+.close-confirm p {
+  margin: 0 0 10px;
+}
+.close-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

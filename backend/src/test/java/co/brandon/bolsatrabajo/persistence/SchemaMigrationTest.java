@@ -1,6 +1,7 @@
 package co.brandon.bolsatrabajo.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Arrays;
 
@@ -32,6 +33,21 @@ class SchemaMigrationTest extends PostgresIntegrationTest {
         assertThat(Arrays.stream(applied).map(MigrationInfo::getState))
                 .allMatch(state -> state == MigrationState.SUCCESS);
         assertThat(flyway.info().pending()).isEmpty();
+    }
+
+    /**
+     * PostgreSQL evalúa los {@code CHECK} antes de las claves foráneas: un estado válido con ids inexistentes falla por
+     * la clave foránea (la restricción del estado lo dejó pasar) y uno desconocido falla por la restricción del estado.
+     */
+    @Test
+    void applicationStatusConstraintAcceptsClosedAndRejectsUnknownValues() {
+        String insert = "insert into job_applications (applicant_id, applied_at, offer_id, version, status) "
+                + "values (-1, now(), -1, 0, ?)";
+
+        assertThatThrownBy(() -> jdbc.update(insert, "CLOSED"))
+                .hasMessageNotContaining("job_applications_status_check")
+                .hasMessageContaining("foreign key");
+        assertThatThrownBy(() -> jdbc.update(insert, "BOGUS")).hasMessageContaining("job_applications_status_check");
     }
 
     @Test

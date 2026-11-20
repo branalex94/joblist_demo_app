@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
@@ -252,13 +254,9 @@ class OffersContractTest extends ApiContractIntegrationTest {
     // ---- revisión de ofertas ------------------------------------------------------------------------------
 
     @Test
-    void pendingReviewIsPaginatedAndReviewReturnsTheOffer() throws Exception {
+    void reviewReturnsTheReviewedOffer() throws Exception {
         String admin = adminToken();
         long offerId = publish(tokenOf(employerAccount()), newCategory(admin), "Revisar").get("id").asLong();
-
-        expectOk(send(get("/api/admin/offers/pending?size=100"), admin), 200, "/api/admin/offers/pending")
-                .andExpect(jsonPath("$.data.content[?(@.id==" + offerId + ")].status").value("PENDING_REVIEW"))
-                .andExpect(jsonPath("$.data.page.size").value(100));
 
         String path = "/api/admin/offers/" + offerId + "/review";
         expectOk(json(patch(path), admin, """
@@ -279,8 +277,84 @@ class OffersContractTest extends ApiContractIntegrationTest {
                 {"approved":true}"""), 400, "REASON_REQUIRED", "/api/admin/offers/" + offerId + "/review");
         expectError(json(patch("/api/admin/offers/999999999/review"), admin, """
                 {"approved":true,"reason":"x"}"""), 404, "OFFER_NOT_FOUND", "/api/admin/offers/999999999/review");
-        expectError(send(get("/api/admin/offers/pending"), tokenOf(employerAccount())), 403, "ACCESS_DENIED",
-                "/api/admin/offers/pending");
+    }
+
+    // ---- listado administrativo de ofertas ----------------------------------------------------------------
+
+    private List<Long> listedIds(String token, String query) throws Exception {
+        JsonNode content = dataOf(send(get("/api/admin/offers" + query), token)).get("content");
+        List<Long> ids = new ArrayList<>();
+        content.forEach(item -> ids.add(item.get("id").asLong()));
+        return ids;
+    }
+
+    @Test
+    void theAdminListingDefaultsToThePendingQueueOldestFirst() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long categoryId = newCategory(admin);
+        long first = publish(owner, categoryId, "Pendiente uno").get("id").asLong();
+        long second = publish(owner, categoryId, "Pendiente dos").get("id").asLong();
+        long active = activeOffer(admin, owner, "JOB", "Ya activa");
+
+        expectOk(send(get("/api/admin/offers?size=100"), admin), 200, "/api/admin/offers")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + first + ")].status").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.data.content[?(@.status!='PENDING_REVIEW')]").isEmpty())
+                .andExpect(jsonPath("$.data.page.size").value(100))
+                .andExpect(jsonPath("$.data.page.totalElements").isNumber())
+                .andExpect(jsonPath("$.data.pageable").doesNotExist());
+        List<Long> ids = listedIds(admin, "?size=100");
+        assertThat(ids).contains(first, second).doesNotContain(active);
+        assertThat(ids.indexOf(first)).isLessThan(ids.indexOf(second));
+    }
+
+    @Test
+    void theAdminListingFiltersByStatusAndOrdersOnRequest() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long pending = publish(owner, newCategory(admin), "Sigue pendiente").get("id").asLong();
+        long older = activeOffer(admin, owner, "JOB", "Activa antigua");
+        long newer = activeOffer(admin, owner, "JOB", "Activa reciente");
+
+        expectOk(send(get("/api/admin/offers?status=ACTIVE&size=100"), admin), 200, "/api/admin/offers")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + older + ")].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + older + ")].authorName").isNotEmpty())
+                .andExpect(jsonPath("$.data.content[?(@.id==" + older + ")].description").isNotEmpty());
+        List<Long> ascending = listedIds(admin, "?status=ACTIVE&size=100");
+        List<Long> descending = listedIds(admin, "?status=ACTIVE&sort=createdAt,desc&size=100");
+        assertThat(ascending).contains(older, newer).doesNotContain(pending);
+        assertThat(ascending.indexOf(older)).isLessThan(ascending.indexOf(newer));
+        assertThat(descending.indexOf(newer)).isLessThan(descending.indexOf(older));
+    }
+
+    @Test
+    void anAdminListingOfAStatusWithoutOffersIsAnEmptyPage() throws Exception {
+        expectOk(send(get("/api/admin/offers?status=WITHDRAWN"), adminToken()), 200, "/api/admin/offers")
+                .andExpect(jsonPath("$.data.content").isEmpty())
+                .andExpect(jsonPath("$.data.page.totalElements").value(0));
+    }
+
+    @Test
+    void theAdminListingRejectsAnUnknownStatusSortOrPagination() throws Exception {
+        String admin = adminToken();
+
+        expectError(send(get("/api/admin/offers?status=ZZZ"), admin), 400, "INVALID_PARAMETER", "/api/admin/offers")
+                .andExpect(jsonPath("$.details[0].field").value("status"));
+        expectError(send(get("/api/admin/offers?sort=title"), admin), 400, "INVALID_PARAMETER", "/api/admin/offers");
+        expectError(send(get("/api/admin/offers?sort=zzz,desc"), admin), 400, "INVALID_PARAMETER", "/api/admin/offers");
+        expectError(send(get("/api/admin/offers?size=0"), admin), 400, "INVALID_PARAMETER", "/api/admin/offers")
+                .andExpect(jsonPath("$.details[0].field").value("size"));
+        expectError(send(get("/api/admin/offers?page=-1"), admin), 400, "INVALID_PARAMETER", "/api/admin/offers")
+                .andExpect(jsonPath("$.details[0].field").value("page"));
+    }
+
+    @Test
+    void theAdminListingRequiresASessionAndAnAdministrativeRole() throws Exception {
+        expectError(send(get("/api/admin/offers"), null), 401, "UNAUTHENTICATED", "/api/admin/offers");
+        expectError(send(get("/api/admin/offers"), tokenOf(employerAccount())), 403, "ACCESS_DENIED",
+                "/api/admin/offers");
+        expectOk(send(get("/api/admin/offers"), moderatorToken()), 200, "/api/admin/offers");
+        expectOk(send(get("/api/admin/offers"), adminToken()), 200, "/api/admin/offers");
     }
 
     // ---- categorías ---------------------------------------------------------------------------------------
@@ -337,6 +411,59 @@ class OffersContractTest extends ApiContractIntegrationTest {
                 .andExpect(jsonPath("$.data.page.size").value(2));
         expectError(send(get("/api/admin/categories"), tokenOf(employerAccount())), 403, "ACCESS_DENIED",
                 "/api/admin/categories");
+    }
+
+    // ---- cierre de oferta ---------------------------------------------------------------------------------
+
+    @Test
+    void closingReturnsTheClosedOfferWithTheFullEnvelope() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long offerId = activeOffer(admin, owner, "JOB", "Cierre con sobre");
+        String path = "/api/offers/" + offerId + "/close";
+
+        expectOk(send(post(path), owner), 200, path)
+                .andExpect(jsonPath("$.data.id").value(offerId))
+                .andExpect(jsonPath("$.data.status").value("CLOSED"))
+                .andExpect(jsonPath("$.details").isEmpty());
+        expectError(send(get("/api/offers/" + offerId), null), 404, "OFFER_NOT_FOUND", "/api/offers/" + offerId);
+    }
+
+    @Test
+    void closingWithoutASessionIs401() throws Exception {
+        String admin = adminToken();
+        long offerId = activeOffer(admin, tokenOf(employerAccount()), "JOB", "Cierre sin sesión");
+        String path = "/api/offers/" + offerId + "/close";
+
+        expectError(send(post(path), null), 401, "UNAUTHENTICATED", path);
+    }
+
+    @Test
+    void closingAnotherAuthorsOrAMissingOfferIs404() throws Exception {
+        String admin = adminToken();
+        long offerId = activeOffer(admin, tokenOf(employerAccount()), "JOB", "Oferta ajena");
+        String stranger = tokenOf(verifiedAccount());
+
+        expectError(send(post("/api/offers/" + offerId + "/close"), stranger), 404, "OFFER_NOT_FOUND",
+                "/api/offers/" + offerId + "/close");
+        expectError(send(post("/api/offers/999999999/close"), stranger), 404, "OFFER_NOT_FOUND",
+                "/api/offers/999999999/close");
+    }
+
+    @Test
+    void closingAnOfferThatIsNotActiveIs409() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long pending = publish(owner, newCategory(admin), "Pendiente de cierre").get("id").asLong();
+        String path = "/api/offers/" + pending + "/close";
+
+        expectError(send(post(path), owner), 409, "OFFER_STATE_INVALID", path);
+    }
+
+    @Test
+    void closingWithANonNumericIdIs400() throws Exception {
+        expectError(send(post("/api/offers/abc/close"), tokenOf(verifiedAccount())), 400, "INVALID_PARAMETER",
+                "/api/offers/abc/close");
     }
 
     // ---- contacto de ofertas de servicio ------------------------------------------------------------------

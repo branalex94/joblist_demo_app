@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import co.brandon.bolsatrabajo.common.error.ApiException;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
+import co.brandon.bolsatrabajo.applications.application.ApplicationClosureService;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import co.brandon.bolsatrabajo.offers.domain.JobOffer;
@@ -28,13 +29,15 @@ public class OfferService {
     private final JobOfferRepository offers;
     private final OfferCategoryRepository categories;
     private final UserAccountRepository accounts;
+    private final ApplicationClosureService applicationClosure;
     private final Clock clock;
 
     public OfferService(JobOfferRepository offers, OfferCategoryRepository categories,
-            UserAccountRepository accounts, Clock clock) {
+            UserAccountRepository accounts, ApplicationClosureService applicationClosure, Clock clock) {
         this.offers = offers;
         this.categories = categories;
         this.accounts = accounts;
+        this.applicationClosure = applicationClosure;
         this.clock = clock;
     }
 
@@ -96,6 +99,8 @@ public class OfferService {
         } catch (IllegalStateException exception) {
             throw new ApiException(ErrorCode.OFFER_STATE_INVALID);
         }
+        // Solo se llega aquí si la oferta se cerró: sus postulaciones abiertas se cierran en la misma transacción.
+        applicationClosure.closeOpenApplications(offer.getId());
         return response(offer);
     }
 
@@ -120,9 +125,10 @@ public class OfferService {
         return publicResponse(offer);
     }
 
+    /** Las ofertas de un estado para la administración; el estado siempre llega con valor (el controlador fija el predeterminado). */
     @Transactional(readOnly = true)
-    public Page<OfferResponse> pendingReview(Pageable pageable) {
-        return offers.findAllByStatus(OfferStatus.PENDING_REVIEW, pageable).map(OfferService::response);
+    public Page<OfferResponse> adminOffers(OfferStatus status, Pageable pageable) {
+        return offers.findAllByStatus(status, pageable).map(OfferService::response);
     }
 
     @Transactional

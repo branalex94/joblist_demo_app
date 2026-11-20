@@ -19,8 +19,10 @@ const CONTACT_URL = 'http://localhost:8080/api/offers/7/contact';
 
 describe('OfferDetailPageComponent', () => {
   let controller: HttpTestingController;
+  let sessionToken: string | null = null;
 
   function configure(token: string | null) {
+    sessionToken = token;
     TestBed.configureTestingModule({
       imports: [OfferDetailPageComponent],
       providers: [
@@ -34,13 +36,53 @@ describe('OfferDetailPageComponent', () => {
 
   afterEach(() => controller.verify());
 
-  function open(offer: PublicOffer) {
+  /** Abre el detalle; con sesión, el enlace «Moderar» pide `GET /me`, que se responde con los roles dados. */
+  function open(offer: PublicOffer, roles: string[] = ['USER']) {
     const fixture = TestBed.createComponent(OfferDetailPageComponent);
     fixture.detectChanges();
     controller.expectOne(`http://localhost:8080/api/offers/7`).flush(apiOk(offer));
     fixture.detectChanges();
+    if (sessionToken) {
+      controller.expectOne('http://localhost:8080/api/me').flush(apiOk({
+        id: 1, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles,
+      }));
+      fixture.detectChanges();
+    }
     return fixture;
   }
+
+  function moderateLink(fixture: ReturnType<typeof open>): HTMLAnchorElement | null {
+    return fixture.nativeElement.querySelector('a.moderate-link');
+  }
+
+  describe('moderation link', () => {
+    it('shows "Moderar" to a moderator and opens that offer in the moderation panel', () => {
+      configure('token');
+      const link = moderateLink(open(SERVICE, ['USER', 'MODERATOR']));
+
+      expect(link?.textContent?.trim()).toBe('Moderar');
+      expect(link?.getAttribute('href')).toBe('/admin/offers?status=ACTIVE&offerId=7');
+    });
+
+    it('shows "Moderar" to an administrator on a job offer too', () => {
+      configure('token');
+
+      expect(moderateLink(open(OFFER, ['USER', 'ADMIN']))).not.toBeNull();
+    });
+
+    it('does not show it to an ordinary account', () => {
+      configure('token');
+
+      expect(moderateLink(open(SERVICE, ['USER']))).toBeNull();
+    });
+
+    it('does not show it to a visitor nor ask for a profile', () => {
+      configure(null);
+
+      expect(moderateLink(open(SERVICE))).toBeNull();
+      controller.expectNone('http://localhost:8080/api/me');
+    });
+  });
 
   function contactButton(fixture: ReturnType<typeof open>): HTMLElement | undefined {
     const buttons: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('app-button'));
