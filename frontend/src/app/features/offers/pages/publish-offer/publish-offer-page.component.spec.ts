@@ -79,8 +79,134 @@ describe('PublishOfferPageComponent', () => {
       { status: 403, statusText: 'Forbidden' });
     fixture.detectChanges();
 
-    expect(page.error()).toBe('Para publicar ofertas de empleo verifica tu empresa con NIT o RUT.');
+    expect(page.formError()).toBe('Para publicar ofertas de empleo verifica tu empresa con NIT o RUT.');
     expect(fixture.nativeElement.querySelector('a.company-link')).not.toBeNull();
+  });
+
+  describe('error placement', () => {
+    const VALID = {
+      type: 'JOB' as const, categoryId: '7', title: 'Auxiliar', description: 'Descripción', responsibilities: 'Atender',
+      municipality: 'Puerto Asís',
+    };
+    /** Elementos que aparecen inmediatamente antes del botón de envío (la zona de respuesta del envío). */
+    const feedback = (fixture: ReturnType<typeof open>) => {
+      const zone = fixture.nativeElement.querySelector('form app-button')?.previousElementSibling as HTMLElement;
+      expect(zone.classList).toContain('submit-feedback');
+      return zone;
+    };
+    const topOfPage = (fixture: ReturnType<typeof open>) => {
+      const main = fixture.nativeElement.querySelector('main') as HTMLElement;
+      return Array.from(main.children).filter((child) => child.tagName !== 'APP-CARD').map((child) => child.textContent).join(' ');
+    };
+    const fieldError = (fixture: ReturnType<typeof open>, control: string) =>
+      fixture.nativeElement.querySelector(`[formControlName="${control}"]`)?.closest('label')?.querySelector('.field-error') as HTMLElement | null;
+
+    function sendFailing(fixture: ReturnType<typeof open>, body: object, status: number) {
+      fixture.componentInstance.form.patchValue(VALID);
+      fixture.componentInstance.save();
+      controller.expectOne(`${API}/offers`).flush(body, { status, statusText: 'Error' });
+      fixture.detectChanges();
+    }
+
+    it('shows a validation detail of the server below its field and not as a general error', () => {
+      const fixture = open(['USER', 'EMPLOYER']);
+      sendFailing(fixture, apiError('VALIDATION_FAILED', 'Revisa los datos enviados.', [
+        { field: 'contactEmail', code: 'Email', msg: 'Debe ser un correo válido.' },
+      ]), 400);
+
+      expect(fieldError(fixture, 'contactEmail')?.textContent).toContain('Debe ser un correo válido.');
+      expect(fieldError(fixture, 'contactEmail')?.getAttribute('role')).toBe('alert');
+      expect(fixture.componentInstance.formError()).toBeNull();
+      expect(feedback(fixture).textContent?.trim()).toBe('');
+    });
+
+    it('shows SALARY_RANGE_INVALID below the salaries and not at the top', () => {
+      const fixture = open(['USER', 'EMPLOYER']);
+      sendFailing(fixture, apiError('SALARY_RANGE_INVALID', 'El salario mínimo no puede superar al máximo.'), 400);
+
+      expect((fixture.nativeElement.querySelector('.row + .field-error') as HTMLElement).textContent)
+        .toContain('El salario mínimo no puede superar al máximo.');
+      expect(topOfPage(fixture)).not.toContain('El salario mínimo no puede superar al máximo.');
+      expect(feedback(fixture).textContent).not.toContain('El salario mínimo');
+    });
+
+    it('shows a conflict and a network failure next to the submit button, not at the top', () => {
+      const fixture = open(['USER', 'EMPLOYER']);
+      sendFailing(fixture, apiError('OFFER_STATE_INVALID', 'El estado actual de la oferta no permite esta acción.'), 409);
+
+      expect(feedback(fixture).querySelector('app-error-state')?.textContent)
+        .toContain('El estado actual de la oferta no permite esta acción.');
+      expect(feedback(fixture).querySelector('[role="alert"]')).not.toBeNull();
+      expect(topOfPage(fixture)).not.toContain('El estado actual de la oferta');
+
+      fixture.componentInstance.save();
+      controller.expectOne(`${API}/offers`).error(new ProgressEvent('error'));
+      fixture.detectChanges();
+      expect(feedback(fixture).querySelector('app-error-state')).not.toBeNull();
+    });
+
+    it('shows the company verification message and link next to the submit button', () => {
+      const fixture = open(['USER']);
+      sendFailing(fixture, apiError('VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB', 'Para publicar ofertas de empleo verifica tu empresa con NIT o RUT.'), 403);
+
+      expect(feedback(fixture).textContent).toContain('Para publicar ofertas de empleo verifica tu empresa con NIT o RUT.');
+      expect(feedback(fixture).querySelector('a.company-link')?.getAttribute('href')).toBe('/company-verification');
+    });
+
+    it('shows the success message next to the submit button', () => {
+      const fixture = open(['USER', 'EMPLOYER']);
+      fixture.componentInstance.form.patchValue(VALID);
+      fixture.componentInstance.save();
+      controller.expectOne(`${API}/offers`).flush(apiOk({ ...VALID, id: 3, status: 'PENDING_REVIEW' }));
+      fixture.detectChanges();
+
+      const success = feedback(fixture).querySelector('.success') as HTMLElement;
+      expect(success.textContent).toContain('pendiente de revisión');
+      expect(success.getAttribute('role')).toBe('status');
+      expect(topOfPage(fixture)).not.toContain('pendiente de revisión');
+    });
+
+    it('clears the previous server errors when the form is sent again', () => {
+      const fixture = open(['USER', 'EMPLOYER']);
+      sendFailing(fixture, apiError('VALIDATION_FAILED', 'Revisa los datos enviados.', [
+        { field: 'title', code: 'Size', msg: 'El título es demasiado largo.' },
+        { field: 'unknownField', code: 'Size', msg: 'Campo ajeno.' },
+      ]), 400);
+      expect(fieldError(fixture, 'title')?.textContent).toContain('El título es demasiado largo.');
+      expect(fixture.componentInstance.formError()).toBe('Revisa los datos enviados.');
+
+      fixture.componentInstance.save();
+      fixture.detectChanges();
+
+      expect(fieldError(fixture, 'title')).toBeNull();
+      expect(fixture.componentInstance.formError()).toBeNull();
+      controller.expectOne(`${API}/offers`).flush(apiOk({ ...VALID, id: 3, status: 'PENDING_REVIEW' }));
+    });
+
+    it('clears the server error of a field when the person changes it', () => {
+      const fixture = open(['USER', 'EMPLOYER']);
+      sendFailing(fixture, apiError('VALIDATION_FAILED', 'Revisa los datos enviados.', [
+        { field: 'title', code: 'Size', msg: 'El título es demasiado largo.' },
+      ]), 400);
+
+      const input = fixture.nativeElement.querySelector('input[formControlName="title"]') as HTMLInputElement;
+      input.value = 'Auxiliar de bodega';
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(fieldError(fixture, 'title')).toBeNull();
+    });
+
+    it('shows a message below a required field that was touched and left empty', () => {
+      const fixture = open(['USER', 'EMPLOYER']);
+      const input = fixture.nativeElement.querySelector('input[formControlName="title"]') as HTMLInputElement;
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+
+      expect(fieldError(fixture, 'title')?.textContent).toContain('Escribe el cargo o título');
+      expect((fixture.nativeElement.querySelector('form app-button button') as HTMLButtonElement).disabled).toBeTrue();
+      controller.expectNone(`${API}/offers`);
+    });
   });
 
   it('shows the contact email field only for job offers and sends it', () => {

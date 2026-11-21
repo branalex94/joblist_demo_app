@@ -7,18 +7,8 @@
   @if (loading()) {
     <app-loading-state message="Cargando formulario…" />
   }
-  @if (error()) {
-    <app-error-state [message]="error()!" />
-  }
-  @if (companyRequired()) {
-    <a
-      class="company-link"
-      routerLink="/company-verification"
-      >Verificar mi empresa</a
-    >
-  }
-  @if (success()) {
-    <p class="success">{{ success() }}</p>
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" />
   }
   <app-card
     ><form
@@ -33,6 +23,13 @@
           }
           <option value="SERVICE">Servicio</option>
         </select>
+        @if (fieldError('type'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }
         @if (!canPublishJobs()) {
           <small
             >Las ofertas de empleo son solo para empresas verificadas.
@@ -46,19 +43,41 @@
           @for (category of categories(); track category.id) {
             <option [value]="category.id">{{ category.name }}</option>
           }
-        </select></label
-      >
+        </select>
+        @if (fieldError('categoryId'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }
+      </label>
       <label
         >Cargo o título<input
           formControlName="title"
           maxlength="120"
-      /></label>
+        />
+        @if (fieldError('title'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }
+      </label>
       <label
         >Descripción<textarea
           formControlName="description"
           rows="5"
           maxlength="5000"
         ></textarea>
+        @if (fieldError('description'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }
       </label>
       <label
         >Responsabilidades o servicios<textarea
@@ -66,24 +85,55 @@
           rows="4"
           maxlength="10000"
         ></textarea>
+        @if (fieldError('responsibilities'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }
       </label>
       <label
         >Municipio<input
           formControlName="municipality"
           maxlength="80"
-      /></label>
+        />
+        @if (fieldError('municipality'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }
+      </label>
       <div class="row">
         <label
           >Salario mínimo<input
             type="number"
             formControlName="salaryMin"
-            min="0" /></label
+            min="0"
+          />
+          @if (fieldError('salaryMin'); as message) {
+            <span
+              class="field-error"
+              role="alert"
+              >{{ message }}</span
+            >
+          }</label
         ><label
           >Salario máximo<input
             type="number"
             formControlName="salaryMax"
             min="0"
-        /></label>
+          />
+          @if (fieldError('salaryMax'); as message) {
+            <span
+              class="field-error"
+              role="alert"
+              >{{ message }}</span
+            >
+          }
+        </label>
       </div>
       @if (salaryRangeMessage(); as message) {
         <span
@@ -98,7 +148,15 @@
             type="email"
             formControlName="contactEmail"
             maxlength="254"
-          /><small
+          />
+          @if (fieldError('contactEmail'); as message) {
+            <span
+              class="field-error"
+              role="alert"
+              >{{ message }}</span
+            >
+          }
+          <small
             >Se muestra públicamente en la oferta para que los postulantes puedan escribirte.</small
           ></label
         >
@@ -107,8 +165,36 @@
         >Dirección exacta (opcional)<input
           formControlName="address"
           maxlength="240"
-        /><small>La dirección exacta no se muestra en la búsqueda pública.</small></label
+        />
+        @if (fieldError('address'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }
+        <small>La dirección exacta no se muestra en la búsqueda pública.</small></label
       >
+      <div class="submit-feedback">
+        @if (formError()) {
+          <app-error-state [message]="formError()!" />
+        }
+        @if (companyRequired()) {
+          <a
+            class="company-link"
+            routerLink="/company-verification"
+            >Verificar mi empresa</a
+          >
+        }
+        @if (success()) {
+          <p
+            class="success"
+            role="status"
+          >
+            {{ success() }}
+          </p>
+        }
+      </div>
       <app-button
         type="submit"
         [disabled]="form.invalid || saving()"
