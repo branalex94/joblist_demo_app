@@ -49,7 +49,7 @@ Ninguna.
 ## Impact
 
 - Backend: `ModerationService`, `AccountAdministrationService`, `JobOffer`, repositorio de ofertas, servicio de ciclo de vida de ofertas, job programado (`@EnableScheduling`) y migración.
-- Frontend: etiqueta del estado `INACTIVE` en «mis ofertas» si no existe; sin pantallas nuevas.
+- Frontend: etiqueta del estado `INACTIVE` en «Mis ofertas» (`/my-offers`) si no existe (los rótulos de estado viven en `core/offers/offer-labels.ts` hasta `localize-domain-labels`); sin pantallas nuevas.
 - `docs/api.md`, `docs/deploy-render.md`, `docs/TODO.md` y `docs/orden-de-implementacion.md`.
 
 ## Configuración para producción

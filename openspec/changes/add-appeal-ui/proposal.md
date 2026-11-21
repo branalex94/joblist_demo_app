@@ -6,7 +6,7 @@ La sección 8G permite apelar suspensiones de cuenta y publicaciones aportando e
 
 ## What Changes
 
-- Permitir apelar una oferta rechazada u oculta desde "mis ofertas", con explicación.
+- Permitir apelar una oferta rechazada u oculta desde «Mis ofertas» (`/my-offers`), con explicación.
 - Permitir apelar una suspensión de cuenta. La cuenta suspendida no puede iniciar sesión (sus sesiones se revocan), así que se necesita una vía de apelación sin sesión: una página pública que verifique la identidad mediante teléfono y código.
 - Mostrar el estado de la apelación (abierta, aceptada, rechazada).
 
@@ -23,7 +23,7 @@ Ninguna.
 
 ## Impact
 
-- Frontend: `appeals-api.service.ts`, acción en `publish-offer-page` (mis ofertas), nueva página pública de apelación.
+- Frontend: `appeals-api.service.ts`, acción en `my-offers-page` («Mis ofertas», `/my-offers`), nueva página pública de apelación.
 - Backend: endpoint público de apelación de suspensión con verificación por código; `VerificationPurpose`.
 
 ## Configuración para producción

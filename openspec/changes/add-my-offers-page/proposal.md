@@ -11,7 +11,7 @@ La gestión de las ofertas propias vive como sección «Tus ofertas» al final d
 - **Página propia `/my-offers`, «Mis ofertas»:** concentra la consulta y la gestión de las ofertas publicadas; `/publish-offer` queda solo como formulario de publicación y edición.
 - **Solo frontend:** se usa `GET /offers/mine` tal como está. El número de postulaciones por oferta y el filtro por estado en el servidor quedan fuera (exigirían cambiar el contrato de la API) y pueden proponerse después.
 - **Filtro por estado en el cliente:** la página ya carga la lista completa; el filtro se aplica sobre ella.
-- **El motivo de rechazo u ocultamiento no se muestra aquí:** es el alcance de `add-moderation-notices-ui`, que lo agregará sobre esta página.
+- **El motivo de revisión se conserva tal como está:** «Tus ofertas» ya mostraba `reviewReason` como «Motivo: …» y la página nueva lo mantiene, sin cambios; distinguir la acción (rechazo u ocultamiento) y enlazarla con el aviso es alcance de `add-moderation-notices-ui`.
 
 ## What Changes
 

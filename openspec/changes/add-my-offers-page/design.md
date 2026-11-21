@@ -17,7 +17,7 @@
 
 **Non-Goals:**
 - Cambios en el backend, conteo de postulaciones o filtro en el servidor.
-- Mostrar el motivo de rechazo u ocultamiento (`add-moderation-notices-ui`) o apelar (`add-appeal-ui`).
+- Cambiar cómo se muestra el motivo de revisión: se conserva el «Motivo: …» que ya mostraba «Tus ofertas»; distinguir la acción y enlazar el aviso es de `add-moderation-notices-ui`. Tampoco se apela (`add-appeal-ui`).
 - Traducir los estados distintos de `CLOSED` (`localize-domain-labels`).
 - Paginar la lista en la interfaz: la cantidad de ofertas por persona es pequeña en el piloto y la página ya pide todas con `getAllPages`.
 

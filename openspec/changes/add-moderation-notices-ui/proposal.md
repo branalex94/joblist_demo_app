@@ -9,7 +9,7 @@ La sección 8H exige que el usuario conozca por qué se removió su publicación
 - Agregar una sección "Avisos" para el usuario autenticado con la acción, el objetivo, el motivo y la fecha.
 - Mostrar un indicador de avisos no leídos en la navegación.
 - Agregar un endpoint para marcar avisos como leídos.
-- Mostrar en "mis ofertas" el motivo de rechazo u ocultamiento junto a la oferta.
+- Mostrar en «Mis ofertas» (`/my-offers`, de `add-my-offers-page`) el motivo de rechazo u ocultamiento junto a la oferta. Esa página ya muestra `reviewReason` como «Motivo: …» cuando existe; este change decide si basta o si se distingue la acción (rechazo, ocultamiento) y se enlaza con el aviso.
 
 ## Capabilities
 
