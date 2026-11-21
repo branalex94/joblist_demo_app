@@ -34,6 +34,7 @@ describe('application routes', () => {
       ['offers/:offerId/applications', 'Postulaciones recibidas', true],
       ['publish-offer', 'Publicar oferta', true],
       ['offers/edit/:id', 'Editar oferta', true],
+      ['my-offers', 'Mis ofertas', true],
       ['workers', 'Buscar trabajadores', true],
       ['job-profile', 'Perfil laboral', true],
       ['my-applications', 'Mis postulaciones', true],
