@@ -6,6 +6,7 @@ import { finalize } from 'rxjs';
 import { OffersApiService, OfferCategory, OfferRequest, OwnOffer, OfferType } from '../../../../core/offers/offers-api.service';
 import { AccountApiService } from '../../../../core/auth/account-api.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
+import { offerStatusLabel } from '../../../../core/offers/offer-labels';
 import { ButtonComponent } from '../../../../shared/ui/button/button.component';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
 import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
@@ -95,8 +96,8 @@ export class PublishOfferPageComponent implements OnInit {
     const request = this.editId === null ? this.api.create(payload) : this.api.update(this.editId, payload);
     request.pipe(finalize(() => this.saving.set(false))).subscribe({ next: (offer) => { this.success.set(`La oferta quedó en estado ${this.statusLabel(offer)}.`); this.ownOffers.update((items) => [offer, ...items.filter((item) => item.id !== offer.id)]); if (this.editId === null) this.form.reset({ type: this.canPublishJobs() ? 'JOB' : 'SERVICE', categoryId: '', title: '', description: '', responsibilities: '', municipality: '', salaryMin: '', salaryMax: '', address: '', contactEmail: '' }); }, error: (failure: unknown) => this.showSaveError(failure) });
   }
-  /** Solo se rotula `CLOSED`; el resto de estados se traducirá en `localize-domain-labels`. */
-  offerStatusLabel(status: OwnOffer['status']): string { return status === 'CLOSED' ? 'Vacante cerrada' : status; }
+  /** Rótulo compartido del estado de la oferta (`core/offers/offer-labels`). */
+  readonly offerStatusLabel = offerStatusLabel;
   askToClose(offerId: number): void { this.closeError.set(null); this.confirmingCloseId.set(offerId); }
   cancelClose(): void { if (this.closingId() === null) this.confirmingCloseId.set(null); }
   confirmClose(offerId: number): void {

@@ -2,7 +2,7 @@
 
 ## 1. Rótulos de oferta compartidos
 
-- [ ] 1.1 Crear `core/offers/offer-labels.ts` con `offerStatusLabel` (solo `CLOSED` → «Vacante cerrada») y `offerTypeLabel` («Empleo», «Servicio»), con `offer-labels.spec.ts`; hacer que `features/home/home-labels.ts` y `publish-offer-page` usen la versión compartida en lugar de las suyas; verificar con `offer-labels.spec.ts`, `user-offers-section.component.spec.ts` y `publish-offer-page.component.spec.ts`.
+- [x] 1.1 Crear `core/offers/offer-labels.ts` con `offerStatusLabel` (solo `CLOSED` → «Vacante cerrada») y `offerTypeLabel` («Empleo», «Servicio»), con `offer-labels.spec.ts`; hacer que `features/home/home-labels.ts` y `publish-offer-page` usen la versión compartida en lugar de las suyas; verificar con `offer-labels.spec.ts`, `user-offers-section.component.spec.ts` y `publish-offer-page.component.spec.ts`.
 
 ## 2. Página «Mis ofertas»
 
