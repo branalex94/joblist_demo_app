@@ -85,6 +85,13 @@
             min="0"
         /></label>
       </div>
+      @if (salaryRangeMessage(); as message) {
+        <span
+          class="field-error"
+          role="alert"
+          >{{ message }}</span
+        >
+      }
       @if (form.controls.type.value === 'JOB') {
         <label
           >Correo empresarial (opcional)<input

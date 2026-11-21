@@ -7,8 +7,8 @@
 
 ## 2. Rango salarial
 
-- [ ] 2.1 Crear `features/offers/validators/salary-range.validator.ts` (validador de grupo con la clave `salaryRange`, que trata `''`, `null` y `undefined` como vacío) y su `salary-range.validator.spec.ts`; verificar con el spec (mínimo mayor que el máximo es inválido; iguales, menor, solo uno o ninguno son válidos; valores `null` de un `input type="number"` borrado).
-- [ ] 2.2 Aplicar el validador al formulario de `publish-offer-page`, mostrar «El salario mínimo no puede superar al máximo.» bajo la fila de salarios cuando el grupo tiene `salaryRange` y uno de los dos campos fue tocado o modificado, y marcar los controles como tocados tras cargar una oferta en edición; formatear con Prettier; verificar con `publish-offer-page.component.spec.ts` (mensaje visible y botón deshabilitado con mínimo mayor que máximo, ninguna solicitud enviada, el mensaje desaparece al corregir, con un solo salario el formulario se envía) y `npm run format:check`.
+- [x] 2.1 Crear `features/offers/validators/salary-range.validator.ts` (validador de grupo con la clave `salaryRange`, que trata `''`, `null` y `undefined` como vacío) y su `salary-range.validator.spec.ts`; verificar con el spec (mínimo mayor que el máximo es inválido; iguales, menor, solo uno o ninguno son válidos; valores `null` de un `input type="number"` borrado).
+- [x] 2.2 Aplicar el validador al formulario de `publish-offer-page`, mostrar «El salario mínimo no puede superar al máximo.» bajo la fila de salarios cuando el grupo tiene `salaryRange` y uno de los dos campos fue tocado o modificado, y marcar los controles como tocados tras cargar una oferta en edición; formatear con Prettier; verificar con `publish-offer-page.component.spec.ts` (mensaje visible y botón deshabilitado con mínimo mayor que máximo, ninguna solicitud enviada, el mensaje desaparece al corregir, con un solo salario el formulario se envía) y `npm run format:check`.
 
 ## 3. Ubicación de errores en el formulario de ofertas
 

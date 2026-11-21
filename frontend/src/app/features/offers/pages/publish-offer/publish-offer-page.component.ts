@@ -9,6 +9,7 @@ import { ButtonComponent } from '../../../../shared/ui/button/button.component';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
 import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
+import { SALARY_RANGE_MESSAGE, salaryRangeValidator } from '../../validators/salary-range.validator';
 
 @Component({
   selector: 'app-publish-offer-page', standalone: true,
@@ -26,11 +27,18 @@ export class PublishOfferPageComponent implements OnInit {
   readonly loading = signal(true); readonly categoriesLoading = signal(true); readonly saving = signal(false); readonly editing = signal(false);
   readonly canPublishJobs = signal(false); readonly editingJob = signal(false); readonly companyRequired = signal(false);
   readonly error = signal<string | null>(null); readonly success = signal<string | null>(null);
-  readonly form = this.fb.group({ type: ['SERVICE' as OfferType, Validators.required], categoryId: ['', Validators.required], title: ['', [Validators.required, Validators.maxLength(120)]], description: ['', [Validators.required, Validators.maxLength(5000)]], responsibilities: ['', [Validators.required, Validators.maxLength(10000)]], municipality: ['', [Validators.required, Validators.maxLength(80)]], salaryMin: [''], salaryMax: [''], address: [''], contactEmail: ['', [Validators.email, Validators.maxLength(254)]] });
+  readonly form = this.fb.group({ type: ['SERVICE' as OfferType, Validators.required], categoryId: ['', Validators.required], title: ['', [Validators.required, Validators.maxLength(120)]], description: ['', [Validators.required, Validators.maxLength(5000)]], responsibilities: ['', [Validators.required, Validators.maxLength(10000)]], municipality: ['', [Validators.required, Validators.maxLength(80)]], salaryMin: [''], salaryMax: [''], address: [''], contactEmail: ['', [Validators.email, Validators.maxLength(254)]] }, { validators: salaryRangeValidator() });
   readonly confirmingCloseId = signal<number | null>(null);
   readonly closingId = signal<number | null>(null);
   readonly closeError = signal<{ offerId: number; message: string } | null>(null);
   private editId: number | null = null;
+
+  /** Mensaje del rango salarial inválido, visible cuando la persona ya tocó o modificó alguno de los dos salarios. */
+  salaryRangeMessage(): string | null {
+    const { salaryMin, salaryMax } = this.form.controls;
+    const interacted = salaryMin.touched || salaryMin.dirty || salaryMax.touched || salaryMax.dirty;
+    return this.form.hasError('salaryRange') && interacted ? SALARY_RANGE_MESSAGE : null;
+  }
 
   ngOnInit(): void {
     this.account.getProfile().subscribe({ next: (profile) => { const employer = profile.roles.includes('EMPLOYER'); this.canPublishJobs.set(employer); if (employer && !this.editing()) this.form.patchValue({ type: 'JOB' }); } });
@@ -69,7 +77,7 @@ export class PublishOfferPageComponent implements OnInit {
     this.api.mine().subscribe({ next: (offers) => this.ownOffers.set(offers), error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudieron cargar tus ofertas.') });
   }
   private loadOffer(id: number): void {
-    this.api.mine().pipe(finalize(() => this.loading.set(false))).subscribe({ next: (offers) => { const offer = offers.find((item) => item.id === id); if (!offer) { this.error.set('No se encontró una oferta propia con ese identificador.'); return; } this.editingJob.set(offer.type === 'JOB'); this.form.patchValue({ type: offer.type, categoryId: String(offer.categoryId), title: offer.title, description: offer.description, responsibilities: offer.responsibilities, municipality: offer.municipality, salaryMin: offer.salaryMin === null ? '' : String(offer.salaryMin), salaryMax: offer.salaryMax === null ? '' : String(offer.salaryMax), address: offer.address ?? '', contactEmail: offer.contactEmail ?? '' }); }, error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudo cargar la oferta.') });
+    this.api.mine().pipe(finalize(() => this.loading.set(false))).subscribe({ next: (offers) => { const offer = offers.find((item) => item.id === id); if (!offer) { this.error.set('No se encontró una oferta propia con ese identificador.'); return; } this.editingJob.set(offer.type === 'JOB'); this.form.patchValue({ type: offer.type, categoryId: String(offer.categoryId), title: offer.title, description: offer.description, responsibilities: offer.responsibilities, municipality: offer.municipality, salaryMin: offer.salaryMin === null ? '' : String(offer.salaryMin), salaryMax: offer.salaryMax === null ? '' : String(offer.salaryMax), address: offer.address ?? '', contactEmail: offer.contactEmail ?? '' }); this.form.markAllAsTouched(); }, error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudo cargar la oferta.') });
   }
   private statusLabel(offer: OwnOffer): string { return offer.status === 'PENDING_REVIEW' ? 'pendiente de revisión' : offer.status.toLowerCase(); }
 }

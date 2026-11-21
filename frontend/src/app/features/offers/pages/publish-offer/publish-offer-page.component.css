@@ -58,6 +58,10 @@ textarea {
   grid-template-columns: 1fr 1fr;
   gap: 12px;
 }
+.field-error {
+  color: var(--color-danger);
+  font-size: 0.77rem;
+}
 .success {
   padding: 12px;
   background: #e7f3ec;

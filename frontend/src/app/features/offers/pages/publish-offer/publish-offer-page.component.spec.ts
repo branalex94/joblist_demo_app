@@ -176,6 +176,80 @@ describe('PublishOfferPageComponent', () => {
     });
   });
 
+  describe('salary range', () => {
+    const VALID = {
+      type: 'SERVICE' as const, categoryId: '7', title: 'Plomería', description: 'Descripción', responsibilities: 'Arreglos',
+      municipality: 'Puerto Asís',
+    };
+    const MESSAGE = 'El salario mínimo no puede superar al máximo.';
+
+    function typeSalary(fixture: ReturnType<typeof open>, name: 'salaryMin' | 'salaryMax', value: string) {
+      const input = fixture.nativeElement.querySelector(`input[formControlName="${name}"]`) as HTMLInputElement;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      input.dispatchEvent(new Event('blur'));
+      fixture.detectChanges();
+    }
+    const submitButton = (fixture: ReturnType<typeof open>) =>
+      fixture.nativeElement.querySelector('form app-button button') as HTMLButtonElement;
+
+    it('shows the message below the salaries, disables the button and sends nothing when the minimum exceeds the maximum', () => {
+      const fixture = open(['USER']);
+      fixture.componentInstance.form.patchValue(VALID);
+
+      typeSalary(fixture, 'salaryMin', '2000000');
+      typeSalary(fixture, 'salaryMax', '1500000');
+
+      const error = fixture.nativeElement.querySelector('.row + .field-error') as HTMLElement;
+      expect(error.textContent).toContain(MESSAGE);
+      expect(error.getAttribute('role')).toBe('alert');
+      expect(submitButton(fixture).disabled).toBeTrue();
+      fixture.componentInstance.save();
+      controller.expectNone(`${API}/offers`);
+    });
+
+    it('removes the message and enables the button once the range is corrected', () => {
+      const fixture = open(['USER']);
+      fixture.componentInstance.form.patchValue(VALID);
+      typeSalary(fixture, 'salaryMin', '2000000');
+      typeSalary(fixture, 'salaryMax', '1500000');
+
+      typeSalary(fixture, 'salaryMin', '1200000');
+
+      expect(fixture.nativeElement.textContent).not.toContain(MESSAGE);
+      expect(submitButton(fixture).disabled).toBeFalse();
+    });
+
+    it('does not validate the range when only one salary is given', () => {
+      const fixture = open(['USER']);
+      fixture.componentInstance.form.patchValue(VALID);
+      typeSalary(fixture, 'salaryMin', '2000000');
+
+      expect(fixture.nativeElement.textContent).not.toContain(MESSAGE);
+      fixture.componentInstance.save();
+      const request = controller.expectOne(`${API}/offers`);
+      expect(request.request.body.salaryMin).toBe(2000000);
+      expect(request.request.body.salaryMax).toBeNull();
+    });
+
+    it('shows the message right away when an offer with an invalid range is opened for editing', () => {
+      const fixture = createEditing(5);
+      fixture.detectChanges();
+      controller.expectOne((r) => r.url === `${API}/categories`).flush(apiPage([]));
+      controller.expectOne(`${API}/me`).flush(apiOk({
+        id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
+      }));
+      controller.expectOne((r) => r.url === `${API}/offers/mine`).flush(apiPage([{
+        id: 5, type: 'SERVICE', categoryId: 7, title: 'Plomería', description: 'Descripción', responsibilities: 'Arreglos',
+        municipality: 'Puerto Asís', salaryMin: 2000000, salaryMax: 1500000, address: null, contactEmail: null,
+        status: 'PENDING_REVIEW', reviewReason: null,
+      }]));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).toContain(MESSAGE);
+    });
+  });
+
   describe('closing an own offer', () => {
     const OFFER = {
       id: 7, title: 'Auxiliar de bodega', type: 'JOB', municipality: 'Puerto Asís', status: 'ACTIVE', reviewReason: null,
