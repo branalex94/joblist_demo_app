@@ -9,11 +9,15 @@ export interface PublicProfile {
   fullName: string; skills: string; experience: string; bio: string;
   experienceRange: ExperienceRange | null; skillTypes: SkillType[]; updatedAt: string;
 }
+/** El perfil laboral propio; `GET /profiles/me` devuelve `data` nulo si la persona aún no lo creó. */
+export interface OwnProfile extends PublicProfile { available: boolean; publiclyVisible: boolean; }
 export type ProfileSort = 'updatedAt,desc' | 'updatedAt,asc';
 
 @Injectable({ providedIn: 'root' })
 export class ProfilesApiService {
   private readonly api = inject(ApiHttpService);
+
+  own() { return this.api.get<OwnProfile | null>('/profiles/me'); }
 
   search(filters: {
     q?: string; experienceRanges?: readonly ExperienceRange[]; skillTypes?: readonly SkillType[];

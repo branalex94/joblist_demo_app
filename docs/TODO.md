@@ -104,8 +104,8 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] ⚪ ¿Mostrar el nombre de la empresa (`companyName`) en lugar del nombre de la persona? Recomendación: sí.
 
 ### `add-public-and-user-dashboards`
-- [ ] ⚪ Contenido del dashboard público además del buscador y las ofertas recientes.
-- [ ] ⚪ ¿Se conserva la guía de diseño en producción? Recomendación: solo en desarrollo.
+- [x] ⚪ Contenido del dashboard público además del buscador y las ofertas recientes: categorías y llamados a la acción, sin métricas (las públicas siguen pendientes en `add-admin-metrics`).
+- [x] ⚪ ¿Se conserva la guía de diseño en producción? No: solo en desarrollo (`/design-guide`).
 
 ### `split-report-categories`
 - [ ] ⚪ ¿Se conservan `ILLEGAL` y `PRIVACY` como categorías adicionales? Recomendación: sí, cubren el contenido prohibido de la sección 8C.

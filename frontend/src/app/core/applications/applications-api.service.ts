@@ -1,5 +1,7 @@
 import { Injectable, inject } from '@angular/core';
+import { HttpParams } from '@angular/common/http';
 import { ApiHttpService } from '../http/api-http.service';
+import { Page } from '../models/page.model';
 
 /** `CLOSED` lo asigna el sistema al cerrarse la oferta; la empresa no puede fijarlo. */
 export type ApplicationStatus = 'SUBMITTED' | 'IN_REVIEW' | 'ACCEPTED' | 'REJECTED' | 'WITHDRAWN' | 'CLOSED';
@@ -17,6 +19,10 @@ export class ApplicationsApiService {
 
   apply(offerId: number) { return this.api.post<ApplicantApplication, { offerId: number }>('/applications', { offerId }); }
   mine() { return this.api.getAllPages<ApplicantApplication>('/applications/mine'); }
+  /** Las `size` postulaciones propias más recientes, con el total; para el dashboard. */
+  mineRecent(size: number) {
+    return this.api.get<Page<ApplicantApplication>>('/applications/mine', new HttpParams().set('page', 0).set('size', size));
+  }
   forOffer(offerId: number) { return this.api.getAllPages<EmployerApplication>(`/offers/${offerId}/applications`); }
   updateStatus(applicationId: number, status: ApplicationStatus) {
     return this.api.patch<EmployerApplication, { status: ApplicationStatus }>(`/applications/${applicationId}/status`, { status });

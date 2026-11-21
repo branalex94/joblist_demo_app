@@ -1,0 +1,36 @@
+<section
+  aria-labelledby="my-applications-title"
+  [attr.aria-busy]="loading()"
+>
+  <app-card>
+    <h2 id="my-applications-title">Mis postulaciones</h2>
+    @if (loading()) {
+      <app-loading-state message="Cargando tus postulaciones…" />
+    }
+    @if (error()) {
+      <app-error-state [message]="error()!" />
+    }
+    @if (!loading() && !error()) {
+      @if (applications().length > 0) {
+        <p class="total">
+          {{ total() }} {{ total() === 1 ? 'postulación' : 'postulaciones' }} en total
+        </p>
+        <ul>
+          @for (application of applications(); track application.id) {
+            <li>
+              <span>{{ application.offerTitle }}</span>
+              <span class="status"
+                >{{ statusLabel(application.status) }} ·
+                {{ application.appliedAt | date: 'mediumDate' }}</span
+              >
+            </li>
+          }
+        </ul>
+        <a routerLink="/my-applications">Ver todas mis postulaciones →</a>
+      } @else {
+        <p>Aún no te has postulado a ninguna oferta.</p>
+        <a routerLink="/offers">Explorar oportunidades</a>
+      }
+    }
+  </app-card>
+</section>

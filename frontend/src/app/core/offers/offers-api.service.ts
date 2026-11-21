@@ -29,8 +29,8 @@ export class OffersApiService {
   private readonly api = inject(ApiHttpService);
 
   categories() { return this.api.getAllPages<OfferCategory>('/categories'); }
-  search(filters: { q?: string; categoryId?: number; type?: OfferType; municipality?: string; page?: number }) {
-    let params = new HttpParams().set('page', filters.page ?? 0).set('size', 12);
+  search(filters: { q?: string; categoryId?: number; type?: OfferType; municipality?: string; page?: number; size?: number }) {
+    let params = new HttpParams().set('page', filters.page ?? 0).set('size', filters.size ?? 12);
     if (filters.q?.trim()) params = params.set('q', filters.q.trim());
     if (filters.categoryId) params = params.set('categoryId', filters.categoryId);
     if (filters.type) params = params.set('type', filters.type);
@@ -40,6 +40,10 @@ export class OffersApiService {
   get(id: number) { return this.api.get<PublicOffer>(`/offers/${id}`); }
   contact(id: number) { return this.api.get<OfferContact>(`/offers/${id}/contact`); }
   mine() { return this.api.getAllPages<OwnOffer>('/offers/mine'); }
+  /** Las `size` ofertas propias más recientes, con el total; para el dashboard, sin recorrer todas las páginas. */
+  mineRecent(size: number) {
+    return this.api.get<Page<OwnOffer>>('/offers/mine', new HttpParams().set('page', 0).set('size', size));
+  }
   create(request: OfferRequest) { return this.api.post<OwnOffer, OfferRequest>('/offers', request); }
   update(id: number, request: OfferRequest) { return this.api.patch<OwnOffer, OfferRequest>(`/offers/${id}`, request); }
   /** Cierra una oferta activa propia; el servidor cierra también sus postulaciones abiertas. */

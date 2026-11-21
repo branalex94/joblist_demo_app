@@ -4,18 +4,16 @@ import { RouterLink } from '@angular/router';
 import { AccountApiService } from '../../../../core/auth/account-api.service';
 import { AccountStatusResponse } from '../../../../core/auth/auth-api.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
-import { AdminLinkComponent } from '../../../../shared/ui/admin-link/admin-link.component';
 import { BadgeComponent } from '../../../../shared/ui/badge/badge.component';
 import { ButtonComponent } from '../../../../shared/ui/button/button.component';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
 import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
-import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 
 @Component({
   selector: 'app-account-page',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, AdminLinkComponent, BadgeComponent, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent, LogoutButtonComponent],
+  imports: [ReactiveFormsModule, RouterLink, BadgeComponent, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent],
   templateUrl: './account-page.component.html',
   styleUrl: './account-page.component.css',
 })

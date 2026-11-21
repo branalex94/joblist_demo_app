@@ -1,7 +1,5 @@
-import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { ApiHttpService } from '../../../../core/http/api-http.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import {
@@ -27,8 +25,7 @@ interface SaveProfileBody {
 
 @Component({
   selector: 'app-job-seeker-profile-page', standalone: true,
-  imports: [LogoutButtonComponent, 
-    ReactiveFormsModule, RouterLink, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent,
+  imports: [ReactiveFormsModule, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent,
     MultiSelectComponent,
   ],
   templateUrl: './job-seeker-profile-page.component.html',

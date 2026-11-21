@@ -1,0 +1,21 @@
+<main class="shell">
+  <section class="heading">
+    <p class="eyebrow">Tu panel</p>
+    <h1>Tu actividad</h1>
+    <p>Resumen de tu actividad en la bolsa de trabajo.</p>
+  </section>
+  <section
+    class="quick"
+    aria-label="Accesos rápidos"
+  >
+    @for (item of quickAccess; track item.path) {
+      <a [routerLink]="item.path">{{ item.label }}</a>
+    }
+  </section>
+  <div class="grid">
+    <app-user-offers-section />
+    <app-user-applications-section />
+    <app-user-profile-section />
+    <app-user-notices-section />
+  </div>
+</main>

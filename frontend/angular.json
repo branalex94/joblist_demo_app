@@ -46,6 +46,10 @@
                 {
                   "replace": "src/environments/environment.ts",
                   "with": "src/environments/environment.production.ts"
+                },
+                {
+                  "replace": "src/app/design-guide/design-guide.routes.ts",
+                  "with": "src/app/design-guide/design-guide.routes.production.ts"
                 }
               ],
               "budgets": [

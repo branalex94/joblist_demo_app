@@ -20,6 +20,18 @@ describe('ApplicationsApiService', () => {
 
   afterEach(() => controller.verify());
 
+  it('loads only the most recent own applications with their total', () => {
+    let total: number | undefined;
+    service.mineRecent(5).subscribe((value) => total = value.page.totalElements);
+
+    const request = controller.expectOne((r) => r.url === 'http://localhost:8080/api/applications/mine');
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('size')).toBe('5');
+    request.flush(apiOk({ content: [APPLICATION], page: { size: 5, number: 0, totalElements: 8, totalPages: 2 } }));
+
+    expect(total).toBe(8);
+  });
+
   it('returns the created application from apply', () => {
     let result: ApplicantApplication | undefined;
     service.apply(9).subscribe((value) => result = value);

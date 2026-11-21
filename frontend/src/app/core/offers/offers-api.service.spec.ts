@@ -45,6 +45,30 @@ describe('OffersApiService', () => {
     expect(result).toEqual([{ id: 1, name: 'Comercio' }, { id: 2, name: 'Servicios' }]);
   });
 
+  it('uses a custom page size for search and keeps 12 by default', () => {
+    service.search({ size: 6 }).subscribe();
+    const custom = controller.expectOne((r) => r.url === 'http://localhost:8080/api/offers');
+    expect(custom.request.params.get('size')).toBe('6');
+    custom.flush(apiOk({ content: [], page: { size: 6, number: 0, totalElements: 0, totalPages: 0 } }));
+
+    service.search({}).subscribe();
+    const standard = controller.expectOne((r) => r.url === 'http://localhost:8080/api/offers');
+    expect(standard.request.params.get('size')).toBe('12');
+    standard.flush(apiOk({ content: [], page: { size: 12, number: 0, totalElements: 0, totalPages: 0 } }));
+  });
+
+  it('loads only the most recent own offers with their total', () => {
+    let result: Page<OwnOffer> | undefined;
+    service.mineRecent(5).subscribe((value) => result = value);
+
+    const request = controller.expectOne((r) => r.url === 'http://localhost:8080/api/offers/mine');
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('size')).toBe('5');
+    request.flush(apiOk({ content: [{ id: 1 } as OwnOffer], page: { size: 5, number: 0, totalElements: 9, totalPages: 2 } }));
+
+    expect(result?.page.totalElements).toBe(9);
+  });
+
   it('loads every own offer across pages', () => {
     let result: OwnOffer[] | undefined;
     service.mine().subscribe((value) => result = value);

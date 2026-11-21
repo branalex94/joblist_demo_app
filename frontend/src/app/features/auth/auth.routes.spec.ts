@@ -38,29 +38,29 @@ describe('guest and fallback routes', () => {
     harness.fixture.destroy();
   });
 
-  it('redirects a person who already has a session away from every guest screen to the offers list', async () => {
+  it('redirects a person who already has a session away from every guest screen to the home page', async () => {
     TestBed.inject(SessionService).login({ phone: '3001234567', password: 'secret' }).subscribe();
     controller.expectOne('http://localhost:8080/api/auth/login').flush(apiOk({ accessToken: 'access', refreshToken: 'refresh' }));
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/recovery');
-    expect(TestBed.inject(Router).url).toBe('/offers');
+    expect(TestBed.inject(Router).url).toBe('/');
 
     await harness.navigateByUrl('/recovery/confirm');
-    expect(TestBed.inject(Router).url).toBe('/offers');
+    expect(TestBed.inject(Router).url).toBe('/');
 
     await harness.navigateByUrl('/login');
-    expect(TestBed.inject(Router).url).toBe('/offers');
+    expect(TestBed.inject(Router).url).toBe('/');
 
     await harness.navigateByUrl('/register');
-    expect(TestBed.inject(Router).url).toBe('/offers');
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 
-  it('redirects an unknown route to the offers list instead of the design guide', async () => {
+  it('redirects an unknown route to the home page instead of the design guide', async () => {
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/esta-ruta-no-existe');
 
-    expect(TestBed.inject(Router).url).toBe('/offers');
+    expect(TestBed.inject(Router).url).toBe('/');
   });
 });

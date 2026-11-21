@@ -1,14 +1,14 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/auth.guards';
+import { AppShellComponent } from './core/layout/app-shell/app-shell.component';
 import { DEFAULT_DESTINATION } from './core/navigation/default-destination';
-import { DesignGuideComponent } from './design-guide/design-guide.component';
+import { designGuideRoutes } from './design-guide/design-guide.routes';
 import { authRoutes } from './features/auth/auth.routes';
 import { adminRoutes } from './features/admin/admin.routes';
 
-export const routes: Routes = [
-  { path: '', component: DesignGuideComponent, title: 'Bolsa de trabajo | Puerto Asís' },
-  ...authRoutes,
-  ...adminRoutes,
+/** Pantallas de la persona usuaria: comparten la cabecera de navegación global (`AppShellComponent`). */
+const shellRoutes: Routes = [
+  { path: '', loadComponent: () => import('./features/home/pages/home/home-page.component').then((m) => m.HomePageComponent), title: 'Bolsa de trabajo | Puerto Asís' },
   { path: 'account', loadComponent: () => import('./features/auth/pages/account/account-page.component').then((m) => m.AccountPageComponent), canActivate: [authGuard], title: 'Mi perfil' },
   { path: 'company-verification', loadComponent: () => import('./features/auth/pages/company-verification/company-verification-page.component').then((m) => m.CompanyVerificationPageComponent), canActivate: [authGuard], title: 'Verificación de empresa' },
   { path: 'offers', loadComponent: () => import('./features/offers/pages/offers/offers-page.component').then((m) => m.OffersPageComponent), title: 'Oportunidades' },
@@ -19,5 +19,12 @@ export const routes: Routes = [
   { path: 'workers', loadComponent: () => import('./features/profiles/pages/profile-search/profile-search-page.component').then((m) => m.ProfileSearchPageComponent), canActivate: [authGuard], title: 'Buscar trabajadores' },
   { path: 'job-profile', loadComponent: () => import('./features/profiles/pages/job-seeker-profile/job-seeker-profile-page.component').then((m) => m.JobSeekerProfilePageComponent), canActivate: [authGuard], title: 'Perfil laboral' },
   { path: 'my-applications', loadComponent: () => import('./features/applications/pages/my-applications/my-applications-page.component').then((m) => m.MyApplicationsPageComponent), canActivate: [authGuard], title: 'Mis postulaciones' },
+];
+
+export const routes: Routes = [
+  ...authRoutes,
+  ...adminRoutes,
+  ...designGuideRoutes,
+  { path: '', component: AppShellComponent, children: shellRoutes },
   { path: '**', redirectTo: DEFAULT_DESTINATION.slice(1) },
 ];

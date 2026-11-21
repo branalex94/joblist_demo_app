@@ -45,7 +45,7 @@ describe('LogoutButtonComponent', () => {
     expect(button(fixture)?.textContent).toContain('Cerrar sesión');
   });
 
-  it('clears the session and goes to /offers after a successful logout', async () => {
+  it('clears the session and goes to / after a successful logout', async () => {
     signIn();
     const fixture = render();
     const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
@@ -53,17 +53,17 @@ describe('LogoutButtonComponent', () => {
     controller.expectOne((r) => r.url.endsWith('/auth/logout')).flush(apiOk(null));
     expect(session.getAccessToken()).toBeNull();
     expect(window.sessionStorage.length).toBe(0);
-    expect(navigate).toHaveBeenCalledOnceWith('/offers');
+    expect(navigate).toHaveBeenCalledOnceWith('/');
   });
 
-  it('clears the session and goes to /offers even if revocation fails', () => {
+  it('clears the session and goes to / even if revocation fails', () => {
     signIn();
     const fixture = render();
     const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
     button(fixture)!.click();
     controller.expectOne((r) => r.url.endsWith('/auth/logout')).flush('boom', { status: 500, statusText: 'Server Error' });
     expect(session.getAccessToken()).toBeNull();
-    expect(navigate).toHaveBeenCalledOnceWith('/offers');
+    expect(navigate).toHaveBeenCalledOnceWith('/');
   });
 
   it('does not send a second request while a logout is in progress', () => {

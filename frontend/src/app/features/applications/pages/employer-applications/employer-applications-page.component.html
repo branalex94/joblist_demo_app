@@ -1,10 +1,9 @@
 <main class="shell">
-  <header>
-    <a [routerLink]="['/offers', offerId()]">← Volver a la oferta</a>
-    <span style="display: flex; align-items: center; gap: 18px"
-      ><a routerLink="/account">Mi cuenta</a><app-logout-button
-    /></span>
-  </header>
+  <a
+    class="back"
+    [routerLink]="['/offers', offerId()]"
+    >← Volver a la oferta</a
+  >
   <section class="heading">
     <p class="eyebrow">Gestión de talento</p>
     <h1>Postulaciones recibidas</h1>

@@ -1,0 +1,30 @@
+<section
+  aria-labelledby="my-profile-title"
+  [attr.aria-busy]="loading()"
+>
+  <app-card>
+    <h2 id="my-profile-title">Mi perfil laboral</h2>
+    @if (loading()) {
+      <app-loading-state message="Cargando tu perfil laboral…" />
+    }
+    @if (error()) {
+      <app-error-state [message]="error()!" />
+    }
+    @if (!loading() && !error()) {
+      @if (profile(); as current) {
+        <ul>
+          <li>{{ current.available ? 'Disponible para trabajar' : 'No disponible por ahora' }}</li>
+          <li>
+            {{
+              current.publiclyVisible ? 'Visible para las empresas' : 'No visible para las empresas'
+            }}
+          </li>
+        </ul>
+        <a routerLink="/job-profile">Editar mi perfil laboral →</a>
+      } @else {
+        <p>Aún no tienes perfil laboral.</p>
+        <a routerLink="/job-profile">Crear mi perfil laboral</a>
+      }
+    }
+  </app-card>
+</section>

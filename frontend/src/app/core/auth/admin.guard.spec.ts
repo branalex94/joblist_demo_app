@@ -60,7 +60,7 @@ describe('adminGuard', () => {
     const result = resolve(['USER', 'EMPLOYER']);
 
     expect(result instanceof UrlTree).toBeTrue();
-    expect((result as UrlTree).toString()).toBe('/offers');
+    expect((result as UrlTree).toString()).toBe('/');
   });
 
   it('sends the visitor home when the account cannot be loaded', () => {
@@ -71,6 +71,6 @@ describe('adminGuard', () => {
     controller.expectOne('http://localhost:8080/api/me')
       .flush(apiError('UNAUTHENTICATED', 'Debes iniciar sesión para continuar.'), { status: 401, statusText: 'Unauthorized' });
 
-    expect((result as UrlTree).toString()).toBe('/offers');
+    expect((result as UrlTree).toString()).toBe('/');
   });
 });

@@ -1,10 +1,4 @@
 <main class="shell">
-  <header>
-    <a routerLink="/offers">← Volver a oportunidades</a
-    ><span style="display: flex; align-items: center; gap: 18px"
-      ><a routerLink="/my-applications">Mis postulaciones</a><app-logout-button
-    /></span>
-  </header>
   @if (loading()) {
     <app-loading-state message="Cargando oferta…" />
   }

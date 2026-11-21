@@ -1,33 +1,10 @@
 :host {
   display: block;
-  min-height: 100vh;
 }
 .page-shell {
   max-width: 1080px;
   margin: auto;
   padding: 0 28px 52px;
-}
-header {
-  height: 78px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--color-border);
-}
-header a,
-.text-link {
-  color: var(--color-primary-dark);
-  font-size: 0.88rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-.header-actions {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-.brand {
-  font-weight: 800;
 }
 .page-heading {
   margin: 38px 0 24px;

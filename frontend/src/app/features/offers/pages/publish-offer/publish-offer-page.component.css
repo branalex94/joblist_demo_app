@@ -1,23 +1,10 @@
 :host {
   display: block;
-  min-height: 100vh;
-  background: var(--color-background);
 }
 .shell {
   max-width: 760px;
   margin: auto;
   padding: 0 24px 50px;
-}
-header {
-  height: 72px;
-  border-bottom: 1px solid var(--color-border);
-  display: flex;
-  align-items: center;
-}
-header a {
-  color: var(--color-primary-dark);
-  text-decoration: none;
-  font-weight: 700;
 }
 .heading {
   padding: 34px 0 20px;

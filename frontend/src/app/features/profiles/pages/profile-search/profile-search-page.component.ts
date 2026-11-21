@@ -1,8 +1,6 @@
-import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { Page } from '../../../../core/models/page.model';
 import {
@@ -18,8 +16,7 @@ import { MultiSelectComponent } from '../../../../shared/ui/multi-select/multi-s
 
 @Component({
   selector: 'app-profile-search-page', standalone: true,
-  imports: [LogoutButtonComponent, 
-    DatePipe, FormsModule, RouterLink, BadgeComponent, CardComponent, ButtonComponent, ErrorStateComponent,
+  imports: [DatePipe, FormsModule, BadgeComponent, CardComponent, ButtonComponent, ErrorStateComponent,
     LoadingStateComponent, MultiSelectComponent,
   ],
   templateUrl: './profile-search-page.component.html',

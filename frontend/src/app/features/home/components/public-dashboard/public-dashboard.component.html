@@ -1,0 +1,97 @@
+<main class="shell">
+  <section class="hero">
+    <p class="eyebrow">Bolsa de trabajo · Puerto Asís</p>
+    <h1>Encuentra empleo y servicios cerca de ti</h1>
+    <p>Publica una oferta o encuentra tu próxima oportunidad en Puerto Asís.</p>
+    <form
+      class="search"
+      (ngSubmit)="search()"
+    >
+      <label
+        >Palabras clave<input
+          name="q"
+          [(ngModel)]="q"
+          placeholder="Cargo, habilidad o servicio"
+      /></label>
+      <app-button type="submit">Buscar</app-button>
+    </form>
+    <div class="actions">
+      <a
+        class="primary"
+        routerLink="/register"
+        >Crear cuenta</a
+      >
+      <a routerLink="/login">Iniciar sesión</a>
+      <a routerLink="/publish-offer">Publicar oferta</a>
+    </div>
+  </section>
+
+  <section
+    class="categories"
+    aria-labelledby="categories-title"
+    [attr.aria-busy]="categoriesLoading()"
+  >
+    <h2 id="categories-title">Categorías</h2>
+    @if (categoriesLoading()) {
+      <app-loading-state message="Cargando categorías…" />
+    }
+    @if (categoriesError()) {
+      <app-error-state [message]="categoriesError()!" />
+    }
+    <ul>
+      @for (category of categories(); track category.id) {
+        <li>
+          <a
+            [routerLink]="['/offers']"
+            [queryParams]="{ categoryId: category.id }"
+            >{{ category.name }}</a
+          >
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section
+    class="recent"
+    aria-labelledby="recent-title"
+    [attr.aria-busy]="offersLoading()"
+  >
+    <div class="recent-heading">
+      <h2 id="recent-title">Ofertas recientes</h2>
+      <a routerLink="/offers">Ver todas las oportunidades →</a>
+    </div>
+    @if (offersLoading()) {
+      <app-loading-state message="Cargando ofertas recientes…" />
+    }
+    @if (offersError()) {
+      <app-error-state [message]="offersError()!" />
+    }
+    <div class="grid">
+      @for (offer of offers(); track offer.id) {
+        <app-card
+          ><div class="top">
+            <span class="type">{{ offer.type === 'JOB' ? 'Empleo' : 'Servicio' }}</span><span>{{
+              offer.categoryName
+            }}</span>
+          </div>
+          <h3>{{ offer.title }}</h3>
+          <p class="place">{{ offer.municipality }}</p>
+          @if (offer.salaryMin !== null || offer.salaryMax !== null) {
+            <p class="salary">
+              {{ offer.salaryMin ?? ''
+              }}{{ offer.salaryMin !== null && offer.salaryMax !== null ? ' – ' : ''
+              }}{{ offer.salaryMax ?? '' }}
+            </p>
+          }
+          <a [routerLink]="['/offers', offer.id]">Ver detalles →</a></app-card
+        >
+      }
+    </div>
+    @if (!offersLoading() && !offersError() && offers().length === 0) {
+      <app-card
+        ><p>Aún no hay ofertas activas. Sé la primera persona en publicar.</p>
+        <a routerLink="/publish-offer">Publicar oferta</a></app-card
+      >
+    }
+  </section>
+</main>

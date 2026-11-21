@@ -118,7 +118,7 @@ describe('LoginPageComponent', () => {
     });
   });
 
-  it('goes to the public offers list by default after a successful login', () => {
+  it('goes to the home page by default after a successful login', () => {
     const router = TestBed.inject(Router);
     spyOn(router, 'navigateByUrl').and.resolveTo(true);
     const fixture = TestBed.createComponent(LoginPageComponent);
@@ -128,7 +128,7 @@ describe('LoginPageComponent', () => {
     fixture.componentInstance.submit();
     controller.expectOne('http://localhost:8080/api/auth/login').flush(apiOk({ accessToken: 'access', refreshToken: 'refresh' }));
 
-    expect(router.navigateByUrl).toHaveBeenCalledWith('/offers');
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
   });
 
   it('returns to the route that required the login when there is one', () => {

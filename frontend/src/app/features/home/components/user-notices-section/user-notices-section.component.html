@@ -1,0 +1,29 @@
+<section
+  aria-labelledby="my-notices-title"
+  [attr.aria-busy]="loading()"
+>
+  <app-card>
+    <h2 id="my-notices-title">Avisos de moderación</h2>
+    @if (loading()) {
+      <app-loading-state message="Cargando tus avisos…" />
+    }
+    @if (error()) {
+      <app-error-state [message]="error()!" />
+    }
+    @if (!loading() && !error()) {
+      @if (notices().length > 0) {
+        <p class="hint">Los avisos más recientes.</p>
+        <ul>
+          @for (notice of notices(); track notice.id) {
+            <li>
+              <span>{{ notice.reason || notice.action }}</span>
+              <span class="date">{{ notice.createdAt | date: 'mediumDate' }}</span>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p>No tienes avisos de moderación.</p>
+      }
+    }
+  </app-card>
+</section>

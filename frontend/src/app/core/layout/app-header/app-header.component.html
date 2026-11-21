@@ -1,0 +1,25 @@
+<header class="app-header">
+  <div class="inner">
+    <a
+      routerLink="/"
+      class="brand"
+      >Bolsa de trabajo <span>Puerto Asís</span></a
+    >
+    <nav aria-label="Navegación principal">
+      @for (link of publicLinks; track link.path) {
+        <a [routerLink]="link.path">{{ link.label }}</a>
+      }
+      @if (session.isAuthenticated()) {
+        @for (link of memberLinks; track link.path) {
+          <a [routerLink]="link.path">{{ link.label }}</a>
+        }
+        <app-admin-link />
+        <app-logout-button />
+      } @else {
+        @for (link of guestLinks; track link.path) {
+          <a [routerLink]="link.path">{{ link.label }}</a>
+        }
+      }
+    </nav>
+  </div>
+</header>

@@ -36,6 +36,17 @@ describe('ProfilesApiService', () => {
     expect(result?.page.totalPages).toBe(1);
   });
 
+  it('returns the own profile, or null when the person has none yet', () => {
+    const results: unknown[] = [];
+    service.own().subscribe((value) => results.push(value));
+    controller.expectOne('http://localhost:8080/api/profiles/me').flush(apiOk(null));
+    service.own().subscribe((value) => results.push(value));
+    controller.expectOne('http://localhost:8080/api/profiles/me').flush(apiOk({ fullName: 'Ana', available: true, publiclyVisible: false }));
+
+    expect(results[0]).toBeNull();
+    expect((results[1] as { publiclyVisible: boolean }).publiclyVisible).toBe(false);
+  });
+
   it('does not send the label filters when they are missing or empty', () => {
     service.search({ experienceRanges: [], skillTypes: [] }).subscribe();
 

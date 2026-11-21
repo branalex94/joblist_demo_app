@@ -1,0 +1,31 @@
+<section
+  aria-labelledby="my-offers-title"
+  [attr.aria-busy]="loading()"
+>
+  <app-card>
+    <h2 id="my-offers-title">Mis ofertas</h2>
+    @if (loading()) {
+      <app-loading-state message="Cargando tus ofertas…" />
+    }
+    @if (error()) {
+      <app-error-state [message]="error()!" />
+    }
+    @if (!loading() && !error()) {
+      @if (offers().length > 0) {
+        <p class="total">{{ total() }} {{ total() === 1 ? 'oferta' : 'ofertas' }} en total</p>
+        <ul>
+          @for (offer of offers(); track offer.id) {
+            <li>
+              <span>{{ offer.title }}</span>
+              <span class="status">{{ statusLabel(offer.status) }}</span>
+            </li>
+          }
+        </ul>
+        <a routerLink="/publish-offer">Ver todas mis ofertas →</a>
+      } @else {
+        <p>Aún no has publicado ofertas.</p>
+        <a routerLink="/publish-offer">Publicar oferta</a>
+      }
+    }
+  </app-card>
+</section>

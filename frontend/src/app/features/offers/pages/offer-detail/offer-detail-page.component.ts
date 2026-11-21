@@ -1,4 +1,3 @@
-import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { OfferContact, OffersApiService, PublicOffer } from '../../../../core/offers/offers-api.service';
@@ -12,7 +11,7 @@ import { SessionService } from '../../../../core/auth/session.service';
 import { ApplicationsApiService } from '../../../../core/applications/applications-api.service';
 
 @Component({
-  selector: 'app-offer-detail-page', standalone: true, imports: [LogoutButtonComponent, RouterLink, CardComponent, ButtonComponent, ErrorStateComponent, LoadingStateComponent, ModerateOfferLinkComponent],
+  selector: 'app-offer-detail-page', standalone: true, imports: [RouterLink, CardComponent, ButtonComponent, ErrorStateComponent, LoadingStateComponent, ModerateOfferLinkComponent],
   templateUrl: './offer-detail-page.component.html',
   styleUrl: './offer-detail-page.component.css',
 })
