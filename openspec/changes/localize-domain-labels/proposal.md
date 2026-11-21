@@ -10,7 +10,8 @@ La plataforma está en español, pero varias pantallas muestran valores de domin
   - **Roles de cuenta:** `USER`, `EMPLOYER`, `MODERATOR`, `ADMIN` (por ejemplo «Usuario», «Empresa», «Moderador», «Administrador»).
   - **Estado de cuenta:** `ACTIVE`, `SUSPENDED`, `INACTIVE` (por ejemplo «Activa», «Suspendida», «Inactiva»).
   - **Reportes (administración):** tipo de objetivo `OFFER` y `USER`, y categoría `FRAUD`, `SPAM`, `MISLEADING`, `ABUSIVE`, `ILLEGAL`, `PRIVACY`, `OTHER`.
-  - **Estado de la oferta propia** en «Tus ofertas»: `PENDING_REVIEW`, `ACTIVE`, `INACTIVE`, `REJECTED`, `WITHDRAWN`, `HIDDEN`, `CLOSED`.
+  - **Estado de la oferta propia** en «Tus ofertas» (o «Mis ofertas», `/my-offers`, si `add-my-offers-page` ya está archivado), en la sección «Mis ofertas» del dashboard de usuario y en el mensaje de éxito al publicar o editar (hoy dice, por ejemplo, «La oferta quedó en estado active»): `PENDING_REVIEW`, `ACTIVE`, `INACTIVE`, `REJECTED`, `WITHDRAWN`, `HIDDEN`, `CLOSED`. Textos sugeridos: «En revisión», «Publicada», «Inactiva», «Rechazada», «Retirada», «Oculta por moderación».
+  - **`CLOSED` según el tipo de oferta:** «Vacante cerrada» solo para las ofertas `JOB`; las `SERVICE` muestran «Cerrada», porque un servicio no es una vacante. Hoy todas muestran «Vacante cerrada», así que la función del estado de oferta recibe también el tipo.
 - Centralizar las traducciones en un único módulo del frontend (por ejemplo `core/i18n/labels.ts`) con una función por enumeración, y reemplazar los `statusLabel` locales de las pantallas de postulaciones por ese módulo, para que no haya dos formas de hacerlo.
 - Un valor desconocido (un enum nuevo que el frontend aún no conoce) se muestra tal cual y nunca rompe la pantalla.
 - **No cambia la API.** Los valores siguen viajando como identificadores estables en inglés (el contrato exige que los estados y tipos cerrados sean texto estable y que el frontend decida por `code` y por valor); solo cambia lo que ve la persona.
@@ -23,7 +24,7 @@ La plataforma está en español, pero varias pantallas muestran valores de domin
 
 ### Modified Capabilities
 
-Ninguna.
+- `job-offers`: el requisito «Cierre de oferta desde la interfaz» fija hoy que el estado `CLOSED` se muestra como «Vacante cerrada»; pasa a distinguir el tipo (`JOB` «Vacante cerrada», `SERVICE` «Cerrada»).
 
 ## Impact
 
@@ -38,13 +39,13 @@ Ninguna.
 
 ### Código
 
-- **Frontend:** nuevo `core/i18n/labels.ts` con sus specs; `admin-users-page`, `admin-reports-page`, `publish-offer-page` y las dos pantallas de postulaciones (`my-applications`, `employer-applications`) pasan a usarlo.
+- **Frontend:** nuevo `core/i18n/labels.ts` con sus specs; `admin-users-page`, `admin-reports-page`, `publish-offer-page` y las dos pantallas de postulaciones (`my-applications`, `employer-applications`) pasan a usarlo. También la sección «Mis ofertas» del dashboard (`features/home/home-labels.ts`, que hoy repite `offerStatusLabel`) y, si `add-my-offers-page` ya está archivado, su módulo `core/offers/offer-labels.ts`, que se mueve a `core/i18n/labels.ts` en lugar de convivir con él.
 - **Backend:** ninguno.
 
 ## Decisiones pendientes
 
 - **Alcance de la primera entrega.** Mínimo pedido: roles y estado de cuenta en `/admin/users`. Propuesto: incluir también reportes y el estado de oferta propia, porque tienen el mismo problema. Falta confirmarlo.
-- **Textos exactos** de cada traducción (por ejemplo «Empresa» o «Empleador» para `EMPLOYER`; «No seleccionada» ya existe para postulaciones y se conserva).
+- **Textos exactos** de cada traducción (por ejemplo «Empresa» o «Empleador» para `EMPLOYER`; «No seleccionada» ya existe para postulaciones y se conserva). Decidido: `CLOSED` se distingue por tipo de oferta («Vacante cerrada» en `JOB`, «Cerrada» en `SERVICE`).
 - **Roles múltiples:** cómo mostrar una cuenta con varios roles (lista separada por coma, o solo el de mayor jerarquía). `USER` va siempre; conviene decidir si se oculta cuando hay otro rol.
 - **Formato de fechas y otros textos** en inglés que pudieran aparecer en administración: se revisan al diseñar, no se asumen aquí.
 - **Orden:** sin dependencias duras. Conviene después de `add-admin-company-verification-ui`, que ya toca las cabeceras administrativas, y antes de cualquier pantalla nueva que muestre estados.
