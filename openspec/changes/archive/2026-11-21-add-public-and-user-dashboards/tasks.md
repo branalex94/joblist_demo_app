@@ -24,7 +24,7 @@
 ## 4. Documentación y verificación final
 
 - [x] 4.1 Actualizar `docs/orden-de-implementacion.md` (marcar el #9 como implementado y archivado, cerrar el hito A, retirar la nota de `DEFAULT_DESTINATION` pendiente y la decisión pendiente del #9) y `docs/TODO.md` (cerrar las dos dudas de `add-public-and-user-dashboards`; la versión pública de métricas sigue en `add-admin-metrics`); verificar releyendo ambos archivos.
-- [ ] 4.2 Ejecutar `ng test`, `ng build` (desarrollo y producción) y `npm run format:check` sin pruebas omitidas ni archivos sin formatear, la suite del backend sin cambios, y comprobar que no se modificó ningún controlador; recorrer en el navegador `/` sin sesión (buscar, elegir categoría, llamados) y con sesión (cada sección, un fallo simulado de avisos), la cabecera en cada pantalla del layout a escritorio y a 600 px o menos, el cierre de sesión, el inicio de sesión sin ruta de origen y `/design-guide` en desarrollo y en producción.
+- [x] 4.2 Ejecutar `ng test`, `ng build` (desarrollo y producción) y `npm run format:check` sin pruebas omitidas ni archivos sin formatear, la suite del backend sin cambios, y comprobar que no se modificó ningún controlador; recorrer en el navegador `/` sin sesión (buscar, elegir categoría, llamados) y con sesión (cada sección, un fallo simulado de avisos), la cabecera en cada pantalla del layout a escritorio y a 600 px o menos, el cierre de sesión, el inicio de sesión sin ruta de origen y `/design-guide` en desarrollo y en producción.
 
 ## Workflow follow-up
 

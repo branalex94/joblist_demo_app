@@ -210,26 +210,30 @@ El inicio de sesión SHALL mostrar el mensaje de éxito de la recuperación cuan
 - **THEN** la interfaz no muestra ese mensaje
 
 ### Requirement: Destino por defecto de la interfaz
-La interfaz SHALL usar la lista pública de ofertas laborales (`/offers`) como destino por defecto: tras un inicio de sesión sin ruta de origen, y cuando redirige a una persona fuera de una pantalla que no puede usar. La ruta raíz NO SHALL ser un destino por defecto mientras no sea un landing real.
+La interfaz SHALL usar la página de inicio (`/`) como destino por defecto: tras un inicio de sesión sin ruta de origen, y cuando redirige a una persona fuera de una pantalla que no puede usar.
 
 #### Scenario: Inicio de sesión sin ruta de origen
 - **WHEN** la persona inicia sesión sin haber sido enviada desde una ruta protegida
-- **THEN** la interfaz la lleva a `/offers`
+- **THEN** la interfaz la lleva a `/`
 
 #### Scenario: Inicio de sesión con ruta de origen
 - **WHEN** la persona fue enviada al inicio de sesión desde una ruta protegida
 - **THEN** la interfaz la devuelve a esa ruta tras iniciar sesión
 
+#### Scenario: Persona con sesión en una pantalla de invitados
+- **WHEN** una persona con sesión abre el inicio de sesión, el registro o la recuperación de contraseña
+- **THEN** la interfaz la redirige a `/`
+
 #### Scenario: Persona sin permiso de administración
 - **WHEN** una persona sin rol administrativo, o cuya sesión no puede verificarse, abre una ruta de administración
-- **THEN** la interfaz la redirige a `/offers`
+- **THEN** la interfaz la redirige a `/`
 
 #### Scenario: Ruta inexistente
 - **WHEN** una persona abre una ruta que no existe
-- **THEN** la interfaz la redirige a `/offers`
+- **THEN** la interfaz la redirige a `/`
 
 ### Requirement: Cierre de sesión en la interfaz
-La interfaz SHALL ofrecer la acción "Cerrar sesión" a toda persona autenticada, y NO SHALL mostrarla a quien no tiene sesión. Al ejecutarla, la interfaz SHALL solicitar la revocación de la credencial renovable, eliminar la sesión local y llevar a la persona a la pantalla por defecto (`/offers`), aunque la revocación falle.
+La interfaz SHALL ofrecer la acción "Cerrar sesión" a toda persona autenticada, en la cabecera de navegación global y en la cabecera de las pantallas administrativas, y NO SHALL mostrarla a quien no tiene sesión. Al ejecutarla, la interfaz SHALL solicitar la revocación de la credencial renovable, eliminar la sesión local y llevar a la persona a la pantalla por defecto (`/`), aunque la revocación falle.
 
 #### Scenario: Acción visible con sesión
 - **WHEN** una persona autenticada abre una pantalla que ofrece la acción
@@ -241,11 +245,11 @@ La interfaz SHALL ofrecer la acción "Cerrar sesión" a toda persona autenticada
 
 #### Scenario: Cierre exitoso
 - **WHEN** la persona activa "Cerrar sesión" y el servidor revoca la credencial
-- **THEN** la interfaz elimina la sesión local y la lleva a `/offers`
+- **THEN** la interfaz elimina la sesión local y la lleva a `/`, donde ve el dashboard público
 
 #### Scenario: Falla la revocación
 - **WHEN** la persona activa "Cerrar sesión" y el servidor no responde o devuelve un error
-- **THEN** la interfaz elimina igualmente la sesión local y la lleva a `/offers`
+- **THEN** la interfaz elimina igualmente la sesión local y la lleva a `/`
 
 #### Scenario: Cierre en curso
 - **WHEN** la persona activa "Cerrar sesión" mientras ya hay un cierre en curso
@@ -433,18 +437,18 @@ Cada página administrativa SHALL incluir en su encabezado un enlace «Verificac
 - **THEN** el encabezado muestra el enlace «Verificación de empresas» y al activarlo la interfaz abre `/admin/company-verifications`
 
 ### Requirement: Acceso a la sección administrativa desde la interfaz
-La interfaz SHALL mostrar el enlace «Moderación», que lleva a `/admin/offers`, en la cabecera de `/offers` y de `/account` solo a una persona con sesión cuyos roles, leídos de `GET /api/me`, incluyan `ADMIN` o `MODERATOR`. La interfaz NO SHALL mostrarlo en ningún otro caso. El control de acceso a las rutas administrativas SHALL seguir a cargo del servidor y de la protección de rutas.
+La interfaz SHALL mostrar el enlace «Moderación», que lleva a `/admin/offers`, en la cabecera de navegación global solo a una persona con sesión cuyos roles, leídos de `GET /api/me`, incluyan `ADMIN` o `MODERATOR`. La interfaz NO SHALL mostrarlo en ningún otro caso. El control de acceso a las rutas administrativas SHALL seguir a cargo del servidor y de la protección de rutas.
 
 #### Scenario: Enlace para administrador o moderador
-- **WHEN** una persona con rol `ADMIN` o `MODERATOR` abre `/offers` o `/account`
+- **WHEN** una persona con rol `ADMIN` o `MODERATOR` abre una pantalla con la cabecera de navegación global
 - **THEN** la cabecera muestra «Moderación» y al activarlo la interfaz abre `/admin/offers`
 
 #### Scenario: Sin enlace para otros roles
-- **WHEN** una persona cuyos roles no incluyen `ADMIN` ni `MODERATOR` (por ejemplo `USER` o `EMPLOYER`) abre `/offers` o `/account`
+- **WHEN** una persona cuyos roles no incluyen `ADMIN` ni `MODERATOR` (por ejemplo `USER` o `EMPLOYER`) abre una pantalla con la cabecera de navegación global
 - **THEN** la cabecera no muestra «Moderación»
 
 #### Scenario: Sin enlace sin sesión
-- **WHEN** una persona sin sesión abre `/offers`
+- **WHEN** una persona sin sesión abre una pantalla con la cabecera de navegación global
 - **THEN** la cabecera no muestra «Moderación» y la interfaz no consulta `GET /api/me`
 
 #### Scenario: Falla la consulta del perfil
@@ -453,7 +457,7 @@ La interfaz SHALL mostrar el enlace «Moderación», que lleva a `/admin/offers`
 
 #### Scenario: Cabecera administrativa sin cambios en el destino del login
 - **WHEN** una persona con rol administrativo inicia sesión
-- **THEN** la interfaz la lleva a `/offers`, desde donde puede entrar a la sección con «Moderación»
+- **THEN** la interfaz la lleva a `/`, desde donde puede entrar a la sección con «Moderación»
 
 ### Requirement: Identificador tributario con dígito de verificación
 La solicitud de verificación de empresa SHALL identificar a la empresa con un NIT o un RUT, que se aceptan por igual, en dos campos separados: `taxId`, el número sin dígito de verificación, y `checkDigit`, el dígito de verificación. `taxId` SHALL contener solo dígitos, de 5 a 15. `checkDigit` SHALL ser un único dígito. El servidor NO SHALL aceptar puntos, guiones ni espacios dentro de `taxId`. Toda ruta que devuelve la solicitud SHALL incluir `taxId` y `checkDigit` con la misma forma.
