@@ -102,6 +102,12 @@ rules:
       void ni ResponseEntity sin ApiResponse. Si el change modifica el contrato, actualiza el spec api-contract y el
       bloque de contrato de este archivo.
     - >-
+      Estados de carga y errores en el frontend (docs/frontend_conventions.md, puntos 12 y 13): toda tarea que agregue
+      o modifique una llamada a la API apaga su indicador de carga o envío con finalize() y lo verifica con una prueba
+      que simula un error y comprueba que la acción vuelve a quedar disponible. Toda tarea que agregue o modifique un
+      formulario muestra los errores de campo debajo del campo (validaciones propias, details de un 400 y los code
+      que corresponden a un campo) y el error general junto al botón de envío, y lo verifica en el spec del componente.
+    - >-
       Formato de HTML, CSS y SCSS: todo archivo .html, .css o .scss de frontend/src debe quedar formateado con
       Prettier (frontend/.prettierrc.json) de modo que un humano lo revise fácilmente: un elemento o atributo por
       línea, reglas CSS expandidas, sin minificar ni dejar el archivo en una sola línea. Cada sección de tareas que
@@ -116,6 +122,12 @@ operations:
         design y specs) y los vigentes del proyecto; el código nuevo y el modificado deben cumplirlos. Si la
         implementación exige apartarse de uno, detenerse y actualizar el design o el spec del change antes de
         continuar, en lugar de desviarse en silencio.
+      - >-
+        Frontend: al escribir o tocar una llamada a la API, apagar su indicador de carga o envío con finalize(), nunca
+        solo en complete (un error no emite complete y la pantalla queda bloqueada). Al escribir o tocar un formulario,
+        mostrar los errores de campo debajo del campo y el error general junto al botón de envío, no solo arriba de la
+        pantalla. Si el código que se toca sigue el patrón anterior, corregirlo en el mismo change (docs/frontend_conventions.md,
+        puntos 12 y 13).
       - Al completar una sección numerada de tasks.md, agrupar el código, las pruebas y la documentación relacionados en un commit.
       - Usar mensajes de commit breves que indiquen el número de sección y el cambio realizado.
       - >-

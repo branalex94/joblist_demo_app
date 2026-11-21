@@ -15,4 +15,18 @@ Antes de implementar cualquier funcionalidad:
 
 11. En cada operación asíncrona, muestra un estado de carga o skeleton con texto contextual; deshabilita los campos y acciones afectados mientras la solicitud está en curso, conserva el contenido existente durante recargas cuando sea posible y presenta errores sin dejar la pantalla bloqueada. Expón el estado con `aria-busy` y `role="status"` cuando corresponda.
 
+12. Todo indicador de carga o envío (`loading`, `saving`, `submitting`, etc.) se apaga con el operador `finalize()` de RxJS, que corre tanto si la solicitud termina con éxito como si falla. No lo apagues solo en `complete`: un observable que falla emite `error` y nunca `complete`, así que el indicador quedaría encendido y la pantalla bloqueada (por ejemplo, un botón «Guardando…» deshabilitado para siempre). Cada indicador tiene una prueba que simula una respuesta de error y comprueba que la acción vuelve a quedar disponible.
+
+    ```ts
+    this.saving.set(true);
+    this.api.update(id, payload)
+      .pipe(finalize(() => this.saving.set(false)))
+      .subscribe({ next: (offer) => { … }, error: (failure: unknown) => { … } });
+    ```
+
+13. Los errores de un formulario se muestran donde la persona está mirando, nunca solo en la parte superior de la pantalla:
+    - **Error de un campo:** se muestra debajo de ese campo. Incluye las validaciones del propio formulario (también las que comparan campos, como un rango mínimo y máximo, que se validan antes de enviar), los `details` de un 400 de validación (`ApiFailure.fieldMessage(field)`) y los `code` del backend que corresponden a un campo concreto (por ejemplo `SALARY_RANGE_INVALID` junto a los campos de salario).
+    - **Error general** (red, permisos, conflicto o cualquier `code` que no corresponda a un campo): se muestra junto al botón de envío, inmediatamente encima de él.
+    - Los mensajes de error usan `role="alert"` y el de éxito del envío se muestra en el mismo lugar que el error general.
+
 Prioridad: mantener la consistencia y la mantenibilidad del proyecto por encima de minimizar la cantidad de archivos o escribir la menor cantidad de código posible.
