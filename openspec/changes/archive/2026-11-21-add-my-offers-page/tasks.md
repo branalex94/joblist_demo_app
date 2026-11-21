@@ -19,7 +19,7 @@
 ## 4. Documentación y verificación final
 
 - [x] 4.1 Registrar `add-my-offers-page` en `docs/orden-de-implementacion.md` (Ola 2, hito A, después de `fix-offer-form-error-handling`, con dependencia dura de `add-public-and-user-dashboards` archivado) y anotar en las filas de `add-moderation-notices-ui`, `add-appeal-ui` y `add-offer-lifecycle-expiration` que su «mis ofertas» es `/my-offers`; actualizar las menciones de «mis ofertas» en `publish-offer-page` de los proposals de esos tres changes; verificar releyendo los documentos.
-- [ ] 4.2 Ejecutar `ng test` y `ng build` (desarrollo y producción) sin pruebas omitidas, `npm run format:check` sin archivos pendientes y la suite del backend sin cambios, y comprobar que no se modificó ningún controlador; recorrer en el navegador `/my-offers` con Dev Completo (lista, filtro, editar, postulaciones, cerrar y cancelar), con Dev Vacío (estado vacío), la cabecera en escritorio y a 600 px o menos, y `/publish-offer` sin la lista y con el enlace tras guardar.
+- [x] 4.2 Ejecutar `ng test` y `ng build` (desarrollo y producción) sin pruebas omitidas, `npm run format:check` sin archivos pendientes y la suite del backend sin cambios, y comprobar que no se modificó ningún controlador; recorrer en el navegador `/my-offers` con Dev Completo (lista, filtro, editar, postulaciones, cerrar y cancelar), con Dev Vacío (estado vacío), la cabecera en escritorio y a 600 px o menos, y `/publish-offer` sin la lista y con el enlace tras guardar.
 
 ## Workflow follow-up
 

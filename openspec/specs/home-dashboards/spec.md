@@ -56,7 +56,7 @@ El dashboard de usuario SHALL mostrar, cada una en su propia sección: las ofert
 
 #### Scenario: Mis ofertas
 - **WHEN** la persona tiene ofertas
-- **THEN** la sección lista las cinco más recientes con su título y estado, el total de ofertas y un enlace a `/publish-offer` para verlas todas
+- **THEN** la sección lista las cinco más recientes con su título y estado, el total de ofertas y un enlace a `/my-offers` para verlas todas
 
 #### Scenario: Mis postulaciones
 - **WHEN** la persona tiene postulaciones
@@ -95,7 +95,7 @@ El dashboard de usuario SHALL mostrar, cada una en su propia sección: las ofert
 - **THEN** cada sección muestra su propio estado de carga con texto contextual y se rellena cuando llegan sus datos, sin esperar a las demás
 
 ### Requirement: Navegación global
-La interfaz SHALL envolver las pantallas de la persona usuaria (`/`, `/offers`, `/offers/{id}`, `/publish-offer`, `/offers/edit/{id}`, `/offers/{id}/applications`, `/my-applications`, `/workers`, `/job-profile`, `/account` y `/company-verification`) en un layout con una cabecera común, y esas pantallas NO SHALL repetir su propia cabecera. Las pantallas de autenticación y las administrativas conservan la suya.
+La interfaz SHALL envolver las pantallas de la persona usuaria (`/`, `/offers`, `/offers/{id}`, `/publish-offer`, `/offers/edit/{id}`, `/my-offers`, `/offers/{id}/applications`, `/my-applications`, `/workers`, `/job-profile`, `/account` y `/company-verification`) en un layout con una cabecera común, y esas pantallas NO SHALL repetir su propia cabecera. Las pantallas de autenticación y las administrativas conservan la suya.
 
 #### Scenario: Cabecera sin sesión
 - **WHEN** una persona sin sesión abre una pantalla con el layout
@@ -103,7 +103,7 @@ La interfaz SHALL envolver las pantallas de la persona usuaria (`/`, `/offers`, 
 
 #### Scenario: Cabecera con sesión
 - **WHEN** una persona con sesión abre una pantalla con el layout
-- **THEN** la cabecera ofrece la marca, «Oportunidades», «Publicar oferta», «Mis postulaciones», «Mi perfil laboral», «Buscar trabajadores», «Mi cuenta» y «Cerrar sesión»
+- **THEN** la cabecera ofrece la marca, «Oportunidades», «Publicar oferta», «Mis ofertas», «Mis postulaciones», «Mi perfil laboral», «Buscar trabajadores», «Mi cuenta» y «Cerrar sesión»
 
 #### Scenario: Enlace de moderación
 - **WHEN** una persona cuyos roles de `GET /api/me` incluyen `ADMIN` o `MODERATOR` abre una pantalla con el layout
