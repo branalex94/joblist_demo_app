@@ -22,7 +22,7 @@
 ## 5. Documentación y verificación final
 
 - [x] 5.1 Registrar `fix-offer-form-error-handling` en `docs/orden-de-implementacion.md` (Ola 2, hito A, antes de `add-my-offers-page`, sin dependencias duras) y actualizar «Estado actual»; verificar releyendo el documento.
-- [ ] 5.2 Ejecutar `ng test` y `ng build` (desarrollo y producción) sin pruebas omitidas, `npm run format:check` sin archivos pendientes y la suite del backend sin cambios, y comprobar que no se modificó ningún controlador; recorrer en el navegador (con `ng serve` o tras reconstruir el contenedor `frontend`) la edición de una oferta de Dev Completo con un mínimo mayor que el máximo, su corrección y el guardado, un fallo de red simulado al guardar, y el guardado del perfil laboral con un error simulado.
+- [x] 5.2 Ejecutar `ng test` y `ng build` (desarrollo y producción) sin pruebas omitidas, `npm run format:check` sin archivos pendientes y la suite del backend sin cambios, y comprobar que no se modificó ningún controlador; recorrer en el navegador (con `ng serve` o tras reconstruir el contenedor `frontend`) la edición de una oferta de Dev Completo con un mínimo mayor que el máximo, su corrección y el guardado, un fallo de red simulado al guardar, y el guardado del perfil laboral con un error simulado.
 
 ## Workflow follow-up
 
