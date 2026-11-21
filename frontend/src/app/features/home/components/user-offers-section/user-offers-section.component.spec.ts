@@ -47,7 +47,7 @@ describe('UserOffersSectionComponent', () => {
     expect(text(fixture)).toContain('ACTIVE');
     expect(text(fixture)).toContain('Vacante cerrada');
     expect(text(fixture)).toContain('9 ofertas en total');
-    expect((fixture.nativeElement as HTMLElement).querySelector('a')?.getAttribute('href')).toBe('/publish-offer');
+    expect((fixture.nativeElement as HTMLElement).querySelector('a')?.getAttribute('href')).toBe('/my-offers');
   });
 
   it('shows an empty state that invites to publish', () => {
@@ -57,6 +57,7 @@ describe('UserOffersSectionComponent', () => {
 
     expect(text(fixture)).toContain('Aún no has publicado ofertas.');
     expect((fixture.nativeElement as HTMLElement).querySelector('a')?.textContent).toContain('Publicar oferta');
+    expect((fixture.nativeElement as HTMLElement).querySelector('a')?.getAttribute('href')).toBe('/publish-offer');
   });
 
   it('shows its own error without hiding the card', () => {

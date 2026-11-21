@@ -4,7 +4,6 @@ import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { apiError, apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
-import { OwnOffer } from '../../../../core/offers/offers-api.service';
 import { PublishOfferPageComponent } from './publish-offer-page.component';
 
 const API = 'http://localhost:8080/api';
@@ -26,7 +25,6 @@ describe('PublishOfferPageComponent', () => {
     const fixture = TestBed.createComponent(PublishOfferPageComponent);
     fixture.detectChanges();
     controller.expectOne((r) => r.url === `${API}/categories`).flush(apiPage([]));
-    controller.expectOne((r) => r.url === `${API}/offers/mine`).flush(apiPage([]));
     controller.expectOne(`${API}/me`).flush(apiOk({
       id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles,
     }));
@@ -276,7 +274,6 @@ describe('PublishOfferPageComponent', () => {
       const fixture = TestBed.createComponent(PublishOfferPageComponent);
       fixture.detectChanges();
       controller.expectOne((r) => r.url === `${API}/categories`).error(new ProgressEvent('error'));
-      controller.expectOne((r) => r.url === `${API}/offers/mine`).flush(apiPage([]));
       controller.expectOne(`${API}/me`).flush(apiOk({
         id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
       }));
@@ -376,134 +373,46 @@ describe('PublishOfferPageComponent', () => {
     });
   });
 
-  describe('closing an own offer', () => {
-    const OFFER = {
-      id: 7, title: 'Auxiliar de bodega', type: 'JOB', municipality: 'Puerto Asís', status: 'ACTIVE', reviewReason: null,
-    } as OwnOffer;
+  describe('form without the own offers list', () => {
+    it('shows only the form when publishing and does not request the own offers', () => {
+      const fixture = open(['USER', 'EMPLOYER']);
 
-    function openWith(offers: OwnOffer[]) {
-      const fixture = TestBed.createComponent(PublishOfferPageComponent);
+      controller.expectNone((r) => r.url === `${API}/offers/mine`);
+      expect(fixture.nativeElement.textContent).not.toContain('Tus ofertas');
+      expect(fixture.nativeElement.querySelector('.owned')).toBeNull();
+    });
+
+    it('preloads the offer being edited from the own offers', () => {
+      const fixture = createEditing(5);
       fixture.detectChanges();
       controller.expectOne((r) => r.url === `${API}/categories`).flush(apiPage([]));
-      controller.expectOne((r) => r.url === `${API}/offers/mine`).flush(apiPage(offers));
       controller.expectOne(`${API}/me`).flush(apiOk({
-        id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER', 'EMPLOYER'],
+        id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
       }));
-      fixture.detectChanges();
-      return fixture;
-    }
-
-    function button(fixture: ReturnType<typeof openWith>, text: string): HTMLElement | undefined {
-      const buttons: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('app-button'));
-      return buttons.find((item) => item.textContent?.includes(text));
-    }
-
-    function link(fixture: ReturnType<typeof openWith>, text: string): HTMLAnchorElement | undefined {
-      const links: HTMLAnchorElement[] = Array.from(fixture.nativeElement.querySelectorAll('.owned a'));
-      return links.find((item) => item.textContent?.includes(text));
-    }
-
-    it('offers to close an active offer and asks for confirmation before sending anything', () => {
-      const fixture = openWith([OFFER]);
-
-      expect(button(fixture, 'Cerrar oferta (vacante cubierta)')).toBeDefined();
-      expect(fixture.nativeElement.textContent).not.toContain('Confirmar cierre');
-
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
+      controller.expectOne((r) => r.url === `${API}/offers/mine`).flush(apiPage([{
+        id: 5, type: 'SERVICE', categoryId: 7, title: 'Plomería', description: 'Descripción', responsibilities: 'Arreglos',
+        municipality: 'Puerto Asís', salaryMin: null, salaryMax: null, address: null, contactEmail: null,
+        status: 'PENDING_REVIEW', reviewReason: null,
+      }]));
       fixture.detectChanges();
 
-      expect(fixture.nativeElement.textContent).toContain('Las postulaciones abiertas pasarán a «Oferta cerrada»');
-      expect(button(fixture, 'Confirmar cierre')).toBeDefined();
-      expect(button(fixture, 'Cancelar')).toBeDefined();
-      controller.expectNone(`${API}/offers/7/close`);
+      expect(fixture.componentInstance.form.controls.title.value).toBe('Plomería');
+      expect(fixture.nativeElement.textContent).not.toContain('Tus ofertas');
     });
 
-    it('sends nothing and keeps the offer active when the confirmation is cancelled', () => {
-      const fixture = openWith([OFFER]);
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
+    it('offers the "Ver mis ofertas" link in the success message', () => {
+      const fixture = open(['USER']);
+      fixture.componentInstance.form.patchValue({
+        type: 'SERVICE', categoryId: '7', title: 'Plomería', description: 'Descripción', responsibilities: 'Arreglos',
+        municipality: 'Puerto Asís',
+      });
+      fixture.componentInstance.save();
+      controller.expectOne(`${API}/offers`).flush(apiOk({ id: 3, status: 'PENDING_REVIEW' }));
       fixture.detectChanges();
 
-      button(fixture, 'Cancelar')?.click();
-      fixture.detectChanges();
-
-      controller.expectNone(`${API}/offers/7/close`);
-      expect(fixture.nativeElement.textContent).not.toContain('Confirmar cierre');
-      expect(button(fixture, 'Cerrar oferta (vacante cubierta)')).toBeDefined();
-      expect(fixture.componentInstance.ownOffers()[0].status).toBe('ACTIVE');
-    });
-
-    it('closes the offer on confirmation and shows it as "Vacante cerrada" without edit or close actions', () => {
-      const fixture = openWith([OFFER]);
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
-      fixture.detectChanges();
-
-      button(fixture, 'Confirmar cierre')?.click();
-      const request = controller.expectOne(`${API}/offers/7/close`);
-      expect(request.request.method).toBe('POST');
-      request.flush(apiOk({ ...OFFER, status: 'CLOSED' }));
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.querySelector('.owned').textContent).toContain('Vacante cerrada');
-      expect(link(fixture, 'Editar')).toBeUndefined();
-      expect(button(fixture, 'Cerrar oferta (vacante cubierta)')).toBeUndefined();
-      expect(button(fixture, 'Confirmar cierre')).toBeUndefined();
-      expect(link(fixture, 'Postulaciones')).toBeDefined();
-    });
-
-    it('disables the actions and shows a contextual loading state while the offer is being closed', () => {
-      const fixture = openWith([OFFER]);
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
-      fixture.detectChanges();
-
-      button(fixture, 'Confirmar cierre')?.click();
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.textContent).toContain('Cerrando la oferta…');
-      expect(button(fixture, 'Confirmar cierre')?.querySelector('button')?.disabled).toBeTrue();
-      expect(button(fixture, 'Cancelar')?.querySelector('button')?.disabled).toBeTrue();
-      button(fixture, 'Confirmar cierre')?.click();
-      controller.expectOne(`${API}/offers/7/close`).flush(apiOk({ ...OFFER, status: 'CLOSED' }));
-    });
-
-    it('shows the server message and keeps the offer as it was when the close is rejected', () => {
-      const fixture = openWith([OFFER]);
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
-      fixture.detectChanges();
-
-      button(fixture, 'Confirmar cierre')?.click();
-      controller.expectOne(`${API}/offers/7/close`).flush(
-        apiError('OFFER_STATE_INVALID', 'El estado actual de la oferta no permite esta acción.'),
-        { status: 409, statusText: 'Conflict' });
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.textContent).toContain('El estado actual de la oferta no permite esta acción.');
-      expect(fixture.componentInstance.ownOffers()[0].status).toBe('ACTIVE');
-      expect(fixture.componentInstance.closingId()).toBeNull();
-      expect(button(fixture, 'Cerrar oferta (vacante cubierta)')).toBeDefined();
-    });
-
-    it('does not offer to close an offer that is not active', () => {
-      const statuses = ['PENDING_REVIEW', 'INACTIVE', 'REJECTED', 'HIDDEN', 'CLOSED'] as const;
-      const fixture = openWith(statuses.map((status, index) => ({ ...OFFER, id: 20 + index, status })));
-
-      expect(button(fixture, 'Cerrar oferta (vacante cubierta)')).toBeUndefined();
-    });
-
-    it('keeps the applications link and hides the edit link on an offer that is already closed', () => {
-      const fixture = openWith([{ ...OFFER, status: 'CLOSED' }]);
-
-      expect(fixture.nativeElement.querySelector('.owned').textContent).toContain('Vacante cerrada');
-      expect(link(fixture, 'Postulaciones')).toBeDefined();
-      expect(link(fixture, 'Editar')).toBeUndefined();
-    });
-
-    it('keeps the edit link on the offers that can still be edited', () => {
-      const fixture = openWith([OFFER, { ...OFFER, id: 8, status: 'PENDING_REVIEW' }]);
-
-      const edits = Array.from<HTMLAnchorElement>(fixture.nativeElement.querySelectorAll('.owned a'))
-        .filter((item) => item.textContent?.includes('Editar'));
-      expect(edits.length).toBe(2);
+      const link = fixture.nativeElement.querySelector('.success a') as HTMLAnchorElement;
+      expect(link.textContent).toContain('Ver mis ofertas');
+      expect(link.getAttribute('href')).toBe('/my-offers');
     });
   });
-
 });

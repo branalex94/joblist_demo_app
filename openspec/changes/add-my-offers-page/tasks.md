@@ -13,8 +13,8 @@
 
 ## 3. Formulario y navegación
 
-- [ ] 3.1 Retirar de `publish-offer-page` la sección «Tus ofertas», `ownOffers`, `loadOwnOffers()` y sus estilos, conservando la búsqueda con `mine()` para precargar la edición, y agregar al mensaje de éxito el enlace «Ver mis ofertas» a `/my-offers`; formatear con Prettier; verificar con `publish-offer-page.component.spec.ts` (al publicar no se consulta `GET /offers/mine` ni se muestra la lista; en edición se precarga la oferta; el éxito incluye el enlace) y `npm run format:check`.
-- [ ] 3.2 Agregar «Mis ofertas» (`/my-offers`) a la cabecera después de «Publicar oferta» y cambiar el enlace «Ver todas mis ofertas →» de `user-offers-section` a `/my-offers`; formatear con Prettier; verificar con `app-header.component.spec.ts` (el enlace aparece solo con sesión) y `user-offers-section.component.spec.ts` (el enlace apunta a `/my-offers` y el estado vacío sigue en `/publish-offer`).
+- [x] 3.1 Retirar de `publish-offer-page` la sección «Tus ofertas», `ownOffers`, `loadOwnOffers()` y sus estilos, conservando la búsqueda con `mine()` para precargar la edición, y agregar al mensaje de éxito el enlace «Ver mis ofertas» a `/my-offers`; formatear con Prettier; verificar con `publish-offer-page.component.spec.ts` (al publicar no se consulta `GET /offers/mine` ni se muestra la lista; en edición se precarga la oferta; el éxito incluye el enlace) y `npm run format:check`.
+- [x] 3.2 Agregar «Mis ofertas» (`/my-offers`) a la cabecera después de «Publicar oferta» y cambiar el enlace «Ver todas mis ofertas →» de `user-offers-section` a `/my-offers`; formatear con Prettier; verificar con `app-header.component.spec.ts` (el enlace aparece solo con sesión) y `user-offers-section.component.spec.ts` (el enlace apunta a `/my-offers` y el estado vacío sigue en `/publish-offer`).
 
 ## 4. Documentación y verificación final
 

@@ -16,6 +16,7 @@ const GUEST_LINKS: readonly NavLink[] = [
 /** Enlaces de quien tiene sesión; «Moderación» y «Cerrar sesión» los aportan sus propios componentes. */
 const MEMBER_LINKS: readonly NavLink[] = [
   { label: 'Publicar oferta', path: '/publish-offer' },
+  { label: 'Mis ofertas', path: '/my-offers' },
   { label: 'Mis postulaciones', path: '/my-applications' },
   { label: 'Mi perfil laboral', path: '/job-profile' },
   { label: 'Buscar trabajadores', path: '/workers' },

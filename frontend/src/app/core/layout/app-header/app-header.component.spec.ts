@@ -59,10 +59,10 @@ describe('AppHeaderComponent', () => {
     fixture.detectChanges();
 
     expect(links(fixture)).toEqual([
-      'Oportunidades', 'Publicar oferta', 'Mis postulaciones', 'Mi perfil laboral', 'Buscar trabajadores', 'Mi cuenta',
+      'Oportunidades', 'Publicar oferta', 'Mis ofertas', 'Mis postulaciones', 'Mi perfil laboral', 'Buscar trabajadores', 'Mi cuenta',
     ]);
     expect(hrefs(fixture)).toEqual([
-      '/offers', '/publish-offer', '/my-applications', '/job-profile', '/workers', '/account',
+      '/offers', '/publish-offer', '/my-offers', '/my-applications', '/job-profile', '/workers', '/account',
     ]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Cerrar sesión');
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Iniciar sesión');
