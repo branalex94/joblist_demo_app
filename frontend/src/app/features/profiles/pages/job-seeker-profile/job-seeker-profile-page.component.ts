@@ -1,5 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { finalize } from 'rxjs';
 import { ApiHttpService } from '../../../../core/http/api-http.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import {
@@ -52,14 +53,13 @@ export class JobSeekerProfilePageComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.api.get<JobProfile | null>('/profiles/me').subscribe({
+    this.api.get<JobProfile | null>('/profiles/me').pipe(finalize(() => this.loading.set(false))).subscribe({
       next: (profile) => {
         if (!profile) return;
         this.form.patchValue({ ...profile, experienceRange: profile.experienceRange ?? '', skillTypes: profile.skillTypes ?? [] });
         this.legacyProfile.set((profile.skillTypes ?? []).length === 0);
       },
       error: (failure: unknown) => { if (!(failure instanceof ApiFailure && failure.status === 404)) this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible cargar el perfil.'); },
-      complete: () => this.loading.set(false),
     });
   }
 
@@ -74,10 +74,9 @@ export class JobSeekerProfilePageComponent implements OnInit {
     this.saving.set(true);
     const { experienceRange, ...rest } = this.form.getRawValue();
     const body: SaveProfileBody = { ...rest, experienceRange: experienceRange || null };
-    this.api.put<JobProfile, SaveProfileBody>('/profiles/me', body).subscribe({
+    this.api.put<JobProfile, SaveProfileBody>('/profiles/me', body).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => { this.legacyProfile.set(false); this.success.set('Tu perfil laboral se guardó correctamente.'); },
-      error: (failure: unknown) => { this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible guardar el perfil.'); this.saving.set(false); },
-      complete: () => this.saving.set(false),
+      error: (failure: unknown) => { this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible guardar el perfil.'); },
     });
   }
 }

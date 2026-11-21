@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { apiError, apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
 import { OwnOffer } from '../../../../core/offers/offers-api.service';
 import { PublishOfferPageComponent } from './publish-offer-page.component';
@@ -32,6 +32,20 @@ describe('PublishOfferPageComponent', () => {
     }));
     fixture.detectChanges();
     return fixture;
+  }
+
+  /** Crea la pantalla en modo edición (`/offers/edit/:id`), reconfigurando el módulo con esa ruta. */
+  function createEditing(id: number) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [PublishOfferPageComponent],
+      providers: [
+        provideRouter([]), provideHttpClient(withInterceptors([apiErrorInterceptor])), provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ id: String(id) }) } } },
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+    return TestBed.createComponent(PublishOfferPageComponent);
   }
 
   it('offers only the service type and the company verification link to an account without the employer role', () => {
@@ -102,6 +116,66 @@ describe('PublishOfferPageComponent', () => {
     page.form.patchValue({ type: 'JOB', contactEmail: 'sin-arroba' });
     expect(page.form.controls.contactEmail.invalid).toBeTrue();
   });
+  describe('request indicators', () => {
+    const VALID = {
+      type: 'SERVICE' as const, categoryId: '7', title: 'Plomería', description: 'Descripción', responsibilities: 'Arreglos',
+      municipality: 'Puerto Asís',
+    };
+    const submitButton = (fixture: ReturnType<typeof open>) =>
+      fixture.nativeElement.querySelector('form app-button button') as HTMLButtonElement;
+
+    it('enables the submit button again after a failed save so the offer can be sent again', () => {
+      const fixture = open(['USER']);
+      const page = fixture.componentInstance;
+      page.form.patchValue(VALID);
+      fixture.detectChanges();
+
+      page.save();
+      fixture.detectChanges();
+      expect(submitButton(fixture).textContent).toContain('Guardando…');
+      expect(submitButton(fixture).disabled).toBeTrue();
+
+      controller.expectOne(`${API}/offers`).error(new ProgressEvent('error'));
+      fixture.detectChanges();
+
+      expect(page.saving()).toBeFalse();
+      expect(submitButton(fixture).textContent).toContain('Enviar a revisión');
+      expect(submitButton(fixture).disabled).toBeFalse();
+
+      page.save();
+      controller.expectOne(`${API}/offers`).flush(apiOk({ ...VALID, id: 3, status: 'PENDING_REVIEW' }));
+    });
+
+    it('turns off the categories indicator when the categories fail to load', () => {
+      const fixture = TestBed.createComponent(PublishOfferPageComponent);
+      fixture.detectChanges();
+      controller.expectOne((r) => r.url === `${API}/categories`).error(new ProgressEvent('error'));
+      controller.expectOne((r) => r.url === `${API}/offers/mine`).flush(apiPage([]));
+      controller.expectOne(`${API}/me`).flush(apiOk({
+        id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
+      }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.categoriesLoading()).toBeFalse();
+    });
+
+    it('stops showing "Cargando formulario…" when the offer being edited fails to load', () => {
+      const fixture = createEditing(5);
+      fixture.detectChanges();
+      controller.expectOne((r) => r.url === `${API}/categories`).flush(apiPage([]));
+      controller.expectOne(`${API}/me`).flush(apiOk({
+        id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
+      }));
+      expect(fixture.nativeElement.textContent).toContain('Cargando formulario…');
+
+      controller.expectOne((r) => r.url === `${API}/offers/mine`).error(new ProgressEvent('error'));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.loading()).toBeFalse();
+      expect(fixture.nativeElement.textContent).not.toContain('Cargando formulario…');
+    });
+  });
+
   describe('closing an own offer', () => {
     const OFFER = {
       id: 7, title: 'Auxiliar de bodega', type: 'JOB', municipality: 'Puerto Asís', status: 'ACTIVE', reviewReason: null,

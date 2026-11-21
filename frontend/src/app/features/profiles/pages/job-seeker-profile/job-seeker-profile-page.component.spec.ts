@@ -142,6 +142,30 @@ describe('JobSeekerProfilePageComponent', () => {
     expect(component.form.controls.skillTypes.invalid).toBe(true);
   });
 
+  it('stops loading and enables the form when the profile fails to load', () => {
+    const fixture = TestBed.createComponent(JobSeekerProfilePageComponent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Cargando perfil laboral…');
+
+    controller.expectOne((r) => url(r) && r.method === 'GET').error(new ProgressEvent('error'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(root.textContent).not.toContain('Cargando perfil laboral…');
+    expect(root.textContent).toContain('No fue posible cargar el perfil.');
+    expect((root.querySelector('textarea') as HTMLTextAreaElement).disabled).toBe(false);
+  });
+
+  it('leaves the form empty, enabled and without an error when there is no profile yet', () => {
+    const { component, root } = open(null);
+
+    expect(component.loading()).toBe(false);
+    expect(component.error()).toBeNull();
+    expect((root.querySelector('textarea') as HTMLTextAreaElement).value).toBe('');
+    expect((root.querySelector('textarea') as HTMLTextAreaElement).disabled).toBe(false);
+  });
+
   it('shows the error of a failed save without staying blocked', () => {
     const { fixture, component } = open(SAVED);
 

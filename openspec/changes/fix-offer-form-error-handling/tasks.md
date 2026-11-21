@@ -2,8 +2,8 @@
 
 ## 1. Indicadores con finalize()
 
-- [ ] 1.1 En `publish-offer-page.component.ts`, apagar `categoriesLoading`, `saving` y `loading` con `finalize()` en las suscripciones de categorías, guardado y carga de la oferta que se edita, quitando los `set(false)` de `complete` y `error`; verificar con `publish-offer-page.component.spec.ts` (tras un error del guardado el botón vuelve a «Enviar a revisión» y se habilita; tras un error al cargar la oferta en edición desaparece «Cargando formulario…»; tras un error de categorías se apaga su indicador).
-- [ ] 1.2 En `job-seeker-profile-page.component.ts`, apagar `loading` y `saving` con `finalize()` en la carga y el guardado; verificar con `job-seeker-profile-page.component.spec.ts` (tras un error de `GET /profiles/me` desaparece el estado de carga y los campos y el botón dejan de estar deshabilitados por la carga; sin perfil el formulario queda vacío y habilitado; tras un error del guardado el botón vuelve a habilitarse).
+- [x] 1.1 En `publish-offer-page.component.ts`, apagar `categoriesLoading`, `saving` y `loading` con `finalize()` en las suscripciones de categorías, guardado y carga de la oferta que se edita, quitando los `set(false)` de `complete` y `error`; verificar con `publish-offer-page.component.spec.ts` (tras un error del guardado el botón vuelve a «Enviar a revisión» y se habilita; tras un error al cargar la oferta en edición desaparece «Cargando formulario…»; tras un error de categorías se apaga su indicador).
+- [x] 1.2 En `job-seeker-profile-page.component.ts`, apagar `loading` y `saving` con `finalize()` en la carga y el guardado; verificar con `job-seeker-profile-page.component.spec.ts` (tras un error de `GET /profiles/me` desaparece el estado de carga y los campos y el botón dejan de estar deshabilitados por la carga; sin perfil el formulario queda vacío y habilitado; tras un error del guardado el botón vuelve a habilitarse).
 
 ## 2. Rango salarial
 

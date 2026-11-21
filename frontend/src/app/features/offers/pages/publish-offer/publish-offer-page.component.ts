@@ -1,6 +1,7 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
 import { OffersApiService, OfferCategory, OfferRequest, OwnOffer, OfferType } from '../../../../core/offers/offers-api.service';
 import { AccountApiService } from '../../../../core/auth/account-api.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
@@ -33,13 +34,9 @@ export class PublishOfferPageComponent implements OnInit {
 
   ngOnInit(): void {
     this.account.getProfile().subscribe({ next: (profile) => { const employer = profile.roles.includes('EMPLOYER'); this.canPublishJobs.set(employer); if (employer && !this.editing()) this.form.patchValue({ type: 'JOB' }); } });
-    this.api.categories().subscribe({
+    this.api.categories().pipe(finalize(() => this.categoriesLoading.set(false))).subscribe({
       next: (items) => this.categories.set(items),
-      error: (failure: unknown) => {
-        this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudieron cargar las categorías.');
-        this.categoriesLoading.set(false);
-      },
-      complete: () => this.categoriesLoading.set(false),
+      error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudieron cargar las categorías.'),
     });
     const id = Number(this.route.snapshot.paramMap.get('id'));
     this.editId = Number.isInteger(id) && id > 0 ? id : null;
@@ -53,7 +50,7 @@ export class PublishOfferPageComponent implements OnInit {
     const raw = this.form.getRawValue();
     const payload: OfferRequest = { ...raw, categoryId: Number(raw.categoryId), salaryMin: raw.salaryMin === '' ? null : Number(raw.salaryMin), salaryMax: raw.salaryMax === '' ? null : Number(raw.salaryMax), address: raw.address.trim() || null, contactEmail: raw.type === 'JOB' ? raw.contactEmail.trim() || null : null };
     const request = this.editId === null ? this.api.create(payload) : this.api.update(this.editId, payload);
-    request.subscribe({ next: (offer) => { this.success.set(`La oferta quedó en estado ${this.statusLabel(offer)}.`); this.ownOffers.update((items) => [offer, ...items.filter((item) => item.id !== offer.id)]); if (this.editId === null) this.form.reset({ type: this.canPublishJobs() ? 'JOB' : 'SERVICE', categoryId: '', title: '', description: '', responsibilities: '', municipality: '', salaryMin: '', salaryMax: '', address: '', contactEmail: '' }); }, error: (failure: unknown) => { if (failure instanceof ApiFailure && failure.code === 'VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB') this.companyRequired.set(true); this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible guardar la oferta.'); }, complete: () => this.saving.set(false) });
+    request.pipe(finalize(() => this.saving.set(false))).subscribe({ next: (offer) => { this.success.set(`La oferta quedó en estado ${this.statusLabel(offer)}.`); this.ownOffers.update((items) => [offer, ...items.filter((item) => item.id !== offer.id)]); if (this.editId === null) this.form.reset({ type: this.canPublishJobs() ? 'JOB' : 'SERVICE', categoryId: '', title: '', description: '', responsibilities: '', municipality: '', salaryMin: '', salaryMax: '', address: '', contactEmail: '' }); }, error: (failure: unknown) => { if (failure instanceof ApiFailure && failure.code === 'VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB') this.companyRequired.set(true); this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible guardar la oferta.'); } });
   }
   /** Solo se rotula `CLOSED`; el resto de estados se traducirá en `localize-domain-labels`. */
   offerStatusLabel(status: OwnOffer['status']): string { return status === 'CLOSED' ? 'Vacante cerrada' : status; }
@@ -72,7 +69,7 @@ export class PublishOfferPageComponent implements OnInit {
     this.api.mine().subscribe({ next: (offers) => this.ownOffers.set(offers), error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudieron cargar tus ofertas.') });
   }
   private loadOffer(id: number): void {
-    this.api.mine().subscribe({ next: (offers) => { const offer = offers.find((item) => item.id === id); if (!offer) { this.error.set('No se encontró una oferta propia con ese identificador.'); return; } this.editingJob.set(offer.type === 'JOB'); this.form.patchValue({ type: offer.type, categoryId: String(offer.categoryId), title: offer.title, description: offer.description, responsibilities: offer.responsibilities, municipality: offer.municipality, salaryMin: offer.salaryMin === null ? '' : String(offer.salaryMin), salaryMax: offer.salaryMax === null ? '' : String(offer.salaryMax), address: offer.address ?? '', contactEmail: offer.contactEmail ?? '' }); }, error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudo cargar la oferta.'), complete: () => this.loading.set(false) });
+    this.api.mine().pipe(finalize(() => this.loading.set(false))).subscribe({ next: (offers) => { const offer = offers.find((item) => item.id === id); if (!offer) { this.error.set('No se encontró una oferta propia con ese identificador.'); return; } this.editingJob.set(offer.type === 'JOB'); this.form.patchValue({ type: offer.type, categoryId: String(offer.categoryId), title: offer.title, description: offer.description, responsibilities: offer.responsibilities, municipality: offer.municipality, salaryMin: offer.salaryMin === null ? '' : String(offer.salaryMin), salaryMax: offer.salaryMax === null ? '' : String(offer.salaryMax), address: offer.address ?? '', contactEmail: offer.contactEmail ?? '' }); }, error: (failure: unknown) => this.error.set(failure instanceof ApiFailure ? failure.message : 'No se pudo cargar la oferta.') });
   }
   private statusLabel(offer: OwnOffer): string { return offer.status === 'PENDING_REVIEW' ? 'pendiente de revisión' : offer.status.toLowerCase(); }
 }
