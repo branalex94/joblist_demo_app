@@ -7,11 +7,8 @@
   @if (loading()) {
     <app-loading-state message="Cargando perfil laboral…" />
   }
-  @if (error()) {
-    <app-error-state [message]="error()!" />
-  }
-  @if (success()) {
-    <p class="success">{{ success() }}</p>
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" />
   }
   <app-card
     ><form
@@ -25,21 +22,42 @@
           formControlName="skills"
           placeholder="Ej. ventas, Excel, atención al cliente"
           [disabled]="loading() || saving()"
-        ></textarea></label
+        ></textarea>
+        @if (fieldError('skills'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }</label
       ><label
         >Experiencia<textarea
           rows="4"
           formControlName="experience"
           placeholder="Cuéntanos sobre tu experiencia laboral"
           [disabled]="loading() || saving()"
-        ></textarea></label
+        ></textarea>
+        @if (fieldError('experience'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }</label
       ><label
         >Acerca de ti<textarea
           rows="3"
           formControlName="bio"
           placeholder="Una breve presentación"
           [disabled]="loading() || saving()"
-        ></textarea></label
+        ></textarea>
+        @if (fieldError('bio'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }</label
       ><label
         >Años de experiencia (opcional)<select
           formControlName="experienceRange"
@@ -49,8 +67,15 @@
           @for (option of rangeOptions; track option.value) {
             <option [value]="option.value">{{ option.label }}</option>
           }
-        </select></label
-      >
+        </select>
+        @if (fieldError('experienceRange'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }
+      </label>
       @if (legacyProfile()) {
         <p
           class="notice"
@@ -84,6 +109,13 @@
             combina con otro.
           }
         </p>
+        @if (fieldError('skillTypes'); as message) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ message }}</span
+          >
+        }
       </div>
       <label class="check"
         ><input
@@ -99,6 +131,19 @@
         /><span>Permitir que empresas autenticadas encuentren mi perfil</span></label
       >
       <p class="hint">La búsqueda de perfiles no muestra teléfono, documento ni dirección.</p>
+      <div class="submit-feedback">
+        @if (formError()) {
+          <app-error-state [message]="formError()!" />
+        }
+        @if (success()) {
+          <p
+            class="success"
+            role="status"
+          >
+            {{ success() }}
+          </p>
+        }
+      </div>
       <app-button
         type="submit"
         [disabled]="loading() || form.invalid || saving()"

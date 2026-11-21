@@ -80,6 +80,17 @@ select {
 .skill-types .hint {
   margin: 0;
 }
+.field-error {
+  color: var(--color-danger);
+  font-size: 0.77rem;
+}
+.submit-feedback {
+  display: grid;
+  gap: 8px;
+}
+.submit-feedback:empty {
+  display: none;
+}
 .hint.invalid {
   color: var(--color-danger);
   font-weight: 700;

@@ -17,7 +17,7 @@
 
 ## 4. Ubicación de errores en el perfil laboral
 
-- [ ] 4.1 En `job-seeker-profile-page`, separar `loadError` (arriba) de `formError` y `fieldErrors` (guardado) con el mismo mapeo de `details` que la tarea 3.1, limpiando al reenviar y al cambiar el campo; mostrar bajo `skills`, `experience`, `bio` y `skillTypes` su mensaje de validación propia o del servidor, y encima del botón `formError` y el éxito; copiar la regla `.field-error`; formatear con Prettier; verificar con `job-seeker-profile-page.component.spec.ts` (un `400 VALIDATION_FAILED` con `details` de `skills` bajo ese campo; un error general y el éxito inmediatamente antes del botón; un campo tocado y vacío muestra su mensaje; la edición del campo limpia su error del servidor) y `npm run format:check`.
+- [x] 4.1 En `job-seeker-profile-page`, separar `loadError` (arriba) de `formError` y `fieldErrors` (guardado) con el mismo mapeo de `details` que la tarea 3.1, limpiando al reenviar y al cambiar el campo; mostrar bajo `skills`, `experience`, `bio` y `skillTypes` su mensaje de validación propia o del servidor, y encima del botón `formError` y el éxito; copiar la regla `.field-error`; formatear con Prettier; verificar con `job-seeker-profile-page.component.spec.ts` (un `400 VALIDATION_FAILED` con `details` de `skills` bajo ese campo; un error general y el éxito inmediatamente antes del botón; un campo tocado y vacío muestra su mensaje; la edición del campo limpia su error del servidor) y `npm run format:check`.
 
 ## 5. Documentación y verificación final
 

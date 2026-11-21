@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { apiOk } from '../../../../core/http/api-envelope.testing';
+import { apiError, apiOk } from '../../../../core/http/api-envelope.testing';
+import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
 import { JobSeekerProfilePageComponent } from './job-seeker-profile-page.component';
 
 const SAVED = {
@@ -18,7 +19,7 @@ describe('JobSeekerProfilePageComponent', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [JobSeekerProfilePageComponent],
-      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(withInterceptors([apiErrorInterceptor])), provideHttpClientTesting()],
     });
     controller = TestBed.inject(HttpTestingController);
   });
@@ -153,7 +154,8 @@ describe('JobSeekerProfilePageComponent', () => {
 
     expect(fixture.componentInstance.loading()).toBe(false);
     expect(root.textContent).not.toContain('Cargando perfil laboral…');
-    expect(root.textContent).toContain('No fue posible cargar el perfil.');
+    expect(fixture.componentInstance.loadError()).toBeTruthy();
+    expect(root.querySelector('app-error-state')).not.toBeNull();
     expect((root.querySelector('textarea') as HTMLTextAreaElement).disabled).toBe(false);
   });
 
@@ -161,7 +163,7 @@ describe('JobSeekerProfilePageComponent', () => {
     const { component, root } = open(null);
 
     expect(component.loading()).toBe(false);
-    expect(component.error()).toBeNull();
+    expect(component.loadError()).toBeNull();
     expect((root.querySelector('textarea') as HTMLTextAreaElement).value).toBe('');
     expect((root.querySelector('textarea') as HTMLTextAreaElement).disabled).toBe(false);
   });
@@ -174,6 +176,91 @@ describe('JobSeekerProfilePageComponent', () => {
     fixture.detectChanges();
 
     expect(component.saving()).toBe(false);
-    expect(component.error()).toBeTruthy();
+    expect(component.formError()).toBeTruthy();
+  });
+
+  describe('error placement', () => {
+    /** Zona inmediatamente antes del botón de guardado. */
+    const feedback = (root: HTMLElement) => {
+      const zone = root.querySelector('form app-button')?.previousElementSibling as HTMLElement;
+      expect(zone.classList).toContain('submit-feedback');
+      return zone;
+    };
+    const fieldError = (root: HTMLElement, control: string) =>
+      root.querySelector(`[formControlName="${control}"]`)?.closest('label')?.querySelector('.field-error') as HTMLElement | null;
+    const topOfPage = (root: HTMLElement) =>
+      Array.from(root.querySelector('main')!.children).filter((child) => child.tagName !== 'APP-CARD').map((child) => child.textContent).join(' ');
+
+    function failSave(body: object, status: number) {
+      const opened = open(SAVED);
+      opened.component.save();
+      controller.expectOne((r) => url(r) && r.method === 'PUT').flush(body, { status, statusText: 'Error' });
+      opened.fixture.detectChanges();
+      return opened;
+    }
+
+    it('shows the load error at the top of the page', () => {
+      const fixture = TestBed.createComponent(JobSeekerProfilePageComponent);
+      fixture.detectChanges();
+      controller.expectOne((r) => url(r) && r.method === 'GET')
+        .flush(apiError('INTERNAL_ERROR', 'Ocurrió un error inesperado.'), { status: 500, statusText: 'Error' });
+      fixture.detectChanges();
+
+      expect(topOfPage(fixture.nativeElement)).toContain('Ocurrió un error inesperado.');
+    });
+
+    it('shows a validation detail of the server below its field', () => {
+      const { root, component } = failSave(apiError('VALIDATION_FAILED', 'Revisa los datos enviados.', [
+        { field: 'skills', code: 'Size', msg: 'Las habilidades son demasiado largas.' },
+      ]), 400);
+
+      expect(fieldError(root, 'skills')?.textContent).toContain('Las habilidades son demasiado largas.');
+      expect(fieldError(root, 'skills')?.getAttribute('role')).toBe('alert');
+      expect(component.formError()).toBeNull();
+    });
+
+    it('shows a general error next to the save button, enabled again', () => {
+      const { root, submit } = failSave(apiError('INTERNAL_ERROR', 'Ocurrió un error inesperado.'), 500);
+
+      expect(feedback(root).querySelector('app-error-state')?.textContent).toContain('Ocurrió un error inesperado.');
+      expect(topOfPage(root)).not.toContain('Ocurrió un error inesperado.');
+      expect(submit().disabled).toBe(false);
+    });
+
+    it('shows the success message next to the save button', () => {
+      const { fixture, component, root } = open(SAVED);
+      component.save();
+      controller.expectOne((r) => url(r) && r.method === 'PUT').flush(apiOk(SAVED));
+      fixture.detectChanges();
+
+      const success = feedback(root).querySelector('.success') as HTMLElement;
+      expect(success.textContent).toContain('Tu perfil laboral se guardó correctamente.');
+      expect(success.getAttribute('role')).toBe('status');
+      expect(topOfPage(root)).not.toContain('se guardó correctamente');
+    });
+
+    it('shows a message below a text field that was touched and left empty', () => {
+      const { fixture, component, root, submit } = open(SAVED);
+      component.form.controls.skills.setValue('');
+      component.form.controls.skills.markAsTouched();
+      fixture.detectChanges();
+
+      expect(fieldError(root, 'skills')?.textContent).toContain('Escribe tus habilidades');
+      expect(submit().disabled).toBe(true);
+      controller.expectNone((r) => url(r) && r.method === 'PUT');
+    });
+
+    it('clears the server error of a field when the person changes it', () => {
+      const { fixture, root } = failSave(apiError('VALIDATION_FAILED', 'Revisa los datos enviados.', [
+        { field: 'skills', code: 'Size', msg: 'Las habilidades son demasiado largas.' },
+      ]), 400);
+
+      const textarea = root.querySelector('textarea[formControlName="skills"]') as HTMLTextAreaElement;
+      textarea.value = 'Soldadura y pintura';
+      textarea.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+
+      expect(fieldError(root, 'skills')).toBeNull();
+    });
   });
 });

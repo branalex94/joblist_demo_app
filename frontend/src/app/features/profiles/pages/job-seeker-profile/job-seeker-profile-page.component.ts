@@ -1,4 +1,5 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ApiHttpService } from '../../../../core/http/api-http.service';
@@ -24,6 +25,13 @@ interface SaveProfileBody {
   experienceRange: ExperienceRange | null; skillTypes: SkillType[];
 }
 
+/** Mensajes de la validación propia de los campos de texto. El tipo de habilidad ya explica su error en su ayuda. */
+const FIELD_MESSAGES: Partial<Record<string, string>> = {
+  skills: 'Escribe tus habilidades, hasta 2000 caracteres.',
+  experience: 'Cuenta tu experiencia, hasta 4000 caracteres.',
+  bio: 'Escribe una breve presentación, hasta 1200 caracteres.',
+};
+
 @Component({
   selector: 'app-job-seeker-profile-page', standalone: true,
   imports: [ReactiveFormsModule, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent,
@@ -40,7 +48,12 @@ export class JobSeekerProfilePageComponent implements OnInit {
   readonly maxSkillTypes = MAX_SKILL_TYPES;
   readonly noSkills = NO_SKILLS;
   readonly loading = signal(true); readonly saving = signal(false);
-  readonly error = signal<string | null>(null); readonly success = signal<string | null>(null);
+  /** Error al cargar el perfil propio: se muestra arriba. */
+  readonly loadError = signal<string | null>(null);
+  /** Error general del guardado y mensaje de éxito: se muestran junto al botón de guardado. */
+  readonly formError = signal<string | null>(null); readonly success = signal<string | null>(null);
+  /** Errores del servidor por campo (`details` de un 400): se muestran bajo el campo. */
+  readonly fieldErrors = signal<Record<string, string>>({});
   /** Perfil anterior a las etiquetas: existe pero no tiene ningún tipo de habilidad guardado. */
   readonly legacyProfile = signal(false);
   readonly form = this.fb.group({
@@ -52,6 +65,20 @@ export class JobSeekerProfilePageComponent implements OnInit {
     skillTypes: [[] as SkillType[], [Validators.required, Validators.maxLength(MAX_SKILL_TYPES)]],
   });
 
+  constructor() {
+    // El error del servidor de un campo deja de valer en cuanto la persona cambia ese campo.
+    for (const name of Object.keys(this.form.controls)) {
+      this.form.get(name)!.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.clearFieldError(name));
+    }
+  }
+
+  /** Mensaje bajo un campo: el de su validación propia si fue tocado y es inválido, o el que devolvió el servidor. */
+  fieldError(name: string): string | null {
+    const control = this.form.get(name);
+    if (control?.invalid && control.touched) return FIELD_MESSAGES[name] ?? null;
+    return this.fieldErrors()[name] ?? null;
+  }
+
   ngOnInit(): void {
     this.api.get<JobProfile | null>('/profiles/me').pipe(finalize(() => this.loading.set(false))).subscribe({
       next: (profile) => {
@@ -59,7 +86,7 @@ export class JobSeekerProfilePageComponent implements OnInit {
         this.form.patchValue({ ...profile, experienceRange: profile.experienceRange ?? '', skillTypes: profile.skillTypes ?? [] });
         this.legacyProfile.set((profile.skillTypes ?? []).length === 0);
       },
-      error: (failure: unknown) => { if (!(failure instanceof ApiFailure && failure.status === 404)) this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible cargar el perfil.'); },
+      error: (failure: unknown) => { if (!(failure instanceof ApiFailure && failure.status === 404)) this.loadError.set(failure instanceof ApiFailure ? failure.message : 'No fue posible cargar el perfil.'); },
     });
   }
 
@@ -69,14 +96,31 @@ export class JobSeekerProfilePageComponent implements OnInit {
   }
 
   save(): void {
-    this.error.set(null); this.success.set(null);
+    this.formError.set(null); this.fieldErrors.set({}); this.success.set(null);
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.saving.set(true);
     const { experienceRange, ...rest } = this.form.getRawValue();
     const body: SaveProfileBody = { ...rest, experienceRange: experienceRange || null };
     this.api.put<JobProfile, SaveProfileBody>('/profiles/me', body).pipe(finalize(() => this.saving.set(false))).subscribe({
       next: () => { this.legacyProfile.set(false); this.success.set('Tu perfil laboral se guardó correctamente.'); },
-      error: (failure: unknown) => { this.error.set(failure instanceof ApiFailure ? failure.message : 'No fue posible guardar el perfil.'); },
+      error: (failure: unknown) => this.showSaveError(failure),
     });
+  }
+
+  /** Reparte el error del guardado: los `details` de campos del formulario van bajo su campo y el resto junto al botón. */
+  private showSaveError(failure: unknown): void {
+    if (!(failure instanceof ApiFailure)) { this.formError.set('No fue posible guardar el perfil.'); return; }
+    const byField: Record<string, string> = {};
+    let unassigned = failure.details.length === 0;
+    for (const detail of failure.details) {
+      if (detail.field in this.form.controls) byField[detail.field] ??= detail.message; else unassigned = true;
+    }
+    this.fieldErrors.set(byField);
+    if (unassigned) this.formError.set(failure.message);
+  }
+
+  private clearFieldError(name: string): void {
+    if (!(name in this.fieldErrors())) return;
+    this.fieldErrors.update(({ [name]: _removed, ...rest }) => rest);
   }
 }
