@@ -83,6 +83,12 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] ⚪ ¿El nivel de sanción caduca (ej. baja un escalón tras 6 meses sin reportes)?
 - [ ] ⚪ ¿Las sanciones manuales de un moderador avanzan el nivel? Recomendación: sí.
 
+### `add-report-ui`
+- [x] ⚪ ¿Dónde se reporta a un usuario si los perfiles no son públicos? Desde la oferta (al autor) y desde la postulación (al postulante), con `authorId` y `applicantId`; la oferta también desde Mis postulaciones.
+- [ ] 🟡 `authorId` queda visible para los visitantes en la oferta pública (no revela contacto). Revisarlo junto con la fuga de `authorPhone` y `phone` en las respuestas administrativas (ver `split-report-categories`).
+- [ ] ⚪ El detalle de la oferta consulta `GET /me` dos veces (el enlace «Moderar» y las acciones de reportar). Unificarlas con `ReporterAccountService`.
+- [ ] ⚪ El mensaje de éxito de un reporte promete un aviso cuando se resuelva: ese aviso (`REPORT`) debe verse en `add-moderation-notices-ui`.
+
 ### `route-reported-offers-to-review`
 - [ ] ⚪ Valor inicial del umbral: 3 (configurado) vs 10 (documento). Actualizar el documento de producto para que coincida.
 
