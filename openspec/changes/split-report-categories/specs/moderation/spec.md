@@ -93,3 +93,110 @@ El panel de reportes SHALL mostrar cada categoría con su rótulo en español y 
 #### Scenario: Reporte de usuario en el panel
 - **WHEN** hay un reporte de usuario con categoría `IMPERSONATION`
 - **THEN** la fila muestra «Usuario #id · Suplantación»
+
+### Requirement: Resumen del objetivo en cada reporte
+Cada reporte que ven los moderadores SHALL incluir un resumen de su objetivo: el título y el estado de la oferta (si es de oferta), y el identificador, el nombre y el estado de la cuenta contactable (el autor de la oferta o la cuenta reportada). El resumen SHALL NOT incluir teléfono ni datos del reportante.
+
+#### Scenario: Reporte de oferta con resumen
+- **WHEN** un moderador consulta `GET /admin/reports` y hay un reporte de la oferta «Limpieza de hogares» (estado `ACTIVE`) de la cuenta 108
+- **THEN** el reporte lleva `target` con `title` «Limpieza de hogares», `offerStatus` `ACTIVE`, `accountId` 108, `accountName` y `accountStatus`
+- **AND** la respuesta conserva el sobre `ApiResponse` con la página `{ content, page }`, el mismo orden y la misma lista blanca de `sort`
+
+#### Scenario: Reporte de usuario con resumen
+- **WHEN** hay un reporte de la cuenta 107
+- **THEN** `target` lleva `title` nulo, `offerStatus` nulo, `accountId` 107, `accountName` y `accountStatus`
+
+#### Scenario: Sin datos de contacto ni del reportante
+- **WHEN** un moderador consulta cualquier reporte
+- **THEN** ninguna parte de la respuesta contiene el teléfono de la cuenta reportada ni la identidad del reportante
+
+### Requirement: Contacto auditado desde un reporte
+El sistema SHALL ofrecer a moderadores y administradores `GET /admin/reports/{id}/contact`, que devuelve el teléfono y el enlace de WhatsApp de la cuenta contactable del reporte y registra en el historial de moderación quién la contactó, a quién, desde qué reporte y cuándo. No SHALL avisar a la cuenta contactada.
+
+#### Scenario: Moderador abre el contacto
+- **WHEN** un moderador envía `GET /admin/reports/{id}/contact` sobre un reporte de una oferta
+- **THEN** responde `200` con `data` que lleva `accountId`, `accountName`, `phone` y `whatsappUrl` del autor de la oferta
+- **AND** `GET /admin/actions` muestra una acción `CONTACT_OPENED` sobre esa cuenta, con el moderador como actor, la fecha y un motivo que nombra el reporte y la oferta
+
+#### Scenario: Cada apertura se registra
+- **WHEN** el mismo moderador abre el contacto dos veces
+- **THEN** el historial muestra dos acciones `CONTACT_OPENED`
+
+#### Scenario: Reporte de un usuario
+- **WHEN** un moderador abre el contacto de un reporte de una cuenta
+- **THEN** responde `200` con los datos de esa cuenta y registra la acción sobre ella
+
+#### Scenario: Reporte inexistente
+- **WHEN** un moderador abre el contacto de un reporte que no existe
+- **THEN** responde `404` con `code` `REPORT_NOT_FOUND` y `data` nulo, y no registra ninguna acción
+
+#### Scenario: Objetivo inexistente
+- **WHEN** un moderador abre el contacto de un reporte cuya oferta o cuenta ya no existe
+- **THEN** responde `404` con `code` `REPORTED_OFFER_NOT_FOUND` o `REPORTED_USER_NOT_FOUND` y `data` nulo, y no registra ninguna acción
+
+#### Scenario: Sin permiso
+- **WHEN** se envía `GET /admin/reports/{id}/contact` sin sesión válida, o con una cuenta sin rol `MODERATOR` ni `ADMIN`
+- **THEN** responde `401` con `code` `UNAUTHENTICATED` o `403` con `code` `ACCESS_DENIED`, con `data` nulo, y no registra ninguna acción
+
+### Requirement: Resolver un reporte con acción sobre el objetivo
+El sistema SHALL permitir resolver un reporte y aplicar en el mismo paso una acción sobre su objetivo mediante `PATCH /admin/reports/{id}/resolution` con el campo opcional `action`: `HIDE`, `CLOSE` o `REJECT` para una oferta, y `SUSPEND` (con `suspendedUntil` opcional, nulo para permanente) para una cuenta. El reporte, la acción, sus registros y sus avisos SHALL aplicarse todos o ninguno, con un solo motivo.
+
+#### Scenario: Resolver y ocultar la oferta
+- **WHEN** un moderador resuelve un reporte de una oferta `ACTIVE` con `decision` `RESOLVE`, `action` `HIDE` y un motivo
+- **THEN** responde `200` con el reporte en estado `RESOLVED`
+- **AND** la oferta queda `HIDDEN` con ese motivo, el historial registra la resolución y el ocultamiento, y el autor recibe el aviso de la acción y el reportante el de la resolución
+
+#### Scenario: Resolver y cerrar la oferta
+- **WHEN** un moderador resuelve con `action` `CLOSE` un reporte de una oferta con postulaciones abiertas
+- **THEN** la oferta queda `CLOSED` y sus postulaciones abiertas pasan a `CLOSED`, como en un cierre de moderación
+
+#### Scenario: Resolver y suspender la cuenta
+- **WHEN** un moderador resuelve un reporte de una cuenta con `action` `SUSPEND` y `suspendedUntil` en el futuro
+- **THEN** la cuenta queda suspendida hasta esa fecha, sus sesiones se revocan, y el reporte queda `RESOLVED`
+- **AND** con `suspendedUntil` nulo la suspensión es permanente
+
+#### Scenario: Resolver sin acción
+- **WHEN** un moderador resuelve un reporte sin `action`
+- **THEN** el sistema se comporta como antes y no modifica el objetivo
+
+#### Scenario: Acción que no corresponde al objetivo o a la decisión
+- **WHEN** un moderador envía `SUSPEND` sobre un reporte de oferta, `HIDE` sobre un reporte de cuenta, o cualquier `action` con `decision` `DISMISS`
+- **THEN** responde `400` con `code` `REPORT_ACTION_NOT_ALLOWED` y `data` nulo, y el reporte sigue `OPEN`
+
+#### Scenario: La acción falla y el reporte no se resuelve
+- **WHEN** la acción no puede aplicarse, por ejemplo `HIDE` sobre una oferta `CLOSED` (`409` `OFFER_STATE_INVALID`), `SUSPEND` sobre una cuenta `ADMIN` por un moderador (`403` `ADMIN_SUSPENSION_FORBIDDEN`), una fecha pasada (`400` `SUSPENSION_END_INVALID`) o el objetivo inexistente (`404`)
+- **THEN** la respuesta lleva ese estado y `code` con `data` nulo
+- **AND** el reporte sigue `OPEN` y no se registra ni avisa nada
+
+#### Scenario: Acción desconocida
+- **WHEN** un moderador envía una `action` que no existe
+- **THEN** responde `400` con `code` `MALFORMED_REQUEST` y `data` nulo
+
+### Requirement: Un reporte resuelto no resuelve los demás
+Resolver un reporte con o sin acción SHALL afectar solo a ese reporte; los demás reportes abiertos del mismo objetivo SHALL seguir abiertos y mostrar el estado actual del objetivo.
+
+#### Scenario: Otro reporte sobre la misma oferta
+- **WHEN** un moderador resuelve con `HIDE` un reporte de una oferta que tiene otro reporte abierto
+- **THEN** el otro reporte sigue `OPEN` y su resumen muestra `offerStatus` `HIDDEN`
+
+### Requirement: Panel de reportes con contexto y acciones
+El panel de reportes SHALL mostrar por cada reporte el resumen de su objetivo, un enlace a la oferta en el panel de moderación, el botón para abrir el contacto con el aviso de que queda registrado y la opción de resolver con una acción, mostrando solo las acciones que el estado del objetivo admite.
+
+#### Scenario: Reporte de oferta en el panel
+- **WHEN** un moderador abre `/admin/reports` y hay un reporte de una oferta `ACTIVE`
+- **THEN** la fila muestra el título, el estado de la oferta y el nombre del autor, y un enlace «Ver oferta» que abre `/admin/offers` con esa oferta y su estado
+- **AND** ofrece resolver con «Ocultar la oferta» y «Cerrar la oferta», y no con «Rechazar»
+
+#### Scenario: Abrir el contacto
+- **WHEN** el moderador pulsa «Contactar al autor»
+- **THEN** la fila muestra el teléfono y abre el enlace de WhatsApp, e indica que el acceso quedó registrado
+- **AND** si la llamada falla, la fila muestra el error junto al botón y el botón vuelve a estar disponible
+
+#### Scenario: Resolver con acción en el panel
+- **WHEN** el moderador escribe el motivo, elige «Ocultar la oferta» y pulsa resolver
+- **THEN** el reporte sale de la lista de abiertos y se muestra la confirmación
+- **AND** si el servidor responde un error como `OFFER_STATE_INVALID`, la fila muestra el motivo del error y el reporte sigue en la lista
+
+#### Scenario: Reporte de una cuenta en el panel
+- **WHEN** hay un reporte de una cuenta
+- **THEN** la fila muestra su nombre y estado, ofrece «Suspender la cuenta» con fecha de fin opcional (sin fecha es permanente) y no ofrece acciones de oferta

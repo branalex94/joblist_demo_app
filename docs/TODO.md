@@ -108,7 +108,10 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [x] ⚪ ¿Se conserva la guía de diseño en producción? No: solo en desarrollo (`/design-guide`).
 
 ### `split-report-categories`
-- [ ] ⚪ ¿Se conservan `ILLEGAL` y `PRIVACY` como categorías adicionales? Recomendación: sí, cubren el contenido prohibido de la sección 8C.
+- [x] ⚪ ¿Se conservan `ILLEGAL` y `PRIVACY` como categorías adicionales? Sí, cubren el contenido prohibido de la sección 8C (`ILLEGAL` solo en ofertas, `PRIVACY` en ofertas y usuarios).
+- [x] ⚪ Contexto del reporte para el moderador: resumen del objetivo, enlace a la oferta, contacto del titular (no del reportante) con registro de quién contactó a quién y cuándo, y resolver con acción en un solo paso, solo sobre el reporte elegido. Decidido en este change.
+- [ ] 🟡 Cerrar la fuga del teléfono: `GET /admin/offers` devuelve `authorPhone` y `GET /admin/accounts` devuelve `phone` a cualquier moderador, así que el registro de contactos solo cubre los hechos desde un reporte. Mejora posterior: quitarlos de ambas respuestas para que `GET /admin/reports/{id}/contact` sea la única vía.
+- [ ] ⚪ «Resolver también los demás reportes del mismo objetivo» al actuar sobre una oferta o cuenta (casilla opcional que los cierre con el mismo motivo). Hoy solo se resuelve el reporte elegido.
 
 ### `add-appeal-ui`
 - [ ] 🟡 ¿Cómo apela alguien suspendido que no puede iniciar sesión? Propuesta: página pública con verificación por código SMS (depende del proveedor de SMS).
