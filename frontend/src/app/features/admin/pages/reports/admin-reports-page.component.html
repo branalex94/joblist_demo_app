@@ -21,9 +21,21 @@
       [value]="reason()"
       (input)="reason.set($any($event.target).value)"
       rows="2"
-      [disabled]="loading() || resolvingReportId() !== null"
+      [disabled]="busy()"
     ></textarea>
   </label>
+  <small class="hint"
+    >Quien reportó leerá este motivo y, si eliges una acción sobre el objetivo, también la persona
+    afectada.</small
+  >
+  @if (reasonError()) {
+    <p
+      class="field-error"
+      role="alert"
+    >
+      {{ reasonError() }}
+    </p>
+  }
   @if (message()) {
     <p
       class="message"
@@ -36,31 +48,115 @@
     <app-loading-state message="Cargando reportes…" />
   }
 
-  <section [attr.aria-busy]="loading() || resolvingReportId() !== null">
+  <section [attr.aria-busy]="busy()">
     @for (report of reports(); track report.id) {
       <article>
-        <div>
+        <div class="report">
           <small
             >{{ targetLabel(report.targetType) }} #{{ report.targetId }} ·
             {{ categoryLabel(report.category) }}</small
           >
+          @if (report.target; as target) {
+            <p class="target">
+              @if (report.targetType === 'OFFER') {
+                <strong>«{{ target.title }}»</strong>
+                @if (target.offerStatus) {
+                  · {{ offerStatusLabels[target.offerStatus] }}
+                }
+                · Autor: {{ target.accountName }}
+              } @else {
+                <strong>{{ target.accountName }}</strong>
+              }
+              ({{ accountStatusLabel(target.accountStatus) }})
+            </p>
+          }
           <p>{{ report.explanation || 'Sin explicación adicional' }}</p>
           <small>{{ report.createdAt | date: 'medium' }}</small>
+
+          <div class="links">
+            @if (moderationQuery(report); as query) {
+              <a
+                [routerLink]="['/admin/offers']"
+                [queryParams]="query"
+                >Ver oferta</a
+              >
+            }
+            <button
+              type="button"
+              class="secondary"
+              [disabled]="busy()"
+              (click)="openContact(report)"
+            >
+              {{ contactingReportId() === report.id ? 'Abriendo…' : contactLabel(report) }}
+            </button>
+          </div>
+          @if (contacts()[report.id]; as contact) {
+            <p
+              class="contact"
+              role="status"
+            >
+              {{ contact.accountName }} · <strong>{{ contact.phone }}</strong> ·
+              <a
+                [href]="contact.whatsappUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Abrir WhatsApp</a
+              >
+              <small>Este acceso quedó registrado en el historial de moderación.</small>
+            </p>
+          }
         </div>
-        <div class="actions">
-          <button
-            [disabled]="loading() || resolvingReportId() !== null"
-            (click)="resolve(report, 'RESOLVE')"
-          >
-            {{ resolvingReportId() === report.id ? 'Guardando…' : 'Resolver' }}
-          </button>
-          <button
-            class="secondary"
-            [disabled]="loading() || resolvingReportId() !== null"
-            (click)="resolve(report, 'DISMISS')"
-          >
-            {{ resolvingReportId() === report.id ? 'Guardando…' : 'Descartar' }}
-          </button>
+
+        <div class="controls">
+          @if (actionsFor(report).length) {
+            <label
+              >Acción al resolver
+              <select
+                [value]="selectedAction(report)"
+                (change)="selectAction(report, $any($event.target).value)"
+                [disabled]="busy()"
+              >
+                <option value="">Solo resolver</option>
+                @for (option of actionsFor(report); track option.action) {
+                  <option [value]="option.action">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+          }
+          @if (selectedAction(report) === 'SUSPEND') {
+            <label
+              >Suspendida hasta (vacío = permanente)
+              <input
+                type="datetime-local"
+                [value]="suspensionEnds()[report.id] ?? ''"
+                (input)="setSuspensionEnd(report, $any($event.target).value)"
+                [disabled]="busy()"
+              />
+            </label>
+          }
+          <div class="actions">
+            <button
+              [disabled]="busy()"
+              (click)="resolve(report, 'RESOLVE')"
+            >
+              {{ resolvingReportId() === report.id ? 'Guardando…' : 'Resolver' }}
+            </button>
+            <button
+              class="secondary"
+              [disabled]="busy()"
+              (click)="resolve(report, 'DISMISS')"
+            >
+              {{ resolvingReportId() === report.id ? 'Guardando…' : 'Descartar' }}
+            </button>
+          </div>
+          @if (rowErrors()[report.id]) {
+            <p
+              class="row-error"
+              role="alert"
+            >
+              {{ rowErrors()[report.id] }}
+            </p>
+          }
         </div>
       </article>
     } @empty {

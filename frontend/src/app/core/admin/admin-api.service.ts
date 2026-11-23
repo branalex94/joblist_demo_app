@@ -10,7 +10,14 @@ export interface AdminOffer {
   id:number; title:string; authorName:string; categoryName:string; status:OfferStatus; municipality:string;
   type:OfferType; description:string; responsibilities:string; reviewReason:string|null; createdAt:string; updatedAt:string;
 }
-export interface AdminReport { id:number; targetType:ReportTargetType; targetId:number; category:ReportCategory; explanation:string|null; status:string; createdAt:string; }
+/** Resumen del objetivo de un reporte: sin teléfono ni datos de quien reportó. `title` y `offerStatus` solo vienen en reportes de ofertas. */
+export interface ReportTarget { title:string|null; offerStatus:OfferStatus|null; accountId:number; accountName:string; accountStatus:string; }
+export interface AdminReport { id:number; targetType:ReportTargetType; targetId:number; category:ReportCategory; explanation:string|null; status:string; createdAt:string; target:ReportTarget|null; }
+/** El contacto de la cuenta de un reporte; abrirlo queda registrado en el historial de moderación. */
+export interface ReportContact { accountId:number; accountName:string; phone:string; whatsappUrl:string; }
+/** Acción sobre el objetivo que se aplica al resolver: de oferta, `HIDE`, `CLOSE` o `REJECT`; de cuenta, `SUSPEND`. */
+export type ReportAction='HIDE'|'CLOSE'|'REJECT'|'SUSPEND';
+interface ReportResolutionBody { decision:string; reason:string; action?:ReportAction; suspendedUntil?:string|null; }
 export interface AdminAccount { id:number; fullName:string; phone:string; phoneVerified:boolean; status:string; roles:string[]; suspendedUntil:string|null; suspensionReason:string|null; }
 export interface AdminCategory { id:number; name:string; active:boolean; }
 
@@ -26,7 +33,14 @@ export class AdminApiService {
   }
   moderateOffer(id:number,action:OfferModerationAction,reason:string){return this.api.patch<AdminOffer,{reason:string}>(`/admin/offers/${id}/moderation?action=${action}`,{reason});}
   reports(){return this.api.getAllPages<AdminReport>('/admin/reports');}
-  resolveReport(id:number,decision:'RESOLVE'|'DISMISS',reason:string){return this.api.patch<AdminReport,{decision:string;reason:string}>(`/admin/reports/${id}/resolution`,{decision,reason});}
+  /** Con `action` actúa también sobre el objetivo en el mismo paso; `suspendedUntil` solo con `SUSPEND` (nulo es permanente). */
+  resolveReport(id:number,decision:'RESOLVE'|'DISMISS',reason:string,action?:ReportAction,suspendedUntil?:string|null){
+    const body:ReportResolutionBody={decision,reason};
+    if(action){body.action=action; if(action==='SUSPEND'){body.suspendedUntil=suspendedUntil??null;}}
+    return this.api.patch<AdminReport,ReportResolutionBody>(`/admin/reports/${id}/resolution`,body);
+  }
+  /** Abre el contacto de la cuenta del reporte; cada llamada queda registrada en el historial de moderación. */
+  reportContact(id:number){return this.api.get<ReportContact>(`/admin/reports/${id}/contact`);}
   accounts(){return this.api.getAllPages<AdminAccount>('/admin/accounts');}
   suspendAccount(id:number,reason:string){return this.api.patch<AdminAccount,{suspendedUntil:null;reason:string}>(`/admin/accounts/${id}/suspension`,{suspendedUntil:null,reason});}
   restoreAccount(id:number,reason:string){return this.api.patch<AdminAccount,{reason:string}>(`/admin/accounts/${id}/restore`,{reason});}

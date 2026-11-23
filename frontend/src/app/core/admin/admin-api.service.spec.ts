@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { apiOk, apiPage } from '../http/api-envelope.testing';
-import { AdminAccount, AdminApiService, AdminCategory, AdminOffer } from './admin-api.service';
+import { AdminAccount, AdminApiService, AdminCategory, AdminOffer, AdminReport, ReportContact } from './admin-api.service';
 import { CompanyVerificationResponse } from '../auth/auth-api.service';
 
 const ACCOUNT: AdminAccount = {
@@ -65,6 +65,48 @@ describe('AdminApiService', () => {
     request.flush(apiOk({ id: 9, status: 'HIDDEN' } as AdminOffer));
 
     expect(result?.status).toBe('HIDDEN');
+  });
+
+  it('resolves a report without an action using only the decision and the reason', () => {
+    let result: AdminReport | undefined;
+    service.resolveReport(3, 'DISMISS', 'Sin evidencia').subscribe((value) => result = value);
+
+    const request = controller.expectOne('http://localhost:8080/api/admin/reports/3/resolution');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ decision: 'DISMISS', reason: 'Sin evidencia' });
+    request.flush(apiOk({ id: 3, status: 'DISMISSED' } as AdminReport));
+
+    expect(result?.status).toBe('DISMISSED');
+  });
+
+  it('resolves a report with an offer action and with a temporary or permanent suspension', () => {
+    service.resolveReport(3, 'RESOLVE', 'Información falsa', 'HIDE').subscribe();
+    const hide = controller.expectOne('http://localhost:8080/api/admin/reports/3/resolution');
+    expect(hide.request.body).toEqual({ decision: 'RESOLVE', reason: 'Información falsa', action: 'HIDE' });
+    hide.flush(apiOk({ id: 3, status: 'RESOLVED' } as AdminReport));
+
+    service.resolveReport(4, 'RESOLVE', 'Acoso', 'SUSPEND', '2026-12-01T00:00:00.000Z').subscribe();
+    const temporary = controller.expectOne('http://localhost:8080/api/admin/reports/4/resolution');
+    expect(temporary.request.body).toEqual({
+      decision: 'RESOLVE', reason: 'Acoso', action: 'SUSPEND', suspendedUntil: '2026-12-01T00:00:00.000Z',
+    });
+    temporary.flush(apiOk({ id: 4, status: 'RESOLVED' } as AdminReport));
+
+    service.resolveReport(5, 'RESOLVE', 'Reincidente', 'SUSPEND').subscribe();
+    const permanent = controller.expectOne('http://localhost:8080/api/admin/reports/5/resolution');
+    expect(permanent.request.body).toEqual({ decision: 'RESOLVE', reason: 'Reincidente', action: 'SUSPEND', suspendedUntil: null });
+    permanent.flush(apiOk({ id: 5, status: 'RESOLVED' } as AdminReport));
+  });
+
+  it('opens the contact of a report through its own endpoint', () => {
+    let result: ReportContact | undefined;
+    service.reportContact(3).subscribe((value) => result = value);
+
+    const request = controller.expectOne('http://localhost:8080/api/admin/reports/3/contact');
+    expect(request.request.method).toBe('GET');
+    request.flush(apiOk({ accountId: 8, accountName: 'Dev Empresa', phone: '+573100000003', whatsappUrl: 'https://wa.me/573100000003' }));
+
+    expect(result?.phone).toBe('+573100000003');
   });
 
   it('returns the updated account from a state action', () => {

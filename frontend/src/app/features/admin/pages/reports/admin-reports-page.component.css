@@ -62,6 +62,53 @@ p {
   align-items: center;
   gap: 8px;
 }
+.report {
+  flex: 1;
+}
+.target {
+  margin: 6px 0;
+}
+.links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 10px;
+}
+.links a,
+.contact a {
+  color: var(--color-primary-dark);
+  font-weight: 700;
+}
+.contact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 8px 0 0;
+}
+.controls {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 260px;
+}
+select,
+input[type='datetime-local'] {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 10px;
+  font: inherit;
+}
+.hint {
+  display: block;
+  margin-top: 6px;
+}
+.field-error,
+.row-error {
+  margin: 0;
+  color: #b91c1c;
+  font-weight: 700;
+}
 button {
   border: 0;
   border-radius: 8px;

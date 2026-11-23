@@ -44,10 +44,10 @@
 
 ## 7. Frontend: panel de reportes con contexto y acciones
 
-- [ ] 7.1 Agregar a `core/admin/admin-api.service.ts` el `target` de `AdminReport`, `reportContact(id)` y la resolución con `action` y `suspendedUntil`, y sus tipos; verificar con `admin-api.service.spec.ts` (rutas, cuerpos y desenvoltura del sobre)
-- [ ] 7.2 En `admin-reports-page` mostrar el resumen del objetivo, el enlace «Ver oferta» a `/admin/offers?offerId=&status=` (no para `WITHDRAWN`) y el botón de contacto que muestra el teléfono, abre WhatsApp y avisa que el acceso queda registrado, con su error junto al botón y su indicador apagado con `finalize()`; verificar con el spec del componente (resumen de oferta y de cuenta, enlace, contacto con éxito y con error que deja el botón disponible)
-- [ ] 7.3 Agregar a cada fila la resolución con acción (solo las que admite el estado de la oferta; suspensión con fecha opcional para cuentas), con el aviso de que el motivo lo leerán el reportante y el afectado, y el error de la acción en la fila; verificar con el spec del componente (acciones por estado, envío del cuerpo, el reporte sale de la lista, `OFFER_STATE_INVALID` deja la fila con el error y el reporte en la lista)
-- [ ] 7.4 Formatear con `npm run format` los `.html` y `.css` tocados; verificar con `npm run format:check`
+- [x] 7.1 Agregar a `core/admin/admin-api.service.ts` el `target` de `AdminReport`, `reportContact(id)` y la resolución con `action` y `suspendedUntil`, y sus tipos; verificar con `admin-api.service.spec.ts` (rutas, cuerpos y desenvoltura del sobre)
+- [x] 7.2 En `admin-reports-page` mostrar el resumen del objetivo, el enlace «Ver oferta» a `/admin/offers?offerId=&status=` (no para `WITHDRAWN`) y el botón de contacto que muestra el teléfono, abre WhatsApp y avisa que el acceso queda registrado, con su error junto al botón y su indicador apagado con `finalize()`; verificar con el spec del componente (resumen de oferta y de cuenta, enlace, contacto con éxito y con error que deja el botón disponible)
+- [x] 7.3 Agregar a cada fila la resolución con acción (solo las que admite el estado de la oferta; suspensión con fecha opcional para cuentas), con el aviso de que el motivo lo leerán el reportante y el afectado, y el error de la acción en la fila; verificar con el spec del componente (acciones por estado, envío del cuerpo, el reporte sale de la lista, `OFFER_STATE_INVALID` deja la fila con el error y el reporte en la lista)
+- [x] 7.4 Formatear con `npm run format` los `.html` y `.css` tocados; verificar con `npm run format:check`
 
 ## 8. E2E y verificación final
 
