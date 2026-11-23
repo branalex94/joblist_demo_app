@@ -24,8 +24,8 @@
 
 ## 4. Script E2E y verificación
 
-- [ ] 4.1 En `scripts/e2e-api.ps1` agregar `POST /reports` con categoría de otro objetivo (400) y `OTHER` sin explicación (400), conservando el reporte válido existente; verificar ejecutando el script contra Compose
-- [ ] 4.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test` y `ng build`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [x] 4.1 En `scripts/e2e-api.ps1` agregar `POST /reports` con categoría de otro objetivo (400) y `OTHER` sin explicación (400), conservando el reporte válido existente; verificar ejecutando el script contra Compose
+- [x] 4.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test` y `ng build`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
 - [ ] 4.3 Recorrer en el navegador `/admin/reports` con un reporte de oferta y uno de usuario y confirmar los rótulos en español (verificación manual con las cuentas de `docs/dev-test-users.md`)
 
 ## Workflow follow-up

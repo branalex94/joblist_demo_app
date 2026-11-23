@@ -265,6 +265,12 @@ Write-Host "`n== Reportes, suspensión y apelación" -ForegroundColor Cyan
 $report = Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'SPAM'; explanation = 'Prueba E2E' } $other.accessToken
 Assert-Status 'Usuario reporta una oferta' $report 201
 Assert-Status 'Reporte duplicado es rechazado' (Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'SPAM' } $other.accessToken) 409
+$wrongCategory = Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'IMPERSONATION' } $other.accessToken
+Assert-Status 'Una categoría de usuarios en una oferta es rechazada' $wrongCategory 400
+Assert-True 'El rechazo trae el code REPORT_CATEGORY_NOT_ALLOWED' ($wrongCategory.Code -eq 'REPORT_CATEGORY_NOT_ALLOWED' -and $null -eq $wrongCategory.Envelope.data)
+$otherWithoutExplanation = Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'OTHER' } $other.accessToken
+Assert-Status 'Otro sin explicación es rechazado' $otherWithoutExplanation 400
+Assert-True 'El rechazo trae el code REPORT_EXPLANATION_REQUIRED' ($otherWithoutExplanation.Code -eq 'REPORT_EXPLANATION_REQUIRED')
 Assert-Status 'Administrador descarta el reporte' (Invoke-Api PATCH "/admin/reports/$($report.Body.id)/resolution" @{ decision = 'DISMISS'; reason = 'Sin evidencia' } $admin.accessToken) 200
 
 $otherAccountId = (Invoke-Api GET '/me' -Token $other.accessToken).Body.id
