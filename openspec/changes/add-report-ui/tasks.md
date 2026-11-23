@@ -9,8 +9,8 @@
 
 ## 2. Frontend: servicios de reportes y de la cuenta
 
-- [ ] 2.1 Crear `core/moderation/reports-api.service.ts` con `create({ targetType, targetId, category, explanation })` sobre `POST /reports` y el tipo `ReportResponse`; verificar con `reports-api.service.spec.ts` (ruta, cuerpo con y sin explicación, desenvoltura del sobre y propagación de `ApiFailure` con su `code` y `details`)
-- [ ] 2.2 Crear `core/moderation/reporter-account.service.ts` con `state` (`loading`, `guest`, `unverified`, `verified` o `unavailable`) y `accountId` como señales: sin sesión es `guest`; con sesión consulta `GET /me` una sola vez, comparte la respuesta entre consumidores, exige `phoneVerified` y estado `ACTIVE` para `verified`, pasa a `unavailable` si `GET /me` falla y recalcula cuando cambia el token; verificar con `reporter-account.service.spec.ts` (cada estado, una sola petición con varios consumidores, cambio de sesión, error de `GET /me`)
+- [x] 2.1 Crear `core/moderation/reports-api.service.ts` con `create({ targetType, targetId, category, explanation })` sobre `POST /reports` y el tipo `ReportResponse`; verificar con `reports-api.service.spec.ts` (ruta, cuerpo con y sin explicación, desenvoltura del sobre y propagación de `ApiFailure` con su `code` y `details`)
+- [x] 2.2 Crear `core/moderation/reporter-account.service.ts` con `state` (`loading`, `guest`, `unverified`, `verified` o `unavailable`) y `accountId` como señales: sin sesión es `guest`; con sesión consulta `GET /me` una sola vez, comparte la respuesta entre consumidores, exige `phoneVerified` y estado `ACTIVE` para `verified`, pasa a `unavailable` si `GET /me` falla y recalcula cuando cambia el token; verificar con `reporter-account.service.spec.ts` (cada estado, una sola petición con varios consumidores, cambio de sesión, error de `GET /me`)
 
 ## 3. Frontend: componente de reporte
 
