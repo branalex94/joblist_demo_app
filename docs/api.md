@@ -87,6 +87,18 @@ Cuando las personas distintas con un reporte **abierto** sobre una oferta `ACTIV
 
 Las respuestas de ofertas que ven el autor y los moderadores incluyen `reportedForReview` (booleano): `true` mientras la oferta está en revisión por reportes. Cualquier decisión de moderación sobre la oferta lo vuelve `false`. `GET /admin/reports/queue` marca `reviewRequired` con el mismo umbral.
 
+### Cascada de los reportes al decidir sobre una oferta
+
+Cuando un moderador decide sobre una oferta, sus reportes **abiertos** se resuelven en la misma operación con el mismo motivo, sea cual sea la vía: `PATCH /admin/offers/{id}/moderation`, `PATCH /admin/offers/{id}/review` o resolver un reporte con `action`.
+
+| Decisión sobre la oferta | Los reportes abiertos pasan a | Motivo |
+|---|---|---|
+| `REJECT`, `HIDE` | `RESOLVED` (válidos: cuentan para la reincidencia) | El de la decisión |
+| `APPROVE`, `RESTORE` | `DISMISSED` | El de la decisión |
+| `CLOSE` | `DISMISSED` | «La oferta se cerró. » y el de la decisión |
+
+Cada reporte queda en el historial (`REPORT` con `RESOLVE` o `DISMISS`) y quien lo envió recibe su aviso. Si la decisión no puede aplicarse (`409` `OFFER_STATE_INVALID`) ningún reporte cambia. Descartar un reporte sin `action` no decide sobre la oferta y no cascada. Cerrar la oferta su propio autor (`POST /offers/{offerId}/close`) tampoco la activa.
+
 ### Resumen del objetivo y contacto de un reporte
 
 Cada reporte de `GET /admin/reports` (y el que devuelve `PATCH /admin/reports/{id}/resolution`) incluye `target`, para que quien modera pueda verificar sin buscar el objetivo a mano:
@@ -117,7 +129,7 @@ Cada reporte de `GET /admin/reports` (y el que devuelve `PATCH /admin/reports/{i
 - **Todo o nada.** Si la acción falla, el reporte sigue `OPEN` y no se registra ni avisa nada. Errores de la acción: `409` `OFFER_STATE_INVALID` (el estado de la oferta no la admite), `403` `ADMIN_SUSPENSION_FORBIDDEN` y `409` `LAST_ACTIVE_ADMIN` (protección de cuentas administradoras), `400` `SUSPENSION_END_INVALID` (fecha pasada) y `404` si el objetivo no existe.
 - **Combinaciones inválidas** son `400` `REPORT_ACTION_NOT_ALLOWED`: una `action` con `DISMISS`, `SUSPEND` sobre un reporte de oferta, una acción de oferta sobre un reporte de cuenta, o `suspendedUntil` sin `SUSPEND`. Una `action` que no existe es `400` `MALFORMED_REQUEST`.
 - **Avisos.** El reportante recibe el aviso de la resolución y, si hubo acción, el autor de la oferta o la cuenta suspendida recibe el de la acción, ambos con el mismo motivo.
-- **Solo ese reporte.** Los demás reportes abiertos del mismo objetivo siguen abiertos y su `target` muestra el estado actual.
+- **Reportes de una oferta.** Una acción sobre una oferta resuelve también sus demás reportes abiertos (ver [Cascada de los reportes](#cascada-de-los-reportes-al-decidir-sobre-una-oferta)). Sobre una cuenta (`SUSPEND`) solo se resuelve ese reporte: los demás siguen abiertos y su `target` muestra el estado actual.
 
 ### Categorías de `POST /reports`
 

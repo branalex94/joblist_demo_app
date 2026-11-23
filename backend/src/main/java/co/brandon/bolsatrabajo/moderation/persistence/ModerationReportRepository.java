@@ -15,6 +15,10 @@ public interface ModerationReportRepository extends JpaRepository<ModerationRepo
     long countByTargetTypeAndTargetIdAndStatus(ReportTargetType targetType, Long targetId, ReportStatus status);
     Page<ModerationReport> findAllByStatus(ReportStatus status, Pageable pageable);
 
+    /** Los reportes de un objetivo en un estado, del más antiguo al más reciente; la cascada de una decisión sobre una oferta. */
+    java.util.List<ModerationReport> findAllByTargetTypeAndTargetIdAndStatusOrderByIdAsc(ReportTargetType targetType,
+            Long targetId, ReportStatus status);
+
     /**
      * Cola de revisión: un objetivo por fila con sus reportes abiertos, del que lleva más tiempo esperando al más
      * reciente. Agrupa y pagina en la base de datos; el orden es fijo, por eso no se le pasa un {@code Sort}.

@@ -27,6 +27,7 @@ import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.RefreshTokenRepository;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import co.brandon.bolsatrabajo.moderation.application.ModerationService;
+import co.brandon.bolsatrabajo.moderation.application.OfferReportsCascade;
 import co.brandon.bolsatrabajo.moderation.application.ReportTargetSummaries;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationAction;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationNotice;
@@ -46,6 +47,7 @@ class ModerationServiceTest {
     @Mock private JobOfferRepository offers;
     @Mock private ApplicationClosureService applicationClosure;
     @Mock private ReportTargetSummaries targets;
+    @Mock private OfferReportsCascade reportsCascade;
     @Mock private ModerationReportRepository reports;
     @Mock private ModerationAppealRepository appeals;
     @Mock private ModerationActionRepository actions;
@@ -55,7 +57,7 @@ class ModerationServiceTest {
 
     @BeforeEach void setUp() {
         service = new ModerationService(accounts, offers, reports, appeals, actions, notices, sessions,
-                applicationClosure, targets, Clock.fixed(NOW, ZoneOffset.UTC));
+                applicationClosure, targets, reportsCascade, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test void suspensionRevokesRefreshSessionsAndRecordsReasonForAuditAndNotice() {
@@ -265,6 +267,60 @@ class ModerationServiceTest {
                 .satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_STATE_INVALID));
 
         verifyNoInteractions(actions, notices, applicationClosure);
+    }
+
+    // ---- cascada de los reportes al decidir sobre una oferta ---------------------------------------------
+
+    @Test void aValidDecisionOnAnOfferCascadesToItsReportsWithTheSameReason() {
+        offerInModeration(12L);
+
+        service.moderateOffer("7", 12L, "REJECT", "Información insuficiente");
+
+        verify(reportsCascade).apply("7", 12L, "REJECT", "Información insuficiente", NOW);
+    }
+
+    @Test void aDecisionThatTheOfferCannotTakeDoesNotCascade() {
+        JobOffer offer = offerInModeration(12L);
+        offer.activate(NOW);
+
+        assertThatThrownBy(() -> service.moderateOffer("7", 12L, "APPROVE", "Motivo"))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_STATE_INVALID));
+
+        verifyNoInteractions(reportsCascade);
+    }
+
+    @Test void resolvingAReportWithAnActionCascadesOnceThroughTheOfferDecision() {
+        JobOffer offer = offerInModeration(12L);
+        offer.activate(NOW);
+        ModerationReport chosen = openReport(5L, ReportTargetType.OFFER, 12L);
+        when(reports.findById(5L)).thenReturn(Optional.of(chosen));
+
+        service.resolveReport("7", 5L, "RESOLVE", "Información falsa", ReportAction.HIDE, null);
+
+        verify(reportsCascade, times(1)).apply("7", 12L, "HIDE", "Información falsa", NOW);
+    }
+
+    @Test void resolvingOrDismissingAReportWithoutAnActionDoesNotDecideOnTheOffer() {
+        ModerationReport resolved = openReport(5L, ReportTargetType.OFFER, 12L);
+        ModerationReport dismissed = openReport(6L, ReportTargetType.OFFER, 12L);
+        when(reports.findById(5L)).thenReturn(Optional.of(resolved));
+        when(reports.findById(6L)).thenReturn(Optional.of(dismissed));
+
+        service.resolveReport("7", 5L, "RESOLVE", "Revisado", null, null);
+        service.resolveReport("7", 6L, "DISMISS", "Sin evidencia", null, null);
+
+        verifyNoInteractions(reportsCascade);
+    }
+
+    @Test void suspendingAnAccountThroughAReportDoesNotCascade() {
+        UserAccount account = account(55L, AccountStatus.ACTIVE, AccountRole.USER);
+        when(accounts.findById(55L)).thenReturn(Optional.of(account));
+        ModerationReport report = openReport(6L, ReportTargetType.USER, 55L);
+        when(reports.findById(6L)).thenReturn(Optional.of(report));
+
+        service.resolveReport("7", 6L, "RESOLVE", "Acoso", ReportAction.SUSPEND, null);
+
+        verifyNoInteractions(reportsCascade);
     }
 
     @Test void aModeratorCannotSuspendAnAdministratorThroughAReport() {

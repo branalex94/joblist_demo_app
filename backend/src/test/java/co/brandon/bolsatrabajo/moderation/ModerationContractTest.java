@@ -189,7 +189,7 @@ class ModerationContractTest extends ApiContractIntegrationTest {
     }
 
     @Test
-    void resolvingWithHideHidesTheOfferAndLeavesOtherReportsOfItOpen() throws Exception {
+    void resolvingWithHideHidesTheOfferAndResolvesTheOtherReportsOfItToo() throws Exception {
         String admin = adminToken();
         Offer offer = publishedOffer(admin);
         long first = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "FALSE_INFORMATION");
@@ -202,10 +202,10 @@ class ModerationContractTest extends ApiContractIntegrationTest {
                 .andExpect(jsonPath("$.data.target.offerStatus").value("HIDDEN"));
 
         assertThat(statusOf(offer.id())).isEqualTo("HIDDEN");
-        assertThat(reportStatus(second)).isEqualTo("OPEN");
+        assertThat(reportStatus(second)).isEqualTo("RESOLVED");
         expectOk(send(get("/api/admin/reports?size=100"), admin), 200, "/api/admin/reports")
                 .andExpect(jsonPath("$.data.content[?(@.id==" + first + ")]", org.hamcrest.Matchers.hasSize(0)))
-                .andExpect(jsonPath("$.data.content[?(@.id==" + second + ")].target.offerStatus").value("HIDDEN"));
+                .andExpect(jsonPath("$.data.content[?(@.id==" + second + ")]", org.hamcrest.Matchers.hasSize(0)));
         expectOk(send(get("/api/admin/actions?size=100"), admin), 200, "/api/admin/actions")
                 .andExpect(jsonPath("$.data.content[?(@.action=='HIDE' && @.targetId==" + offer.id() + ")]",
                         org.hamcrest.Matchers.hasSize(1)))
@@ -304,6 +304,138 @@ class ModerationContractTest extends ApiContractIntegrationTest {
         assertThat(reportStatus(adminReport)).isEqualTo("OPEN");
         assertThat(jdbc.queryForObject("select status from user_accounts where id = ?", String.class, adminId))
                 .isEqualTo("ACTIVE");
+    }
+
+    // ---- cascada de los reportes al decidir sobre una oferta ---------------------------------------------
+
+    private String reportReason(long reportId) {
+        return jdbc.queryForObject("select resolution_reason from moderation_reports where id = ?", String.class,
+                reportId);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions notices(String token) throws Exception {
+        return expectOk(send(get("/api/notifications/mine?size=100"), token), 200, "/api/notifications/mine");
+    }
+
+    @Test
+    void hidingAnOfferResolvesAllItsOpenReportsAsValidAndEachReporterIsTold() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        String first = tokenOf(verifiedAccount());
+        String second = tokenOf(verifiedAccount());
+        String third = tokenOf(verifiedAccount());
+        long a = reportOf(first, "OFFER", offer.id(), "SCAM");
+        long b = reportOf(second, "OFFER", offer.id(), "SPAM");
+        long c = reportOf(third, "OFFER", offer.id(), "FALSE_INFORMATION");
+
+        expectOk(moderate(admin, offer.id(), "HIDE"), 200, "/api/admin/offers/" + offer.id() + "/moderation");
+
+        for (long report : new long[] {a, b, c}) {
+            assertThat(reportStatus(report)).isEqualTo("RESOLVED");
+            assertThat(reportReason(report)).isEqualTo("Motivo de la decisión");
+        }
+        notices(first).andExpect(jsonPath("$.data.content[?(@.targetType=='REPORT' && @.targetId==" + a
+                + " && @.action=='RESOLVE')].reason").value(org.hamcrest.Matchers.hasItem("Motivo de la decisión")));
+        notices(third).andExpect(jsonPath("$.data.content[?(@.targetType=='REPORT' && @.targetId==" + c
+                + " && @.action=='RESOLVE')]", org.hamcrest.Matchers.hasSize(1)));
+        expectOk(send(get("/api/admin/actions?size=100"), admin), 200, "/api/admin/actions")
+                .andExpect(jsonPath("$.data.content[?(@.targetType=='REPORT' && @.action=='RESOLVE' && (@.targetId=="
+                        + a + " || @.targetId==" + b + " || @.targetId==" + c + "))]", org.hamcrest.Matchers.hasSize(3)));
+    }
+
+    @Test
+    void rejectingAnOfferResolvesItsReportsAsValid() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        long a = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "ILLEGAL");
+        long b = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SPAM");
+
+        expectOk(moderate(admin, offer.id(), "REJECT"), 200, "/api/admin/offers/" + offer.id() + "/moderation");
+
+        assertThat(reportStatus(a)).isEqualTo("RESOLVED");
+        assertThat(reportStatus(b)).isEqualTo("RESOLVED");
+    }
+
+    @Test
+    void approvingAnOfferSentToReviewByReportsDismissesThemAndMakesItPublicAgain() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        expectOk(moderate(admin, offer.id(), "APPROVE"), 200, "/api/admin/offers/" + offer.id() + "/moderation");
+        String reporter = tokenOf(verifiedAccount());
+        long a = reportOf(reporter, "OFFER", offer.id(), "SPAM");
+        long b = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SCAM");
+        long c = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SPAM");
+        assertThat(statusOf(offer.id())).isEqualTo("PENDING_REVIEW");
+        expectError(send(get("/api/offers/" + offer.id()), null), 404, "OFFER_NOT_FOUND", "/api/offers/" + offer.id());
+
+        expectOk(json(patch("/api/admin/offers/" + offer.id() + "/review"), admin, """
+                {"approved":true,"reason":"Revisada, cumple las reglas"}"""), 200,
+                "/api/admin/offers/" + offer.id() + "/review")
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.reportedForReview").value(false));
+
+        for (long report : new long[] {a, b, c}) {
+            assertThat(reportStatus(report)).isEqualTo("DISMISSED");
+            assertThat(reportReason(report)).isEqualTo("Revisada, cumple las reglas");
+        }
+        expectOk(send(get("/api/offers/" + offer.id()), null), 200, "/api/offers/" + offer.id());
+        notices(reporter).andExpect(jsonPath("$.data.content[?(@.targetType=='REPORT' && @.targetId==" + a
+                + " && @.action=='DISMISS')]", org.hamcrest.Matchers.hasSize(1)));
+    }
+
+    @Test
+    void closingAnOfferDismissesItsReportsWithAReasonThatSaysItWasClosed() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        long a = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SPAM");
+        long b = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SCAM");
+
+        expectOk(moderate(admin, offer.id(), "CLOSE"), 200, "/api/admin/offers/" + offer.id() + "/moderation");
+
+        for (long report : new long[] {a, b}) {
+            assertThat(reportStatus(report)).isEqualTo("DISMISSED");
+            assertThat(reportReason(report)).isEqualTo("La oferta se cerró. Motivo de la decisión");
+        }
+    }
+
+    @Test
+    void aDecisionTheOfferCannotTakeLeavesItsReportsOpen() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        long report = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SPAM");
+        expectOk(moderate(admin, offer.id(), "CLOSE"), 200, "/api/admin/offers/" + offer.id() + "/moderation");
+        long later = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SCAM");
+
+        expectError(moderate(admin, offer.id(), "HIDE"), 409, "OFFER_STATE_INVALID",
+                "/api/admin/offers/" + offer.id() + "/moderation");
+
+        assertThat(reportStatus(report)).isEqualTo("DISMISSED");
+        assertThat(reportStatus(later)).isEqualTo("OPEN");
+    }
+
+    @Test
+    void dismissingOneReportDoesNotDecideOnTheOfferNorOnTheOtherReports() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        long first = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SPAM");
+        long second = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SCAM");
+        String path = "/api/admin/reports/" + first + "/resolution";
+
+        expectOk(json(patch(path), admin, resolutionBody("DISMISS", null)), 200, path);
+
+        assertThat(reportStatus(first)).isEqualTo("DISMISSED");
+        assertThat(reportStatus(second)).isEqualTo("OPEN");
+        assertThat(statusOf(offer.id())).isEqualTo("PENDING_REVIEW");
+    }
+
+    @Test
+    void anOfferWithoutReportsIsDecidedAsBefore() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+
+        expectOk(moderate(admin, offer.id(), "HIDE"), 200, "/api/admin/offers/" + offer.id() + "/moderation")
+                .andExpect(jsonPath("$.data.status").value("HIDDEN"))
+                .andExpect(jsonPath("$.data.reportedForReview").value(false));
     }
 
     @Test

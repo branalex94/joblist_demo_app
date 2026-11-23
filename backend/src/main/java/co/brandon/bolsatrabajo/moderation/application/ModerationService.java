@@ -37,13 +37,14 @@ public class ModerationService {
     private final RefreshTokenRepository sessions;
     private final ApplicationClosureService applicationClosure;
     private final ReportTargetSummaries targets;
+    private final OfferReportsCascade reportsCascade;
     private final Clock clock;
     public ModerationService(UserAccountRepository accounts, JobOfferRepository offers, ModerationReportRepository reports,
             ModerationAppealRepository appeals, ModerationActionRepository actions, ModerationNoticeRepository notices,
             RefreshTokenRepository sessions, ApplicationClosureService applicationClosure, ReportTargetSummaries targets,
-            Clock clock) {
+            OfferReportsCascade reportsCascade, Clock clock) {
         this.accounts=accounts; this.offers=offers; this.reports=reports; this.appeals=appeals; this.actions=actions;
-        this.notices=notices; this.sessions=sessions; this.applicationClosure=applicationClosure; this.targets=targets; this.clock=clock;
+        this.notices=notices; this.sessions=sessions; this.applicationClosure=applicationClosure; this.targets=targets; this.reportsCascade=reportsCascade; this.clock=clock;
     }
 
     @Transactional
@@ -53,6 +54,8 @@ public class ModerationService {
         // Cerrar una oferta cierra también sus postulaciones abiertas, en la misma transacción.
         if ("CLOSE".equals(action)) applicationClosure.closeOpenApplications(offerId);
         audit(actor,"OFFER",String.valueOf(offerId),action,normalized,now); notice(offer.getAuthor(),"OFFER",String.valueOf(offerId),action,normalized,now);
+        // Una decisión sobre la oferta resuelve también sus reportes abiertos, sea cual sea la vía por la que llegó.
+        reportsCascade.apply(actor,offerId,action,normalized,now);
         return OfferService.response(offer);
     }
 
