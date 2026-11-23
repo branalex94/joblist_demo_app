@@ -13,14 +13,14 @@ export interface OfferRequest {
   contactEmail: string | null;
 }
 export interface PublicOffer {
-  id: number; authorName: string; categoryId: number; categoryName: string; type: OfferType;
+  id: number; authorId: number; authorName: string; categoryId: number; categoryName: string; type: OfferType;
   title: string; description: string; responsibilities: string; municipality: string;
   salaryMin: number | null; salaryMax: number | null; contactEmail: string | null; createdAt: string;
 }
 /** El contacto del autor de una oferta de servicio, solo para cuentas verificadas. */
 export interface OfferContact { phone: string; whatsappUrl: string; }
 export interface OwnOffer extends PublicOffer {
-  authorId: number; authorPhone: string; address: string | null; status: OfferStatus;
+  authorPhone: string; address: string | null; status: OfferStatus;
   reviewReason: string | null; updatedAt: string;
 }
 

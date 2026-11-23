@@ -10,7 +10,7 @@ import { PublicOffer } from '../../../../core/offers/offers-api.service';
 import { OfferDetailPageComponent } from './offer-detail-page.component';
 
 const OFFER: PublicOffer = {
-  id: 7, authorName: 'Comercial ABC', categoryId: 1, categoryName: 'Comercio', type: 'JOB', title: 'Auxiliar',
+  id: 7, authorId: 21, authorName: 'Comercial ABC', categoryId: 1, categoryName: 'Comercio', type: 'JOB', title: 'Auxiliar',
   description: 'Descripción', responsibilities: 'Atender', municipality: 'Puerto Asís', salaryMin: null, salaryMax: null,
   contactEmail: null, createdAt: '2026-11-19T12:00:00Z',
 };

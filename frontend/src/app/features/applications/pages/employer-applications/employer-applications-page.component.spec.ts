@@ -9,7 +9,7 @@ import { EmployerApplicationsPageComponent } from './employer-applications-page.
 const API = 'http://localhost:8080/api';
 const WHATSAPP = 'https://wa.me/573001234567?text=Hola%20%22Auxiliar%22';
 const APPLICATION: EmployerApplication = {
-  id: 3, offerId: 5, offerTitle: 'Auxiliar', applicantName: 'Ana', status: 'SUBMITTED',
+  id: 3, offerId: 5, offerTitle: 'Auxiliar', applicantId: 31, applicantName: 'Ana', status: 'SUBMITTED',
   appliedAt: '2026-11-19T12:00:00Z', contactAvailable: true,
 };
 

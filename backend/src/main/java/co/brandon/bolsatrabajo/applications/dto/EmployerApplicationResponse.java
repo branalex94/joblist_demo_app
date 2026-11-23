@@ -4,5 +4,5 @@ import java.time.Instant;
 
 import co.brandon.bolsatrabajo.applications.domain.ApplicationStatus;
 
-public record EmployerApplicationResponse(long id, long offerId, String offerTitle, String applicantName,
+public record EmployerApplicationResponse(long id, long offerId, String offerTitle, long applicantId, String applicantName,
         ApplicationStatus status, Instant appliedAt, boolean contactAvailable) {}

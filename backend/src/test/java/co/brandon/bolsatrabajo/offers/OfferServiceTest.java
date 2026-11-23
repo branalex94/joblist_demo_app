@@ -280,6 +280,7 @@ class OfferServiceTest {
         PublicOfferResponse item = result.getContent().get(0);
         assertThat(result.getTotalElements()).isEqualTo(1);
         assertThat(item.title()).isEqualTo("Auxiliar");
+        assertThat(item.authorId()).isEqualTo(42L);
         assertThat(item.authorName()).isEqualTo("Ana Torres");
         assertThat(Arrays.stream(PublicOfferResponse.class.getRecordComponents())
                 .map(component -> component.getName()).toList())

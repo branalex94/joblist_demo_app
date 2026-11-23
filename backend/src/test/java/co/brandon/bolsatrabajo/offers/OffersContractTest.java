@@ -174,8 +174,20 @@ class OffersContractTest extends ApiContractIntegrationTest {
 
         expectOk(send(get(path), null), 200, path)
                 .andExpect(jsonPath("$.data.title").value("Cocinero"))
-                .andExpect(jsonPath("$.data.authorPhone").doesNotExist());
+                .andExpect(jsonPath("$.data.authorId").value(offer.get("authorId").asLong()))
+                .andExpect(jsonPath("$.data.authorPhone").doesNotExist())
+                .andExpect(jsonPath("$.data.address").doesNotExist());
         expectError(send(get("/api/offers/999999999"), null), 404, "OFFER_NOT_FOUND", "/api/offers/999999999");
+    }
+
+    @Test
+    void anOfferThatIsNotPublicDoesNotRevealItsAuthor() throws Exception {
+        String admin = adminToken();
+        JsonNode pending = publish(tokenOf(employerAccount()), newCategory(admin), "Aún sin aprobar");
+        String path = "/api/offers/" + pending.get("id").asLong();
+
+        expectError(send(get(path), null), 404, "OFFER_NOT_FOUND", path)
+                .andExpect(jsonPath("$.details").isEmpty());
     }
 
     @Test
@@ -212,6 +224,8 @@ class OffersContractTest extends ApiContractIntegrationTest {
 
         expectOk(send(get("/api/offers?size=5&q=Soldador contrato"), null), 200, "/api/offers")
                 .andExpect(jsonPath("$.data.content[0].id").value(offer.get("id").asLong()))
+                .andExpect(jsonPath("$.data.content[0].authorId").value(offer.get("authorId").asLong()))
+                .andExpect(jsonPath("$.data.content[0].authorPhone").doesNotExist())
                 .andExpect(jsonPath("$.data.page.size").value(5))
                 .andExpect(jsonPath("$.data.page.totalElements").value(1))
                 .andExpect(jsonPath("$.data.pageable").doesNotExist())

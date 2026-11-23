@@ -193,6 +193,7 @@ Assert-Status 'Administrador aprueba la oferta' (Invoke-Api PATCH "/admin/offers
 $publicOffer = Invoke-Api GET "/offers/$offerId"
 Assert-Status 'Oferta aprobada es visible públicamente' $publicOffer 200
 Assert-True 'El detalle público incluye el correo empresarial' ($publicOffer.Body.contactEmail -eq "rrhh$runId@empresa.test") "obtenido: $($publicOffer.Body.contactEmail)"
+Assert-True 'El detalle público trae el authorId de la oferta propia' ($null -ne $publicOffer.Body.authorId -and $publicOffer.Body.authorId -eq $offer.Body.authorId) "obtenido: $($publicOffer.Body.authorId)"
 Assert-True 'Detalle público sin teléfono ni dirección' (-not ($publicOffer.Raw -match [regex]::Escape($companyPhone)) -and -not ($publicOffer.Raw -match 'Barrio Centro'))
 $search = Invoke-Api GET "/offers?q=$runId"
 Assert-True 'Búsqueda pública encuentra la oferta activa' ($search.Status -eq 200 -and @($search.Body.content | Where-Object { $_.id -eq $offerId }).Count -eq 1)
@@ -208,6 +209,8 @@ Assert-True 'El error trae el sobre con el code estable' ($duplicate.Code -eq 'A
 $received = Invoke-Api GET "/offers/$offerId/applications" -Token $company.accessToken
 Assert-Status 'Empresa titular ve sus postulaciones' $received 200
 Assert-True 'Listado de postulaciones sin teléfono y con contacto habilitado para la empresa verificada' (-not ($received.Raw -match [regex]::Escape($workerPhone)) -and @($received.Body.content)[0].contactAvailable)
+$workerId = (Invoke-Api GET '/me' -Token $worker.accessToken).Body.id
+Assert-True 'La postulación de la empresa trae el applicantId del trabajador' (@($received.Body.content | Where-Object { $_.applicantId -eq $workerId }).Count -ge 1) "esperado: $workerId"
 Assert-Status 'Cuenta sin empresa verificada no obtiene el teléfono' (Invoke-Api GET "/applications/$applicationId/contact" -Token $other.accessToken) 403
 Assert-Status 'Tercero no ve postulaciones de la oferta ajena' (Invoke-Api GET "/offers/$offerId/applications" -Token $other.accessToken) 403, 404
 

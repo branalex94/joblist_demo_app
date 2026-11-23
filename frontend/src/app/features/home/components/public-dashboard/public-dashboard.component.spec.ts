@@ -9,7 +9,7 @@ import { PublicDashboardComponent } from './public-dashboard.component';
 const OFFERS = 'http://localhost:8080/api/offers';
 const CATEGORIES = 'http://localhost:8080/api/categories';
 const offer = (id: number, extra: object = {}) => ({
-  id, authorName: 'Ana T.', categoryId: 1, categoryName: 'Comercio', type: 'JOB', title: `Oferta ${id}`,
+  id, authorId: 8, authorName: 'Ana T.', categoryId: 1, categoryName: 'Comercio', type: 'JOB', title: `Oferta ${id}`,
   description: 'd', responsibilities: 'r', municipality: 'Puerto Asís', salaryMin: null, salaryMax: null,
   contactEmail: null, createdAt: '2026-11-20T10:00:00Z', ...extra,
 });

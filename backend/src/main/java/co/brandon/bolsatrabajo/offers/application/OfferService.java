@@ -184,7 +184,8 @@ public class OfferService {
     }
 
     private static PublicOfferResponse publicResponse(JobOffer offer) {
-        return new PublicOfferResponse(offer.getId(), offer.getAuthor().getFullName(), offer.getCategory().getId(),
+        return new PublicOfferResponse(offer.getId(), offer.getAuthor().getId(), offer.getAuthor().getFullName(),
+                offer.getCategory().getId(),
                 offer.getCategory().getName(), offer.getType(), offer.getTitle(), offer.getDescription(),
                 offer.getResponsibilities(), offer.getMunicipality(), offer.getSalaryMin(), offer.getSalaryMax(),
                 offer.getContactEmail(), offer.getCreatedAt());

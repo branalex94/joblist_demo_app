@@ -9,7 +9,7 @@ export interface ApplicantApplication {
   id: number; offerId: number; offerTitle: string; status: ApplicationStatus; appliedAt: string;
 }
 export interface EmployerApplication extends ApplicantApplication {
-  applicantName: string; contactAvailable: boolean;
+  applicantId: number; applicantName: string; contactAvailable: boolean;
 }
 export interface ApplicantContact { phone: string; whatsappUrl: string; }
 

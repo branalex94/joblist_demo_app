@@ -124,10 +124,19 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
     @Test
     void theOwnerSeesApplicantsPaginatedAndWithoutPhones() throws Exception {
         Scenario scenario = activeOffer();
+        String firstApplicant = tokenOf(verifiedAccount());
+        apply(firstApplicant, scenario.offerId());
         apply(tokenOf(verifiedAccount()), scenario.offerId());
-        apply(tokenOf(verifiedAccount()), scenario.offerId());
+        long firstApplicantId = dataOf(send(get("/api/me"), firstApplicant)).get("id").asLong();
         String path = "/api/offers/" + scenario.offerId() + "/applications";
 
+        expectOk(send(get(path + "?size=100"), scenario.employer()), 200, path)
+                .andExpect(jsonPath("$.data.content[?(@.applicantId==" + firstApplicantId + ")]",
+                        org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.data.content[0].applicantId").isNumber())
+                .andExpect(jsonPath("$.data.content[1].applicantId").isNumber())
+                .andExpect(jsonPath("$.data.content[0].phone").doesNotExist());
+        expectError(send(get(path), null), 401, "UNAUTHENTICATED", path);
         expectOk(send(get(path + "?size=1"), scenario.employer()), 200, path)
                 .andExpect(jsonPath("$.data.content.length()").value(1))
                 .andExpect(jsonPath("$.data.content[0].applicantName").value("Ana Torres"))
@@ -147,12 +156,15 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
     @Test
     void updatingTheStatusReturnsTheApplicationAndAnInvalidTransitionIs409() throws Exception {
         Scenario scenario = activeOffer();
-        long applicationId = apply(tokenOf(verifiedAccount()), scenario.offerId()).get("id").asLong();
+        String applicant = tokenOf(verifiedAccount());
+        long applicationId = apply(applicant, scenario.offerId()).get("id").asLong();
+        long applicantId = dataOf(send(get("/api/me"), applicant)).get("id").asLong();
         String path = "/api/applications/" + applicationId + "/status";
 
         expectOk(json(patch(path), scenario.employer(), """
                 {"status":"IN_REVIEW"}"""), 200, path)
                 .andExpect(jsonPath("$.data.id").value(applicationId))
+                .andExpect(jsonPath("$.data.applicantId").value(applicantId))
                 .andExpect(jsonPath("$.data.status").value("IN_REVIEW"))
                 .andExpect(jsonPath("$.data.applicantName").value("Ana Torres"));
         expectError(json(patch(path), scenario.employer(), """

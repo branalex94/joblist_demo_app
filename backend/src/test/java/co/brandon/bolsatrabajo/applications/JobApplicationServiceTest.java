@@ -143,6 +143,7 @@ class JobApplicationServiceTest {
         var result = page.getContent();
         assertThat(page.getTotalElements()).isEqualTo(1);
         assertThat(result).hasSize(1);
+        assertThat(result.get(0).applicantId()).isEqualTo(11L);
         assertThat(result.get(0).applicantName()).isEqualTo("Ana Torres");
         assertThat(result.get(0).contactAvailable()).isTrue();
         assertThat(java.util.Arrays.stream(result.get(0).getClass().getRecordComponents())

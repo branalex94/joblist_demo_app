@@ -138,7 +138,7 @@ public class JobApplicationService {
 
     private static EmployerApplicationResponse employerResponse(JobApplication application, boolean contactAvailable) {
         return new EmployerApplicationResponse(application.getId(), application.getOffer().getId(),
-                application.getOffer().getTitle(), application.getApplicant().getFullName(),
+                application.getOffer().getTitle(), application.getApplicant().getId(), application.getApplicant().getFullName(),
                 application.getStatus(), application.getAppliedAt(), contactAvailable);
     }
 }
