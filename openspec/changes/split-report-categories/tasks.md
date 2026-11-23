@@ -11,9 +11,9 @@
 
 ## 2. Migración V9
 
-- [ ] 2.1 Crear `V9__split_report_categories.sql`: reemplazar `moderation_reports_category_check`, convertir los datos con el mapa del diseño según `target_type` y agregar el `CHECK` nuevo; verificar con `mvnw.cmd test -Dtest=SchemaMigrationTest` (requiere Docker)
-- [ ] 2.2 Agregar una prueba de migración con PostgreSQL real (Testcontainers) que inserte un reporte de cada categoría vieja para cada objetivo, aplique `V9` y compruebe la categoría nueva, el total, los estados y las claves de deduplicación sin cambios; verificar que pasa
-- [ ] 2.3 Actualizar en `docs/orden-de-implementacion.md` las migraciones usadas (`V9`) y revisar el ejemplo de `docs/database-migrations.md`; verificar leyendo ambos documentos
+- [x] 2.1 Crear `V9__split_report_categories.sql`: reemplazar `moderation_reports_category_check`, convertir los datos con el mapa del diseño según `target_type` y agregar el `CHECK` nuevo; verificar con `mvnw.cmd test -Dtest=SchemaMigrationTest` (requiere Docker)
+- [x] 2.2 Agregar una prueba de migración con PostgreSQL real (Testcontainers) que inserte un reporte de cada categoría vieja para cada objetivo, aplique `V9` y compruebe la categoría nueva, el total, los estados y las claves de deduplicación sin cambios; verificar que pasa
+- [x] 2.3 Actualizar en `docs/orden-de-implementacion.md` las migraciones usadas (`V9`) y revisar el ejemplo de `docs/database-migrations.md`; verificar leyendo ambos documentos
 
 ## 3. Frontend: tipo, rótulos y panel
 
