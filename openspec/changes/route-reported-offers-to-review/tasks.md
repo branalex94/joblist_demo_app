@@ -22,8 +22,8 @@
 
 ## 4. E2E y verificación final
 
-- [ ] 4.1 En `scripts/e2e-api.ps1` agregar el envío a revisión por tres reportes de cuentas distintas (la oferta deja de ser pública y `reportedForReview` es verdadero) y su cascada al ocultarla desde un reporte (los tres reportes salen de la lista de abiertos); verificar ejecutando el script contra Compose reconstruido
-- [ ] 4.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [x] 4.1 En `scripts/e2e-api.ps1` agregar el envío a revisión por tres reportes de cuentas distintas (la oferta deja de ser pública y `reportedForReview` es verdadero) y su cascada al ocultarla desde un reporte (los tres reportes salen de la lista de abiertos); verificar ejecutando el script contra Compose reconstruido
+- [x] 4.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
 - [ ] 4.3 Recorrer en el navegador: tres cuentas verificadas reportan la misma oferta, la oferta deja de verse en `/offers`, aparece «Reportada» en `/admin/offers` con su enlace, y aprobarla o ocultarla resuelve los reportes en `/admin/reports` (verificación manual con las cuentas de `docs/dev-test-users.md`)
 
 ## Workflow follow-up

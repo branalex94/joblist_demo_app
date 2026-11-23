@@ -328,6 +328,32 @@ $stillOpen = Invoke-Api GET '/admin/reports?size=100' -Token $admin.accessToken
 Assert-True 'El reporte sigue abierto cuando la acción falla' (@($stillOpen.Body.content | Where-Object { $_.id -eq $closedOfferReport.Body.id }).Count -eq 1)
 Assert-Status 'Se descarta el reporte sin acción' (Invoke-Api PATCH "/admin/reports/$($closedOfferReport.Body.id)/resolution" @{ decision = 'DISMISS'; reason = 'La oferta ya estaba cerrada' } $admin.accessToken) 200
 
+Write-Host "`n== Oferta enviada a revisión por reportes" -ForegroundColor Cyan
+$reviewOffer = Invoke-Api POST '/offers' $offerBody $company.accessToken
+Assert-Status 'La empresa publica una oferta que será reportada' $reviewOffer 201
+$reviewOfferId = $reviewOffer.Body.id
+Assert-Status 'El administrador aprueba la oferta que será reportada' (Invoke-Api PATCH "/admin/offers/$reviewOfferId/review" @{ approved = $true; reason = 'Cumple las reglas' } $admin.accessToken) 200
+Assert-Status 'Primer reporte de la oferta' (Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $reviewOfferId; category = 'SPAM' } $other.accessToken) 201
+Assert-Status 'Segundo reporte de la oferta' (Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $reviewOfferId; category = 'SCAM' } $worker.accessToken) 201
+Assert-Status 'Con dos reportes la oferta sigue siendo pública' (Invoke-Api GET "/offers/$reviewOfferId") 200
+Assert-Status 'Tercer reporte de la oferta' (Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $reviewOfferId; category = 'FALSE_INFORMATION' } $admin.accessToken) 201
+Assert-Status 'Con el tercer reporte la oferta deja de ser pública' (Invoke-Api GET "/offers/$reviewOfferId") 404
+$ownReviewOffers = Invoke-Api GET '/offers/mine?size=100' -Token $company.accessToken
+Assert-True 'La empresa ve su oferta en revisión y reportada' (@($ownReviewOffers.Body.content | Where-Object { $_.id -eq $reviewOfferId -and $_.status -eq 'PENDING_REVIEW' -and $_.reportedForReview }).Count -eq 1)
+$pendingQueue = Invoke-Api GET '/admin/offers?status=PENDING_REVIEW&sort=createdAt,desc&size=100' -Token $admin.accessToken
+Assert-True 'La cola de moderación marca la oferta como reportada' (@($pendingQueue.Body.content | Where-Object { $_.id -eq $reviewOfferId -and $_.reportedForReview }).Count -eq 1)
+$reviewHistory = Invoke-Api GET '/admin/actions?size=100' -Token $admin.accessToken
+Assert-True 'El historial registra el envío a revisión por el sistema' (@($reviewHistory.Body.content | Where-Object { $_.action -eq 'SENT_TO_REVIEW' -and $_.targetId -eq $reviewOfferId -and $_.actorId -eq 'SYSTEM' }).Count -eq 1)
+$reviewReports = Invoke-Api GET '/admin/reports?size=100' -Token $admin.accessToken
+$reportsOfOffer = @($reviewReports.Body.content | Where-Object { $_.targetType -eq 'OFFER' -and $_.targetId -eq $reviewOfferId })
+Assert-True 'Los tres reportes de la oferta están abiertos' ($reportsOfOffer.Count -eq 3) "reportes: $($reportsOfOffer.Count)"
+$hideFromReport = Invoke-Api PATCH "/admin/reports/$($reportsOfOffer[0].id)/resolution" @{ decision = 'RESOLVE'; reason = 'Información falsa confirmada'; action = 'HIDE' } $admin.accessToken
+Assert-Status 'Resolver un reporte con HIDE oculta la oferta' $hideFromReport 200
+$afterHide = Invoke-Api GET '/admin/reports?size=100' -Token $admin.accessToken
+Assert-True 'La cascada resuelve los tres reportes de la oferta' (@($afterHide.Body.content | Where-Object { $_.targetType -eq 'OFFER' -and $_.targetId -eq $reviewOfferId }).Count -eq 0)
+$ownAfterHide = Invoke-Api GET '/offers/mine?size=100' -Token $company.accessToken
+Assert-True 'La oferta queda oculta y ya no está reportada' (@($ownAfterHide.Body.content | Where-Object { $_.id -eq $reviewOfferId -and $_.status -eq 'HIDDEN' -and -not $_.reportedForReview }).Count -eq 1)
+
 Write-Host "`n== Cierre de oferta y de sesión" -ForegroundColor Cyan
 # El trabajador ya se postuló a la oferta (SUBMITTED); otra persona se postula y la empresa la acepta antes del cierre.
 $acceptedApplicantPhone = New-VerifiedAccount 'E2E Aceptado' '5'
