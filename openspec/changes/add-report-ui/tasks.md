@@ -27,8 +27,8 @@
 
 ## 5. Verificación final
 
-- [ ] 5.1 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
-- [ ] 5.2 Ejecutar `scripts/e2e-api.ps1` contra Compose reconstruido y verificar que pasa sin fallos
+- [x] 5.1 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [x] 5.2 Ejecutar `scripts/e2e-api.ps1` contra Compose reconstruido y verificar que pasa sin fallos
 - [ ] 5.3 Recorrer en el navegador el reporte de una oferta y de su autor desde el detalle, de un postulante desde las postulaciones recibidas y de una oferta desde Mis postulaciones, con una cuenta verificada, una sin verificar, un visitante y la persona autora, y comprobar el reporte en `/admin/reports` (verificación manual con las cuentas de `docs/dev-test-users.md`)
 
 ## Workflow follow-up
