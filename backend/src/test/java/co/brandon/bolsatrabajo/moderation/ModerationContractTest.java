@@ -68,8 +68,37 @@ class ModerationContractTest extends ApiContractIntegrationTest {
                 {"targetType":"OFFER","targetId":999999999,"category":"SPAM"}"""), 404,
                 "REPORTED_OFFER_NOT_FOUND", "/api/reports");
         expectError(json(post("/api/reports"), reporter, """
-                {"targetType":"USER","targetId":%d,"category":"SPAM"}""".formatted(accountId(reporter))), 400,
+                {"targetType":"USER","targetId":%d,"category":"SUSPICIOUS_BEHAVIOR"}""".formatted(accountId(reporter))), 400,
                 "CANNOT_REPORT_OWN_ACCOUNT", "/api/reports");
+    }
+
+    @Test
+    void reportCategoriesMustMatchTheTargetAndOtherNeedsAnExplanation() throws Exception {
+        Offer offer = publishedOffer(adminToken());
+        String reporter = tokenOf(verifiedAccount());
+
+        expectError(json(post("/api/reports"), reporter, """
+                {"targetType":"OFFER","targetId":%d,"category":"IMPERSONATION"}""".formatted(offer.id())),
+                400, "REPORT_CATEGORY_NOT_ALLOWED", "/api/reports")
+                .andExpect(jsonPath("$.details[0].field").value("category"))
+                .andExpect(jsonPath("$.details[0].code").value("REPORT_CATEGORY_NOT_ALLOWED"));
+        expectError(json(post("/api/reports"), reporter, """
+                {"targetType":"USER","targetId":%d,"category":"ILLEGAL"}""".formatted(accountId(offer.owner()))),
+                400, "REPORT_CATEGORY_NOT_ALLOWED", "/api/reports");
+        expectError(json(post("/api/reports"), reporter, """
+                {"targetType":"OFFER","targetId":%d,"category":"OTHER","explanation":"   "}""".formatted(offer.id())),
+                400, "REPORT_EXPLANATION_REQUIRED", "/api/reports")
+                .andExpect(jsonPath("$.details[0].field").value("explanation"));
+        expectError(json(post("/api/reports"), reporter, """
+                {"targetType":"OFFER","targetId":%d,"category":"FRAUD"}""".formatted(offer.id())),
+                400, "MALFORMED_REQUEST", "/api/reports");
+        expectError(json(post("/api/reports"), reporter, """
+                {"targetType":"OFFER","targetId":999999999,"category":"IMPERSONATION"}"""),
+                400, "REPORT_CATEGORY_NOT_ALLOWED", "/api/reports");
+        expectOk(json(post("/api/reports"), reporter, """
+                {"targetType":"OFFER","targetId":%d,"category":"OTHER","explanation":"  Pide dinero  "}"""
+                .formatted(offer.id())), 201, "/api/reports")
+                .andExpect(jsonPath("$.data.category").value("OTHER"));
     }
 
     @Test

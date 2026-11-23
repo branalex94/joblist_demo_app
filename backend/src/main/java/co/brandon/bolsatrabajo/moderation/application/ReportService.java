@@ -1,12 +1,14 @@
 package co.brandon.bolsatrabajo.moderation.application;
 
 import java.time.Clock;
+import java.util.List;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import co.brandon.bolsatrabajo.common.error.ApiErrorDetail;
 import co.brandon.bolsatrabajo.common.error.ApiException;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
@@ -18,6 +20,7 @@ import co.brandon.bolsatrabajo.auth.persistence.RefreshTokenRepository;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationAction;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationNotice;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationReport;
+import co.brandon.bolsatrabajo.moderation.domain.ReportCategory;
 import co.brandon.bolsatrabajo.moderation.domain.ReportStatus;
 import co.brandon.bolsatrabajo.moderation.domain.ReportTargetType;
 import co.brandon.bolsatrabajo.moderation.dto.CreateReportRequest;
@@ -58,6 +61,7 @@ public class ReportService {
         if (reporter.getStatus() != AccountStatus.ACTIVE || !reporter.isPhoneVerified()) {
             throw new ApiException(ErrorCode.VERIFIED_ACCOUNT_REQUIRED);
         }
+        validateCategory(request);
         validateTarget(reporter, request);
         String key = deduplicationKey(reporter.getId(), request.targetType(), request.targetId());
         if (reports.existsByCurrentDeduplicationKey(key)) {
@@ -88,6 +92,20 @@ public class ReportService {
             return new ModerationQueueItem(type, row.getTargetId(), count,
                     type == ReportTargetType.OFFER && count >= REVIEW_THRESHOLD);
         });
+    }
+
+    private void validateCategory(CreateReportRequest request) {
+        if (!request.category().appliesTo(request.targetType())) {
+            throw fieldError(ErrorCode.REPORT_CATEGORY_NOT_ALLOWED, "category");
+        }
+        if (request.category() == ReportCategory.OTHER && normalize(request.explanation()) == null) {
+            throw fieldError(ErrorCode.REPORT_EXPLANATION_REQUIRED, "explanation");
+        }
+    }
+
+    private static ApiException fieldError(ErrorCode code, String field) {
+        return new ApiException(code, code.defaultMessage(),
+                List.of(new ApiErrorDetail(field, code.name(), code.defaultMessage())));
     }
 
     private void validateTarget(UserAccount reporter, CreateReportRequest request) {

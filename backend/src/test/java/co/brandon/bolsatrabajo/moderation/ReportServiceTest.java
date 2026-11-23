@@ -25,6 +25,8 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import co.brandon.bolsatrabajo.common.error.ApiErrorAssertions;
+import co.brandon.bolsatrabajo.common.error.ApiErrorDetail;
+import co.brandon.bolsatrabajo.common.error.ApiException;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
 
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
@@ -136,6 +138,60 @@ class ReportServiceTest {
     }
 
     @Test
+    void rejectsACategoryThatDoesNotBelongToTheTargetTypeBeforeLookingUpTheTarget() {
+        when(accounts.findById(11L)).thenReturn(Optional.of(account(11L)));
+
+        assertThatThrownBy(() -> service.submit("11", new CreateReportRequest(ReportTargetType.OFFER, 90L,
+                ReportCategory.IMPERSONATION, null)))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_CATEGORY_NOT_ALLOWED))
+                .satisfies(e -> assertThat(((ApiException) e).details())
+                        .containsExactly(new ApiErrorDetail("category", "REPORT_CATEGORY_NOT_ALLOWED",
+                                ErrorCode.REPORT_CATEGORY_NOT_ALLOWED.defaultMessage())));
+        assertThatThrownBy(() -> service.submit("11", new CreateReportRequest(ReportTargetType.USER, 90L,
+                ReportCategory.ILLEGAL, "Contenido prohibido")))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_CATEGORY_NOT_ALLOWED));
+        verify(offers, never()).existsById(any());
+        verify(accounts, never()).findById(90L);
+        verify(reports, never()).save(any());
+    }
+
+    @Test
+    void otherRequiresAnExplanationWithTextForOffersAndUsers() {
+        when(accounts.findById(11L)).thenReturn(Optional.of(account(11L)));
+
+        for (ReportTargetType type : ReportTargetType.values()) {
+            for (String explanation : new String[] {null, "", "   "}) {
+                assertThatThrownBy(() -> service.submit("11", new CreateReportRequest(type, 90L,
+                        ReportCategory.OTHER, explanation)))
+                        .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_EXPLANATION_REQUIRED))
+                        .satisfies(e -> assertThat(((ApiException) e).details())
+                                .extracting(ApiErrorDetail::field).containsExactly("explanation"));
+            }
+        }
+        verify(reports, never()).save(any());
+    }
+
+    @Test
+    void otherWithAnExplanationIsStoredTrimmedAndOtherCategoriesDoNotNeedOne() {
+        when(accounts.findById(11L)).thenReturn(Optional.of(account(11L)));
+        when(offers.existsById(90L)).thenReturn(true);
+        when(reports.save(any(ModerationReport.class))).thenAnswer(invocation -> {
+            ModerationReport report = invocation.getArgument(0);
+            ReflectionTestUtils.setField(report, "id", 1L);
+            return report;
+        });
+
+        service.submit("11", new CreateReportRequest(ReportTargetType.OFFER, 90L, ReportCategory.OTHER,
+                "  Pide dinero por adelantado  "));
+        service.submit("11", new CreateReportRequest(ReportTargetType.OFFER, 90L, ReportCategory.SPAM, null));
+
+        var saved = org.mockito.ArgumentCaptor.forClass(ModerationReport.class);
+        verify(reports, org.mockito.Mockito.times(2)).save(saved.capture());
+        assertThat(saved.getAllValues()).extracting(ModerationReport::getExplanation)
+                .containsExactly("Pide dinero por adelantado", null);
+    }
+
+    @Test
     void fiveDistinctReportsAfterTemporarySuspensionPermanentlySuspendUserAndAuditCause() {
         long targetId = 90L;
         UserAccount target = account(targetId);
@@ -206,11 +262,11 @@ class ReportServiceTest {
     }
 
     private static CreateReportRequest report(long targetId) {
-        return new CreateReportRequest(ReportTargetType.OFFER, targetId, ReportCategory.FRAUD, "Información sospechosa");
+        return new CreateReportRequest(ReportTargetType.OFFER, targetId, ReportCategory.SCAM, "Información sospechosa");
     }
 
     private static CreateReportRequest userReport(long targetId) {
-        return new CreateReportRequest(ReportTargetType.USER, targetId, ReportCategory.FRAUD, "Suplantación confirmada");
+        return new CreateReportRequest(ReportTargetType.USER, targetId, ReportCategory.IMPERSONATION, "Suplantación confirmada");
     }
 
     private static UserAccount account(long id) {

@@ -80,6 +80,15 @@ El servidor vuelve a comprobar la empresa verificada, titularidad y postulación
 | GET | `/notifications/mine` | Titular | Avisos de moderación propios; paginado, del más reciente al más antiguo |
 | GET | `/admin/actions` | Moderador o administrador | Historial auditable; paginado, del más reciente al más antiguo |
 
+**Categorías de `POST /reports`.** La categoría debe corresponder al tipo de objetivo:
+
+| Objetivo | Categorías (rótulo) |
+|---|---|
+| `OFFER` | `SUSPICIOUS_OFFER` (oferta sospechosa), `FALSE_INFORMATION` (información falsa), `INAPPROPRIATE_CONTENT` (contenido inapropiado), `SCAM` (posible estafa), `SPAM`, `ILLEGAL` (contenido prohibido), `PRIVACY` (datos personales), `OTHER` (otro) |
+| `USER` | `IMPERSONATION` (suplantación), `HARASSMENT` (acoso), `SUSPICIOUS_BEHAVIOR` (comportamiento sospechoso), `SCAM_ATTEMPT` (intento de estafa), `PRIVACY` (datos personales), `OTHER` (otro) |
+
+Una categoría de otro objetivo es `400` `REPORT_CATEGORY_NOT_ALLOWED`, y `OTHER` sin explicación (ausente o en blanco) es `400` `REPORT_EXPLANATION_REQUIRED`; ambos llevan `details` con `{ field, code, msg }` del campo (`category` o `explanation`) y se validan antes de buscar el objetivo. Un valor que no existe (por ejemplo `FRAUD`, retirada en la migración `V9`) es `400` `MALFORMED_REQUEST`. En las demás categorías la explicación es opcional (máximo 1000 caracteres).
+
 En todas las respuestas de moderación `targetId` es un número, `targetType` es uno de `USER`, `OFFER`, `REPORT` o `APPEAL` (los reportes solo admiten `USER` y `OFFER`), el `status` de una apelación es `OPEN`, `ACCEPTED` o `REJECTED`, y `actorId` es texto porque puede ser el identificador de una cuenta o `SYSTEM`/`SYSTEM_BOOTSTRAP`. Los avisos, las apelaciones y el historial usan los mismos nombres de campo para el mismo concepto.
 
 Los reportantes no se exponen a las personas reportadas. La decisión y el motivo se comunican al afectado mediante notificaciones.
@@ -275,6 +284,8 @@ Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si es
 | `REPORT_ALREADY_OPEN` | 409 | Ya tienes un reporte activo sobre este objetivo. |
 | `CANNOT_REPORT_OWN_ACCOUNT` | 400 | No puedes reportar tu propia cuenta. |
 | `REPORT_DECISION_INVALID` | 400 | La decisión debe ser RESOLVE o DISMISS. |
+| `REPORT_CATEGORY_NOT_ALLOWED` | 400 | La categoría no corresponde al tipo de objetivo reportado. |
+| `REPORT_EXPLANATION_REQUIRED` | 400 | Explica el motivo del reporte cuando la categoría es «Otro». |
 | `REASON_REQUIRED` | 400 | Indica el motivo. |
 | `SUSPENSION_END_INVALID` | 400 | La fecha de fin de la suspensión debe ser futura. |
 | `ADMIN_SUSPENSION_FORBIDDEN` | 403 | Solo un administrador puede suspender a otro administrador. |

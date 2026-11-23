@@ -76,6 +76,8 @@ public enum ErrorCode {
     REPORT_ALREADY_OPEN(HttpStatus.CONFLICT, "Ya tienes un reporte activo sobre este objetivo."),
     CANNOT_REPORT_OWN_ACCOUNT(HttpStatus.BAD_REQUEST, "No puedes reportar tu propia cuenta."),
     REPORT_DECISION_INVALID(HttpStatus.BAD_REQUEST, "La decisión debe ser RESOLVE o DISMISS."),
+    REPORT_CATEGORY_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "La categoría no corresponde al tipo de objetivo reportado."),
+    REPORT_EXPLANATION_REQUIRED(HttpStatus.BAD_REQUEST, "Explica el motivo del reporte cuando la categoría es «Otro»."),
     REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Indica el motivo."),
     SUSPENSION_END_INVALID(HttpStatus.BAD_REQUEST, "La fecha de fin de la suspensión debe ser futura."),
     ADMIN_SUSPENSION_FORBIDDEN(HttpStatus.FORBIDDEN, "Solo un administrador puede suspender a otro administrador."),
