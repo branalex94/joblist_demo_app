@@ -12,6 +12,7 @@ import {
   decisionNoteFor,
   isModerationFilterStatus,
   moderationActionsFor,
+  salaryRangeLabel,
 } from '../../../../core/admin/offer-moderation';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { OfferStatus } from '../../../../core/offers/offers-api.service';
@@ -124,6 +125,8 @@ export class AdminOffersPageComponent implements OnInit {
   decisionNote(offer: AdminOffer): OfferDecisionNote | null {
     return decisionNoteFor(offer);
   }
+
+  readonly salaryRange = salaryRangeLabel;
 
   statusLabel(status: OfferStatus): string {
     return OFFER_STATUS_LABELS[status];

@@ -55,6 +55,12 @@
 - [x] 8.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
 - [ ] 8.3 Recorrer en el navegador `/admin/reports` con los reportes de prueba: resumen, «Ver oferta», contacto (y su registro en el historial), resolver con «Ocultar la oferta» y con «Suspender la cuenta» (verificación manual con las cuentas de `docs/dev-test-users.md`)
 
+## 9. Frontend: datos de verificación en el panel de ofertas
+
+- [x] 9.1 Agregar `salaryMin`, `salaryMax`, `address` y `contactEmail` a `AdminOffer` y un `salaryRangeLabel` (rango, «Desde», «Hasta» o nada) en `core/admin/offer-moderation.ts`; verificar con `offer-moderation.spec.ts` (rango completo, solo mínimo, solo máximo, sin salario)
+- [x] 9.2 En `admin-offers-page` mostrar siempre salario, dirección, correo de contacto y fechas de publicación y de actualización (solo los que existen, sin el teléfono del autor) y abrir el detalle de la oferta enfocada por `offerId`; verificar con el spec del componente (datos visibles, datos ausentes, detalle abierto con `offerId` y cerrado sin él, ausencia del teléfono) y con `npm run format:check`
+- [ ] 9.3 Recorrer en el navegador `/admin/offers?offerId=27&status=ACTIVE` y la lista sin `offerId` (verificación manual)
+
 ## Workflow follow-up
 
 - Al archivar, anotar en `docs/TODO.md`, bajo este change, las dos mejoras de «Mejoras posteriores» del diseño: cerrar la fuga del teléfono en `GET /admin/offers` y `GET /admin/accounts`, y «resolver también los demás reportes del mismo objetivo».

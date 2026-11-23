@@ -14,6 +14,7 @@ const offer = (id: number, status: OfferStatus = 'PENDING_REVIEW'): AdminOffer =
   id, title: `Oferta ${id}`, authorName: 'Ana', categoryName: 'Comercio', status, municipality: 'Puerto Asís',
   type: 'SERVICE', description: `Descripción de la oferta ${id}`, responsibilities: 'Servicios ofrecidos',
   reviewReason: null, createdAt: '2026-11-19T12:00:00Z', updatedAt: '2026-11-19T12:00:00Z',
+  salaryMin: null, salaryMax: null, address: null, contactEmail: null,
 });
 
 describe('AdminOffersPageComponent', () => {
@@ -133,6 +134,57 @@ describe('AdminOffersPageComponent', () => {
     expect(details.textContent).toContain('Servicios ofrecidos');
     expect(fixture.nativeElement.querySelector('article').textContent).toContain('Última decisión: Falta información');
     expect(fixture.nativeElement.querySelector('article').textContent).toContain('Pendiente de revisión');
+  });
+
+  it('shows the salary, address, contact email and dates without opening the content', () => {
+    const fixture = open([
+      {
+        ...offer(1), salaryMin: 1800000, salaryMax: 2200000, address: 'Calle 5 # 4-12',
+        contactEmail: 'rrhh@comercial.example', createdAt: '2026-11-10T12:00:00Z', updatedAt: '2026-11-19T12:00:00Z',
+      },
+    ]);
+
+    const facts: HTMLElement = fixture.nativeElement.querySelector('article .facts');
+    const text = (facts.textContent ?? '').replace(/\s+/g, ' ');
+    expect(text).toContain('Salario');
+    expect(text).toContain('1.800.000');
+    expect(text).toContain('2.200.000');
+    expect(text).toContain('Calle 5 # 4-12');
+    expect(text).toContain('rrhh@comercial.example');
+    expect(text).toContain('Publicada');
+    expect(text).toContain('Actualizada');
+    expect(fixture.nativeElement.querySelector('article details').contains(facts)).toBeFalse();
+  });
+
+  it('omits the rows of the data the offer does not have and never shows the author phone', () => {
+    const fixture = open([{ ...offer(1), authorPhone: '+573100000003' } as AdminOffer]);
+
+    const text = (fixture.nativeElement.querySelector('article .facts').textContent ?? '').replace(/\s+/g, ' ');
+    expect(text).not.toContain('Salario');
+    expect(text).not.toContain('Dirección');
+    expect(text).not.toContain('Correo de contacto');
+    expect(text).not.toContain('—');
+    expect(text).toContain('Publicada');
+    expect(fixture.nativeElement.textContent).not.toContain('+573100000003');
+  });
+
+  it('shows "Desde" or "Hasta" when the offer only has one end of the range', () => {
+    const fixture = open([{ ...offer(1), salaryMin: 1800000 }, { ...offer(2), salaryMax: 2200000 }]);
+
+    const articles: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('article'));
+    expect(articles[0].querySelector('.facts')?.textContent).toContain('Desde');
+    expect(articles[1].querySelector('.facts')?.textContent).toContain('Hasta');
+  });
+
+  it('opens the content of the offer it was linked to and keeps it closed in the plain list', () => {
+    const linked = open([offer(27, 'ACTIVE')], { offerId: '27', status: 'ACTIVE' }, 'ACTIVE');
+    expect((linked.nativeElement.querySelector('article details') as HTMLDetailsElement).open).toBeTrue();
+    TestBed.resetTestingModule();
+
+    const list = open([offer(1), offer(2)]);
+    const details: HTMLDetailsElement[] = Array.from(list.nativeElement.querySelectorAll('article details'));
+    expect(details.length).toBe(2);
+    expect(details.every((item) => !item.open)).toBeTrue();
   });
 
   it('asks for a reason in the card and sends nothing without one', () => {

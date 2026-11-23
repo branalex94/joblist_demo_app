@@ -22,7 +22,8 @@ El código usa una sola lista para ambos objetivos: `FRAUD, SPAM, MISLEADING, AB
 - **Resumen del objetivo** en cada reporte: título y estado de la oferta, y nombre, estado e id de la cuenta contactable (el autor o la cuenta reportada). Sin teléfono y sin datos del reportante.
 - **Contacto auditado:** `GET /admin/reports/{id}/contact` devuelve el teléfono y el enlace de WhatsApp de esa cuenta y registra en el historial de moderación quién contactó a quién, desde qué reporte y cuándo (`CONTACT_OPENED`). No se contacta al reportante: es criterio del equipo de moderación.
 - **Resolver y actuar en un paso:** `PATCH /admin/reports/{id}/resolution` acepta una `action` opcional (`HIDE`, `CLOSE`, `REJECT` sobre una oferta; `SUSPEND` con fecha opcional sobre una cuenta) que se aplica con la resolución, con un solo motivo y todo o nada. Solo resuelve el reporte elegido; los demás reportes del mismo objetivo siguen abiertos.
-- **Panel:** muestra el resumen, un enlace «Ver oferta» al panel de moderación, el botón de contacto y la resolución con acción.
+- **Panel de ofertas:** la tarjeta muestra siempre salario, dirección, correo de contacto y fechas, y abre su detalle cuando se llega con `offerId`; no muestra el teléfono del autor. El modelo de la oferta no tiene un campo de requisitos: lo que el moderador lee son la descripción y las responsabilidades.
+- **Panel de reportes:** muestra el resumen, un enlace «Ver oferta» al panel de moderación, el botón de contacto y la resolución con acción.
 - **Anotaciones para más adelante** (en `docs/TODO.md` y en el diseño): cerrar la fuga del teléfono en `GET /admin/offers` y `GET /admin/accounts`, para que el registro de contactos sea completo, y ofrecer «resolver también los demás reportes del mismo objetivo».
 
 El nombre `split-report-categories` queda corto para este alcance; se conserva porque el change ya está en curso.

@@ -65,6 +65,29 @@ export function decisionNoteFor(offer: { status: OfferStatus; reviewReason: stri
   }
 }
 
+const SALARY_FORMAT = new Intl.NumberFormat('es-CO', {
+  style: 'currency',
+  currency: 'COP',
+  maximumFractionDigits: 0,
+});
+
+/**
+ * El rango salarial de una oferta en pesos colombianos: «$ 1.800.000 – $ 2.200.000», «Desde …» o «Hasta …» si solo
+ * hay un extremo, y `null` si no hay ninguno (la tarjeta entonces no muestra la fila).
+ */
+export function salaryRangeLabel(min: number | null, max: number | null): string | null {
+  if (min !== null && max !== null) {
+    return `${SALARY_FORMAT.format(min)} – ${SALARY_FORMAT.format(max)}`;
+  }
+  if (min !== null) {
+    return `Desde ${SALARY_FORMAT.format(min)}`;
+  }
+  if (max !== null) {
+    return `Hasta ${SALARY_FORMAT.format(max)}`;
+  }
+  return null;
+}
+
 export function isModerationFilterStatus(value: unknown): value is OfferStatus {
   return MODERATION_STATUS_FILTERS.some((filter) => filter.status === value);
 }

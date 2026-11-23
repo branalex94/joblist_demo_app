@@ -91,7 +91,35 @@
               }
             </div>
           }
-          <details>
+          <dl class="facts">
+            @if (salaryRange(offer.salaryMin, offer.salaryMax); as salary) {
+              <div>
+                <dt>Salario</dt>
+                <dd>{{ salary }}</dd>
+              </div>
+            }
+            @if (offer.address) {
+              <div>
+                <dt>Dirección</dt>
+                <dd>{{ offer.address }}</dd>
+              </div>
+            }
+            @if (offer.contactEmail) {
+              <div>
+                <dt>Correo de contacto</dt>
+                <dd>{{ offer.contactEmail }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Publicada</dt>
+              <dd>{{ offer.createdAt | date: 'medium' }}</dd>
+            </div>
+            <div>
+              <dt>Actualizada</dt>
+              <dd>{{ offer.updatedAt | date: 'medium' }}</dd>
+            </div>
+          </dl>
+          <details [open]="focusedOfferId() === offer.id">
             <summary>Ver contenido</summary>
             <h3>Descripción</h3>
             <p class="content">{{ offer.description }}</p>

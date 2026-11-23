@@ -1,5 +1,33 @@
 import { OfferStatus } from '../offers/offers-api.service';
-import { MODERATION_STATUS_FILTERS, decisionNoteFor, isModerationFilterStatus, moderationActionsFor } from './offer-moderation';
+import {
+  MODERATION_STATUS_FILTERS,
+  decisionNoteFor,
+  isModerationFilterStatus,
+  moderationActionsFor,
+  salaryRangeLabel,
+} from './offer-moderation';
+
+describe('salaryRangeLabel', () => {
+  // Intl separa el símbolo del número con un espacio no separable: se normaliza para comparar.
+  const label = (min: number | null, max: number | null) => salaryRangeLabel(min, max)?.replace(/\s/g, ' ') ?? null;
+
+  it('shows the full range in Colombian pesos', () => {
+    expect(label(1800000, 2200000)).toBe('$ 1.800.000 – $ 2.200.000');
+  });
+
+  it('shows "Desde" or "Hasta" when only one end exists', () => {
+    expect(label(1800000, null)).toBe('Desde $ 1.800.000');
+    expect(label(null, 2200000)).toBe('Hasta $ 2.200.000');
+  });
+
+  it('returns null without any end, so the card shows no salary row', () => {
+    expect(label(null, null)).toBeNull();
+  });
+
+  it('keeps a zero end, which is still a value', () => {
+    expect(label(0, 500000)).toBe('$ 0 – $ 500.000');
+  });
+});
 
 const STATUSES: readonly OfferStatus[] = [
   'PENDING_REVIEW', 'ACTIVE', 'INACTIVE', 'REJECTED', 'WITHDRAWN', 'HIDDEN', 'CLOSED',

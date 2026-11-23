@@ -200,3 +200,30 @@ El panel de reportes SHALL mostrar por cada reporte el resumen de su objetivo, u
 #### Scenario: Reporte de una cuenta en el panel
 - **WHEN** hay un reporte de una cuenta
 - **THEN** la fila muestra su nombre y estado, ofrece «Suspender la cuenta» con fecha de fin opcional (sin fecha es permanente) y no ofrece acciones de oferta
+
+### Requirement: Datos de verificación de la oferta en el panel de moderación
+La tarjeta de una oferta en el panel de moderación SHALL mostrar siempre, sin abrir el detalle, el rango salarial, la dirección, el correo de contacto y las fechas de publicación y de última actualización, cada dato solo si existe, y SHALL abrir el detalle (descripción y responsabilidades) cuando se llega desde un enlace a una oferta concreta. La tarjeta SHALL NOT mostrar el teléfono del autor.
+
+#### Scenario: Datos visibles sin abrir el detalle
+- **WHEN** un moderador ve una oferta con salario entre 1.800.000 y 2.200.000, dirección y correo de contacto
+- **THEN** la tarjeta muestra el rango salarial, la dirección, el correo de contacto, la fecha de publicación y la de última actualización, sin abrir «Ver contenido»
+
+#### Scenario: Datos que no existen
+- **WHEN** la oferta no tiene salario, dirección ni correo de contacto
+- **THEN** la tarjeta no muestra esas filas ni guiones vacíos, y sí las fechas
+
+#### Scenario: Rango salarial parcial
+- **WHEN** la oferta solo tiene salario mínimo o solo máximo
+- **THEN** la tarjeta muestra «Desde» o «Hasta» con ese valor
+
+#### Scenario: Llegada desde un enlace a una oferta
+- **WHEN** el moderador abre `/admin/offers?offerId=27&status=ACTIVE`
+- **THEN** la tarjeta de esa oferta aparece con su descripción y sus responsabilidades visibles, sin pulsar «Ver contenido»
+
+#### Scenario: Llegada desde la lista
+- **WHEN** el moderador abre `/admin/offers` sin `offerId`
+- **THEN** el detalle de cada tarjeta aparece cerrado
+
+#### Scenario: Sin teléfono del autor
+- **WHEN** la tarjeta muestra los datos de la oferta
+- **THEN** no incluye el teléfono del autor; para contactarlo se usa el contacto auditado desde un reporte
