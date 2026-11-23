@@ -90,7 +90,12 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] ⚪ El mensaje de éxito de un reporte promete un aviso cuando se resuelva: ese aviso (`REPORT`) debe verse en `add-moderation-notices-ui`.
 
 ### `route-reported-offers-to-review`
-- [ ] ⚪ Valor inicial del umbral: 3 (configurado) vs 10 (documento). Actualizar el documento de producto para que coincida.
+- [x] ⚪ Valor inicial del umbral: 3 por defecto, configurable con `APP_MODERATION_OFFER_REPORT_THRESHOLD`; el documento de producto ya lo dice.
+- [x] ⚪ Al decidir sobre una oferta, sus reportes abiertos se resuelven todos (cascada siempre, también al resolver un reporte con acción): rechazar u ocultar los da por válidos, aprobar o restaurar los descarta y cerrar los descarta con su propio motivo.
+- [ ] ⚪ `GET /admin/reports` no se filtra por oferta: el enlace «Ver reportes» de la tarjeta abre la lista completa. Filtrar por oferta exige un parámetro opcional (regla de nulos de PostgreSQL).
+- [ ] ⚪ Si el autor cierra su propia oferta (`POST /offers/{id}/close`), sus reportes abiertos no se descartan solos: un moderador los descarta.
+- [ ] ⚪ Tras aprobar una oferta reportada, los reportes se descartan y esas personas pueden reportar otra vez; con el umbral en 3 puede repetirse el ciclo de revisión. Vigilar en el historial.
+- [ ] ⚪ `add-moderation-notices-ui` y `add-admin-moderation-history-ui` deben rotular la acción `SENT_TO_REVIEW` (actor `SYSTEM`); `add-automatic-temporary-suspension` cuenta ahora también los `RESOLVED` que salen de la cascada.
 
 ### `add-user-warnings`
 - [ ] ⚪ ¿Una advertencia manual cuenta como un escalón de la escalera? Recomendación: sí.
@@ -117,7 +122,7 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [x] ⚪ ¿Se conservan `ILLEGAL` y `PRIVACY` como categorías adicionales? Sí, cubren el contenido prohibido de la sección 8C (`ILLEGAL` solo en ofertas, `PRIVACY` en ofertas y usuarios).
 - [x] ⚪ Contexto del reporte para el moderador: resumen del objetivo, enlace a la oferta, contacto del titular (no del reportante) con registro de quién contactó a quién y cuándo, y resolver con acción en un solo paso, solo sobre el reporte elegido. Decidido en este change.
 - [ ] 🟡 Cerrar la fuga del teléfono: `GET /admin/offers` devuelve `authorPhone` y `GET /admin/accounts` devuelve `phone` a cualquier moderador, así que el registro de contactos solo cubre los hechos desde un reporte. Mejora posterior: quitarlos de ambas respuestas para que `GET /admin/reports/{id}/contact` sea la única vía.
-- [ ] ⚪ «Resolver también los demás reportes del mismo objetivo» al actuar sobre una oferta o cuenta (casilla opcional que los cierre con el mismo motivo). Hoy solo se resuelve el reporte elegido.
+- [x] ⚪ «Resolver también los demás reportes del mismo objetivo»: cumplido para las ofertas por `route-reported-offers-to-review` (cascada al decidir sobre la oferta). Para reportes de cuentas sigue resolviéndose solo el reporte elegido.
 
 ### `add-appeal-ui`
 - [ ] 🟡 ¿Cómo apela alguien suspendido que no puede iniciar sesión? Propuesta: página pública con verificación por código SMS (depende del proveedor de SMS).
