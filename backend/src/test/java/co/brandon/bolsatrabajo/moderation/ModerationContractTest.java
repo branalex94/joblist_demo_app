@@ -102,6 +102,77 @@ class ModerationContractTest extends ApiContractIntegrationTest {
     }
 
     @Test
+    void reportsCarryTheTargetSummaryWithoutPhonesOrTheReporter() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        String reporter = tokenOf(verifiedAccount());
+        long offerReport = report(reporter, offer.id()).get("id").asLong();
+        long ownerId = accountId(offer.owner());
+        long userReport = dataOf(json(post("/api/reports"), reporter, """
+                {"targetType":"USER","targetId":%d,"category":"HARASSMENT"}""".formatted(ownerId))).get("id").asLong();
+
+        String body = expectOk(send(get("/api/admin/reports?size=100"), admin), 200, "/api/admin/reports")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerReport + ")].target.title").value("Oferta moderada"))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerReport + ")].target.offerStatus").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerReport + ")].target.accountId").value((int) ownerId))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerReport + ")].target.accountStatus").isNotEmpty())
+                .andExpect(jsonPath("$.data.content[?(@.id==" + userReport + ")].target.accountId").value((int) ownerId))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + userReport + ")].target.title").value((Object) null))
+                .andExpect(jsonPath("$.data.page.size").value(100))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(body).doesNotContain(offer.ownerPhone()).doesNotContain("reporter");
+    }
+
+    @Test
+    void openingTheContactOfAReportIs200AndEveryOpeningIsRecordedInTheHistory() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        String reporter = tokenOf(verifiedAccount());
+        long reportId = report(reporter, offer.id()).get("id").asLong();
+        long ownerId = accountId(offer.owner());
+        long userReportId = dataOf(json(post("/api/reports"), reporter, """
+                {"targetType":"USER","targetId":%d,"category":"IMPERSONATION"}""".formatted(ownerId))).get("id").asLong();
+        String path = "/api/admin/reports/" + reportId + "/contact";
+        String userPath = "/api/admin/reports/" + userReportId + "/contact";
+
+        for (int i = 0; i < 2; i++) {
+            expectOk(send(get(path), admin), 200, path)
+                    .andExpect(jsonPath("$.data.accountId").value((int) ownerId))
+                    .andExpect(jsonPath("$.data.phone").value(offer.ownerPhone()))
+                    .andExpect(jsonPath("$.data.whatsappUrl").value(org.hamcrest.Matchers.startsWith("https://wa.me/")));
+        }
+        expectOk(send(get(userPath), admin), 200, userPath)
+                .andExpect(jsonPath("$.data.accountId").value((int) ownerId));
+
+        expectOk(send(get("/api/admin/actions?size=100"), admin), 200, "/api/admin/actions")
+                .andExpect(jsonPath("$.data.content[?(@.action=='CONTACT_OPENED' && @.targetId==" + ownerId + ")]",
+                        org.hamcrest.Matchers.hasSize(3)))
+                .andExpect(jsonPath("$.data.content[?(@.action=='CONTACT_OPENED' && @.targetId==" + ownerId
+                        + " && @.targetType=='USER')].reason",
+                        org.hamcrest.Matchers.hasItem("Reporte #" + reportId + " sobre la oferta #" + offer.id())));
+        // La cuenta contactada no recibe ningún aviso por el contacto.
+        expectOk(send(get("/api/notifications/mine?size=100"), offer.owner()), 200, "/api/notifications/mine")
+                .andExpect(jsonPath("$.data.content[?(@.action=='CONTACT_OPENED')]", org.hamcrest.Matchers.hasSize(0)));
+    }
+
+    @Test
+    void theContactOfAReportFailsWithTheCatalogCodeAndRecordsNothing() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        long reportId = report(tokenOf(verifiedAccount()), offer.id()).get("id").asLong();
+        String path = "/api/admin/reports/" + reportId + "/contact";
+
+        expectError(send(get("/api/admin/reports/999999999/contact"), admin), 404, "REPORT_NOT_FOUND",
+                "/api/admin/reports/999999999/contact");
+        expectError(send(get(path), null), 401, "UNAUTHENTICATED", path);
+        expectError(send(get(path), offer.owner()), 403, "ACCESS_DENIED", path);
+        expectOk(send(get("/api/admin/actions?size=100"), admin), 200, "/api/admin/actions")
+                .andExpect(jsonPath("$.data.content[?(@.action=='CONTACT_OPENED' && @.targetId==" + accountId(offer.owner()) + ")]",
+                        org.hamcrest.Matchers.hasSize(0)));
+    }
+
+    @Test
     void openReportsArePaginatedAndResolvingReturnsTheReport() throws Exception {
         String admin = adminToken();
         Offer offer = publishedOffer(admin);

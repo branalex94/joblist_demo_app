@@ -27,6 +27,7 @@ import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.RefreshTokenRepository;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
 import co.brandon.bolsatrabajo.moderation.application.ModerationService;
+import co.brandon.bolsatrabajo.moderation.application.ReportTargetSummaries;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationAction;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationNotice;
 import co.brandon.bolsatrabajo.moderation.persistence.*;
@@ -39,6 +40,7 @@ class ModerationServiceTest {
     @Mock private UserAccountRepository accounts;
     @Mock private JobOfferRepository offers;
     @Mock private ApplicationClosureService applicationClosure;
+    @Mock private ReportTargetSummaries targets;
     @Mock private ModerationReportRepository reports;
     @Mock private ModerationAppealRepository appeals;
     @Mock private ModerationActionRepository actions;
@@ -48,7 +50,7 @@ class ModerationServiceTest {
 
     @BeforeEach void setUp() {
         service = new ModerationService(accounts, offers, reports, appeals, actions, notices, sessions,
-                applicationClosure, Clock.fixed(NOW, ZoneOffset.UTC));
+                applicationClosure, targets, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test void suspensionRevokesRefreshSessionsAndRecordsReasonForAuditAndNotice() {

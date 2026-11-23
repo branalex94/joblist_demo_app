@@ -1,5 +1,7 @@
 package co.brandon.bolsatrabajo.offers.persistence;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.domain.Page;
@@ -29,6 +31,10 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long> {
             + "order by o.createdAt desc")
     Page<JobOffer> searchPublic(@Param("text") String text, @Param("categoryId") Long categoryId,
             @Param("type") OfferType type, @Param("municipality") String municipality, Pageable pageable);
+
+    /** Ofertas por lote con su autor cargado, para armar el resumen de varios reportes con una sola consulta. */
+    @EntityGraph(attributePaths = {"author"})
+    List<JobOffer> findAllByIdIn(Collection<Long> ids);
 
     Optional<JobOffer> findByIdAndStatus(Long id, co.brandon.bolsatrabajo.offers.domain.OfferStatus status);
 }

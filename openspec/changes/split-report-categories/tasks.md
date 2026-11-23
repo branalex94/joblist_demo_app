@@ -28,7 +28,36 @@
 - [x] 4.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test` y `ng build`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
 - [ ] 4.3 Recorrer en el navegador `/admin/reports` con un reporte de oferta y uno de usuario y confirmar los rótulos en español (verificación manual con las cuentas de `docs/dev-test-users.md`)
 
+## 5. Backend: resumen del objetivo y contacto auditado
+
+- [x] 5.1 Agregar `target { title, offerStatus, accountId, accountName, accountStatus }` a `ReportManagementResponse`, armado por lote sobre los ids de la página (ofertas y cuentas con `findAllById`, sin una consulta por reporte) y sin teléfono ni reportante; verificar con una prueba de integración contra PostgreSQL real sobre `GET /admin/reports` con una página mixta de reportes de oferta y de cuenta (campos de `target`, ausencia de `phone` y del reportante, mismo orden y misma lista blanca de `sort`)
+- [x] 5.2 Agregar a `WhatsAppLinkBuilder` un método que recibe el texto del mensaje (el actual solo conoce el título de una oferta); verificar con `WhatsAppLinkBuilderTest` (número internacional, nacional de 10 dígitos y texto codificado)
+- [x] 5.3 Crear `GET /admin/reports/{id}/contact` con `ReportContactResponse { accountId, accountName, phone, whatsappUrl }`, que registra un `ModerationAction` `CONTACT_OPENED` sobre la cuenta contactada con el reporte (y la oferta) en el motivo, sin generar aviso; verificar con `ModerationServiceTest` y `ModerationContractTest` (`200` con el sobre completo para oferta y para cuenta, dos aperturas dan dos registros en `GET /admin/actions`, `404 REPORT_NOT_FOUND`, `404 REPORTED_OFFER_NOT_FOUND`, `404 REPORTED_USER_NOT_FOUND` sin registro, `401` y `403 ACCESS_DENIED`, y ningún aviso a la cuenta contactada)
+- [x] 5.4 Documentar en `docs/api.md` el `target` de los reportes y `GET /admin/reports/{id}/contact` (respuesta, errores y que queda registrado); verificar que el texto coincide con `specs/moderation/spec.md`
+
+## 6. Backend: resolver con acción sobre el objetivo
+
+- [ ] 6.1 Agregar `ReportAction` (`HIDE`, `CLOSE`, `REJECT`, `SUSPEND`), los campos `action` y `suspendedUntil` a `ModerationDecisionRequest` y el `ErrorCode` `REPORT_ACTION_NOT_ALLOWED` (400) con su fila en `docs/api.md`; verificar con `ErrorCatalogDocTest` y una prueba de la validación de combinaciones (acción con `DISMISS`, `SUSPEND` sobre oferta, acción de oferta sobre cuenta, `suspendedUntil` sin `SUSPEND`)
+- [ ] 6.2 Componer en `ModerationService.resolveReport` la acción (`moderateOffer` o `suspendAccount`) con la resolución del reporte en una sola transacción, con un solo motivo; verificar con `ModerationServiceTest` (oculta, cierra, rechaza y suspende temporal y permanente; sin acción se comporta como antes; si la acción falla el reporte sigue `OPEN` y no se registra ni avisa nada)
+- [ ] 6.3 Agregar a `ModerationContractTest` los casos de `PATCH /admin/reports/{id}/resolution` con acción contra PostgreSQL real: `200` con el reporte `RESOLVED` y la oferta `HIDDEN` o `CLOSED` (con sus postulaciones abiertas cerradas), cuenta suspendida y sesiones revocadas, `400 REPORT_ACTION_NOT_ALLOWED`, `400 MALFORMED_REQUEST` con una acción desconocida, `409 OFFER_STATE_INVALID` y `403 ADMIN_SUSPENSION_FORBIDDEN` con el reporte aún `OPEN`, y otro reporte de la misma oferta que sigue `OPEN` con su resumen actualizado; verificar con `mvnw.cmd test -Dtest=ModerationContractTest`
+- [ ] 6.4 Documentar en `docs/api.md` el campo `action`, sus combinaciones, sus errores y que es todo o nada; verificar que el texto coincide con `specs/moderation/spec.md`
+
+## 7. Frontend: panel de reportes con contexto y acciones
+
+- [ ] 7.1 Agregar a `core/admin/admin-api.service.ts` el `target` de `AdminReport`, `reportContact(id)` y la resolución con `action` y `suspendedUntil`, y sus tipos; verificar con `admin-api.service.spec.ts` (rutas, cuerpos y desenvoltura del sobre)
+- [ ] 7.2 En `admin-reports-page` mostrar el resumen del objetivo, el enlace «Ver oferta» a `/admin/offers?offerId=&status=` (no para `WITHDRAWN`) y el botón de contacto que muestra el teléfono, abre WhatsApp y avisa que el acceso queda registrado, con su error junto al botón y su indicador apagado con `finalize()`; verificar con el spec del componente (resumen de oferta y de cuenta, enlace, contacto con éxito y con error que deja el botón disponible)
+- [ ] 7.3 Agregar a cada fila la resolución con acción (solo las que admite el estado de la oferta; suspensión con fecha opcional para cuentas), con el aviso de que el motivo lo leerán el reportante y el afectado, y el error de la acción en la fila; verificar con el spec del componente (acciones por estado, envío del cuerpo, el reporte sale de la lista, `OFFER_STATE_INVALID` deja la fila con el error y el reporte en la lista)
+- [ ] 7.4 Formatear con `npm run format` los `.html` y `.css` tocados; verificar con `npm run format:check`
+
+## 8. E2E y verificación final
+
+- [ ] 8.1 En `scripts/e2e-api.ps1` agregar el `target` de un reporte, la apertura de contacto con su acción `CONTACT_OPENED` en el historial y la resolución con `HIDE` que deja la oferta `HIDDEN`; verificar ejecutando el script contra Compose
+- [ ] 8.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [ ] 8.3 Recorrer en el navegador `/admin/reports` con los reportes de prueba: resumen, «Ver oferta», contacto (y su registro en el historial), resolver con «Ocultar la oferta» y con «Suspender la cuenta» (verificación manual con las cuentas de `docs/dev-test-users.md`)
+
 ## Workflow follow-up
 
+- Al archivar, anotar en `docs/TODO.md`, bajo este change, las dos mejoras de «Mejoras posteriores» del diseño: cerrar la fuga del teléfono en `GET /admin/offers` y `GET /admin/accounts`, y «resolver también los demás reportes del mismo objetivo».
+- Avisar en `add-admin-moderation-history-ui` que el historial debe rotular la acción `CONTACT_OPENED`.
 - Al archivar, marcar `split-report-categories` (#10) como ✅ en `docs/orden-de-implementacion.md`, dejar `add-report-ui` (#11) como siguiente y quitar la decisión pendiente sobre `ILLEGAL` y `PRIVACY` de esa tabla y de `docs/TODO.md`.
 - Avisar en `localize-domain-labels` que `report-labels.ts` ya existe y debe moverse a `core/i18n/labels.ts`.

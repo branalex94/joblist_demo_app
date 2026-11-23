@@ -36,12 +36,14 @@ public class ModerationService {
     private final ModerationNoticeRepository notices;
     private final RefreshTokenRepository sessions;
     private final ApplicationClosureService applicationClosure;
+    private final ReportTargetSummaries targets;
     private final Clock clock;
     public ModerationService(UserAccountRepository accounts, JobOfferRepository offers, ModerationReportRepository reports,
             ModerationAppealRepository appeals, ModerationActionRepository actions, ModerationNoticeRepository notices,
-            RefreshTokenRepository sessions, ApplicationClosureService applicationClosure, Clock clock) {
+            RefreshTokenRepository sessions, ApplicationClosureService applicationClosure, ReportTargetSummaries targets,
+            Clock clock) {
         this.accounts=accounts; this.offers=offers; this.reports=reports; this.appeals=appeals; this.actions=actions;
-        this.notices=notices; this.sessions=sessions; this.applicationClosure=applicationClosure; this.clock=clock;
+        this.notices=notices; this.sessions=sessions; this.applicationClosure=applicationClosure; this.targets=targets; this.clock=clock;
     }
 
     @Transactional
@@ -81,7 +83,7 @@ public class ModerationService {
         audit(actor,"REPORT",String.valueOf(reportId),decision,normalized,clock.instant());
         // Notify only the reporter. This communicates resolution without exposing reporter identity to the target.
         notice(report.getReporter(),"REPORT",String.valueOf(reportId),decision,normalized,clock.instant());
-        return reportResponse(report);
+        return reportResponse(report,targets.forReport(report));
     }
 
     @Transactional
@@ -104,7 +106,7 @@ public class ModerationService {
     public Page<ModerationActionResponse> actionHistory(Pageable pageable){return actions.findAll(pageable).map(a->new ModerationActionResponse(a.getId(),a.getActorId(),ModerationTargetType.valueOf(a.getTargetType()),Long.parseLong(a.getTargetId()),a.getAction(),a.getReason(),a.getCreatedAt()));}
 
     @Transactional(readOnly=true)
-    public Page<ReportManagementResponse> reportQueue(Pageable pageable){return reports.findAllByStatus(ReportStatus.OPEN,pageable).map(ModerationService::reportResponse);}
+    public Page<ReportManagementResponse> reportQueue(Pageable pageable){Page<ModerationReport> page=reports.findAllByStatus(ReportStatus.OPEN,pageable); var summaries=targets.forReports(page.getContent()); return page.map(r->reportResponse(r,summaries.get(r.getId())));}
 
     @Transactional
     public ModerationAppealResponse resolveAppeal(String actor,long appealId,String decision,String reason) {
@@ -147,5 +149,5 @@ public class ModerationService {
     private UserAccount findSubject(String subject){try{return findAccount(Long.parseLong(subject));}catch(NumberFormatException ex){throw new ApiException(ErrorCode.ACCOUNT_NOT_FOUND);}}
     private static String requiredReason(String reason){if(reason==null||reason.isBlank())throw new ApiException(ErrorCode.REASON_REQUIRED);return reason.trim();}
     private static ModerationAppealResponse appealResponse(ModerationAppeal a){return new ModerationAppealResponse(a.getId(),a.getAppellant().getId(),ModerationTargetType.valueOf(a.getTargetType()),Long.parseLong(a.getTargetId()),a.getExplanation(),AppealStatus.valueOf(a.getStatus()),a.getCreatedAt(),a.getReviewedAt(),a.getResolutionReason());}
-    private static ReportManagementResponse reportResponse(ModerationReport r){return new ReportManagementResponse(r.getId(),r.getTargetType(),r.getTargetId(),r.getCategory(),r.getExplanation(),r.getStatus(),r.getCreatedAt());}
+    private static ReportManagementResponse reportResponse(ModerationReport r,ReportTargetSummary target){return new ReportManagementResponse(r.getId(),r.getTargetType(),r.getTargetId(),r.getCategory(),r.getExplanation(),r.getStatus(),r.getCreatedAt(),target);}
 }

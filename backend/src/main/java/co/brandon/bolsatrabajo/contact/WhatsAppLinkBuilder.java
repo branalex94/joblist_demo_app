@@ -21,7 +21,11 @@ public class WhatsAppLinkBuilder {
     }
 
     public String link(String phone, String offerTitle) {
-        String message = messageTemplate.replace("{title}", offerTitle);
+        return linkWithText(phone, messageTemplate.replace("{title}", offerTitle));
+    }
+
+    /** Enlace con un mensaje prellenado propio, para quien escribe por un motivo que no es una oferta (moderación). */
+    public String linkWithText(String phone, String message) {
         return "https://wa.me/" + internationalDigits(phone) + "?text="
                 + URLEncoder.encode(message, StandardCharsets.UTF_8).replace("+", "%20");
     }

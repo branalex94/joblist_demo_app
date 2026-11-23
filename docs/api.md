@@ -69,7 +69,8 @@ El servidor vuelve a comprobar la empresa verificada, titularidad y postulación
 |---|---|---|---|
 | POST | `/reports` | Cuenta activa verificada | Reportar objetivo `OFFER` o `USER`; responde `201` con el reporte |
 | GET | `/admin/reports/queue` | Moderador o administrador | Cola agrupada por objetivo, `{ targetType, targetId, reportCount, reviewRequired }`; paginado, con orden fijo (el objetivo que más lleva esperando primero), sin `sort` |
-| GET | `/admin/reports` | Moderador o administrador | Reportes abiertos individuales; paginado, del más antiguo al más reciente |
+| GET | `/admin/reports` | Moderador o administrador | Reportes abiertos individuales; paginado, del más antiguo al más reciente. Cada reporte lleva `target`, el resumen de su objetivo (ver [Resumen del objetivo](#resumen-del-objetivo-y-contacto-de-un-reporte)) |
+| GET | `/admin/reports/{id}/contact` | Moderador o administrador | Teléfono y enlace de WhatsApp de la cuenta del reporte; cada apertura queda en el historial. Errores: `401`, `403` `ACCESS_DENIED`, `404` `REPORT_NOT_FOUND`, `REPORTED_OFFER_NOT_FOUND` o `REPORTED_USER_NOT_FOUND` |
 | PATCH | `/admin/reports/{id}/resolution` | Moderador o administrador | Cuerpo `{ "decision": "RESOLVE" o "DISMISS", "reason": "..." }`. Responde `200` con el reporte actualizado |
 | GET | `/admin/offers?status=` | Moderador o administrador | Ofertas de un estado (`PENDING_REVIEW`, `ACTIVE`, `INACTIVE`, `REJECTED`, `WITHDRAWN`, `HIDDEN` o `CLOSED`); sin `status` es la cola de `PENDING_REVIEW`. Paginado, de la más antigua a la más reciente (`sort=createdAt,desc` invierte el orden); cada elemento es la oferta como la ve su titular. Errores: `401`, `403` `ACCESS_DENIED`, `400` `INVALID_PARAMETER` (estado, orden o paginación inválidos). Reemplaza a `GET /admin/offers/pending`, que se retiró |
 | PATCH | `/admin/offers/{id}/review` | Moderador o administrador | Aprobar o rechazar con motivo; responde `200` con la oferta actualizada |
@@ -80,7 +81,25 @@ El servidor vuelve a comprobar la empresa verificada, titularidad y postulación
 | GET | `/notifications/mine` | Titular | Avisos de moderación propios; paginado, del más reciente al más antiguo |
 | GET | `/admin/actions` | Moderador o administrador | Historial auditable; paginado, del más reciente al más antiguo |
 
-**Categorías de `POST /reports`.** La categoría debe corresponder al tipo de objetivo:
+### Resumen del objetivo y contacto de un reporte
+
+Cada reporte de `GET /admin/reports` (y el que devuelve `PATCH /admin/reports/{id}/resolution`) incluye `target`, para que quien modera pueda verificar sin buscar el objetivo a mano:
+
+| Campo | Contenido |
+|---|---|
+| `title` | Título de la oferta; `null` en un reporte de cuenta |
+| `offerStatus` | Estado de la oferta (`ACTIVE`, `HIDDEN`…); `null` en un reporte de cuenta |
+| `accountId`, `accountName`, `accountStatus` | La cuenta contactable: el autor de la oferta o la cuenta reportada |
+
+`target` no incluye teléfono ni datos de quien reportó (los reportantes nunca se exponen). Se arma con una consulta de ofertas y una de cuentas por página, no una por reporte.
+
+`GET /admin/reports/{id}/contact` responde `200` con `{ accountId, accountName, phone, whatsappUrl }` de esa cuenta y guarda en el historial de moderación (`GET /admin/actions`) la acción `CONTACT_OPENED` sobre la cuenta contactada: quién la abrió (`actorId`), cuándo (`createdAt`) y desde qué reporte (`reason`, por ejemplo «Reporte #5 sobre la oferta #27»). Cada apertura es un registro, aunque se repita, y la cuenta contactada no recibe ningún aviso. Es un `GET` con efecto de auditoría, como `GET /offers/{offerId}/contact`.
+
+> **Limitación conocida.** `GET /admin/offers` devuelve `authorPhone` y `GET /admin/accounts` devuelve `phone`, así que el registro solo cubre los contactos abiertos desde un reporte. Quitar esos campos para que este endpoint sea la única vía está anotado en `docs/TODO.md`.
+
+### Categorías de `POST /reports`
+
+La categoría debe corresponder al tipo de objetivo:
 
 | Objetivo | Categorías (rótulo) |
 |---|---|

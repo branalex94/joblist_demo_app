@@ -30,4 +30,12 @@ class WhatsAppLinkBuilderTest {
         assertThat(link).endsWith("?text=Hola%2C%20te%20contacto%20por%20%22Cajero%20%26%20%22Atenci%C3%B3n%22%20100%25%22");
         assertThat(link).doesNotContain(" ").doesNotContain("+");
     }
+
+    @Test
+    void linksWithAFreeTextMessageForAnyPhoneFormat() {
+        assertThat(builder.linkWithText("+573001234567", "Hola, somos moderación"))
+                .isEqualTo("https://wa.me/573001234567?text=Hola%2C%20somos%20moderaci%C3%B3n");
+        assertThat(builder.linkWithText("3001234567", "Hola")).startsWith("https://wa.me/573001234567?text=");
+        assertThat(builder.linkWithText("300 123-4567", "Hola")).startsWith("https://wa.me/573001234567?text=");
+    }
 }
