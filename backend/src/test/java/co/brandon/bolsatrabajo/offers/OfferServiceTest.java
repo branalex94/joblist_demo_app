@@ -333,6 +333,7 @@ class OfferServiceTest {
             assertThat(item.status()).isEqualTo(OfferStatus.ACTIVE);
             assertThat(item.authorName()).isEqualTo("Ana Torres");
             assertThat(item.description()).isEqualTo("Descripción");
+            assertThat(item.reportedForReview()).isFalse();
         });
     }
 

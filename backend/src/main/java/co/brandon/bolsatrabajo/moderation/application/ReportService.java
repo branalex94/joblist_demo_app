@@ -3,6 +3,7 @@ package co.brandon.bolsatrabajo.moderation.application;
 import java.time.Clock;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -34,7 +35,7 @@ import co.brandon.bolsatrabajo.offers.persistence.JobOfferRepository;
 
 @Service
 public class ReportService {
-    private static final long REVIEW_THRESHOLD = 10;
+    private final long reviewThreshold;
     private final ModerationReportRepository reports;
     private final UserAccountRepository accounts;
     private final JobOfferRepository offers;
@@ -45,7 +46,13 @@ public class ReportService {
 
     public ReportService(ModerationReportRepository reports, UserAccountRepository accounts,
             JobOfferRepository offers, Clock clock, ModerationActionRepository actions,
-            ModerationNoticeRepository notices, RefreshTokenRepository sessions) {
+            ModerationNoticeRepository notices, RefreshTokenRepository sessions,
+            @Value("${app.moderation.offer-report-threshold:3}") long reviewThreshold) {
+        if (reviewThreshold < 1) {
+            throw new IllegalArgumentException(
+                    "app.moderation.offer-report-threshold (APP_MODERATION_OFFER_REPORT_THRESHOLD) debe ser al menos 1");
+        }
+        this.reviewThreshold = reviewThreshold;
         this.reports = reports;
         this.accounts = accounts;
         this.offers = offers;
@@ -73,8 +80,8 @@ public class ReportService {
                     request.targetId(), request.category(), normalize(request.explanation()), now));
             long openReports = reports.countByTargetTypeAndTargetIdAndStatus(request.targetType(),
                     request.targetId(), ReportStatus.OPEN);
-            if (request.targetType() == ReportTargetType.OFFER && openReports >= REVIEW_THRESHOLD) {
-                offers.findById(request.targetId()).ifPresent(offer -> offer.flagForReview(now));
+            if (request.targetType() == ReportTargetType.OFFER && openReports >= reviewThreshold) {
+                sendOfferToReview(request.targetId(), openReports, now);
             } else if (request.targetType() == ReportTargetType.USER) {
                 applyRepeatOffenderRule(request.targetId(), now);
             }
@@ -90,7 +97,21 @@ public class ReportService {
             ReportTargetType type = ReportTargetType.valueOf(row.getTargetType());
             long count = row.getReportCount();
             return new ModerationQueueItem(type, row.getTargetId(), count,
-                    type == ReportTargetType.OFFER && count >= REVIEW_THRESHOLD);
+                    type == ReportTargetType.OFFER && count >= reviewThreshold);
+        });
+    }
+
+    /**
+     * Envía una oferta activa a revisión al cruzar el umbral. Se relee con bloqueo de escritura y se vuelve a
+     * comprobar el estado: dos reportes simultáneos producen un solo envío, un solo registro y un solo aviso.
+     */
+    private void sendOfferToReview(Long offerId, long openReports, java.time.Instant now) {
+        offers.findByIdForUpdate(offerId).ifPresent(offer -> {
+            String reason = "La oferta recibió " + openReports + " reportes de personas distintas y está en revisión.";
+            if (!offer.sendToReview(reason, now)) return;
+            actions.save(new ModerationAction("SYSTEM", "OFFER", String.valueOf(offerId), "SENT_TO_REVIEW", reason, now));
+            notices.save(new ModerationNotice(offer.getAuthor(), "OFFER", String.valueOf(offerId), "SENT_TO_REVIEW",
+                    reason, now));
         });
     }
 

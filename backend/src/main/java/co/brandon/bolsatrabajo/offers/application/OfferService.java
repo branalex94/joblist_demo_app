@@ -180,7 +180,8 @@ public class OfferService {
                 offer.getAuthor().getPhone(), offer.getCategory().getId(), offer.getCategory().getName(),
                 offer.getType(), offer.getTitle(), offer.getDescription(), offer.getResponsibilities(),
                 offer.getMunicipality(), offer.getSalaryMin(), offer.getSalaryMax(), offer.getAddress(),
-                offer.getContactEmail(), offer.getStatus(), offer.getReviewReason(), offer.getCreatedAt(), offer.getUpdatedAt());
+                offer.getContactEmail(), offer.getStatus(), offer.getReviewReason(), offer.getCreatedAt(), offer.getUpdatedAt(),
+                offer.isFlaggedForReview());
     }
 
     private static PublicOfferResponse publicResponse(JobOffer offer) {

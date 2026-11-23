@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,6 +46,7 @@ import co.brandon.bolsatrabajo.moderation.domain.ModerationAction;
 import co.brandon.bolsatrabajo.moderation.domain.ReportStatus;
 import co.brandon.bolsatrabajo.offers.domain.JobOffer;
 import co.brandon.bolsatrabajo.offers.domain.OfferCategory;
+import co.brandon.bolsatrabajo.offers.domain.OfferStatus;
 import co.brandon.bolsatrabajo.offers.domain.OfferType;
 import co.brandon.bolsatrabajo.offers.persistence.JobOfferRepository;
 
@@ -60,7 +62,12 @@ class ReportServiceTest {
     private ReportService service;
 
     @BeforeEach
-    void setUp() { service = new ReportService(reports, accounts, offers, Clock.fixed(NOW, ZoneOffset.UTC), actions, notices, sessions); }
+    void setUp() { service = serviceWithThreshold(3L); }
+
+    private ReportService serviceWithThreshold(long threshold) {
+        return new ReportService(reports, accounts, offers, Clock.fixed(NOW, ZoneOffset.UTC), actions, notices, sessions,
+                threshold);
+    }
 
     private static ReportQueueRow row(String type, long targetId, long count) {
         return new ReportQueueRow() {
@@ -74,7 +81,7 @@ class ReportServiceTest {
     void reviewQueueIsPagedByTheRepositoryAndMarksOnlyOffersAtTheThreshold() {
         var pageable = PageRequest.of(1, 3);
         when(reports.openQueue(pageable)).thenReturn(new PageImpl<>(List.of(
-                row("OFFER", 5L, 10), row("OFFER", 6L, 9), row("USER", 7L, 40)), pageable, 8));
+                row("OFFER", 5L, 3), row("OFFER", 6L, 2), row("USER", 7L, 40)), pageable, 8));
 
         var page = service.reviewQueue(pageable);
 
@@ -83,14 +90,13 @@ class ReportServiceTest {
         assertThat(page.getNumber()).isEqualTo(1);
         assertThat(page.getContent()).extracting("targetType", "targetId", "reportCount", "reviewRequired")
                 .containsExactly(
-                        org.assertj.core.groups.Tuple.tuple(ReportTargetType.OFFER, 5L, 10L, true),
-                        org.assertj.core.groups.Tuple.tuple(ReportTargetType.OFFER, 6L, 9L, false),
+                        org.assertj.core.groups.Tuple.tuple(ReportTargetType.OFFER, 5L, 3L, true),
+                        org.assertj.core.groups.Tuple.tuple(ReportTargetType.OFFER, 6L, 2L, false),
                         org.assertj.core.groups.Tuple.tuple(ReportTargetType.USER, 7L, 40L, false));
     }
 
-    @Test
-    void tenDistinctReportersFlagAnOfferAndDuplicateReportsAreRejected() {
-        JobOffer offer = offer();
+    /** Prepara los repositorios para enviar reportes de cuentas nuevas a una oferta; el contador sube con cada reporte. */
+    private AtomicInteger stubOfferReports(JobOffer offer) {
         AtomicInteger openCount = new AtomicInteger();
         AtomicLong reportId = new AtomicLong();
         when(accounts.findById(any())).thenAnswer(invocation -> Optional.of(account((Long) invocation.getArgument(0))));
@@ -104,23 +110,107 @@ class ReportServiceTest {
         when(reports.countByTargetTypeAndTargetIdAndStatus(ReportTargetType.OFFER, 90L,
                 co.brandon.bolsatrabajo.moderation.domain.ReportStatus.OPEN))
                 .thenAnswer(invocation -> (long) openCount.incrementAndGet());
-        when(offers.findById(90L)).thenReturn(Optional.of(offer));
+        lenient().when(offers.findByIdForUpdate(90L)).thenReturn(Optional.of(offer));
+        return openCount;
+    }
 
-        for (long id = 1; id <= 9; id++) {
+    @Test
+    void threeDistinctReportersSendAnActiveOfferToReviewAndDuplicateReportsAreRejected() {
+        JobOffer offer = offer();
+        stubOfferReports(offer);
+
+        for (long id = 1; id <= 2; id++) {
             service.submit(Long.toString(id), report(90L));
+            assertThat(offer.getStatus()).isEqualTo(OfferStatus.ACTIVE);
             assertThat(offer.isFlaggedForReview()).isFalse();
         }
-        var tenth = service.submit("10", report(90L));
-        assertThat(tenth.id()).isEqualTo(10L);
+        verify(offers, never()).findByIdForUpdate(any());
+        var third = service.submit("3", report(90L));
+
+        assertThat(third.id()).isEqualTo(3L);
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.PENDING_REVIEW);
         assertThat(offer.isFlaggedForReview()).isTrue();
-        assertThat(java.util.Arrays.stream(tenth.getClass().getRecordComponents())
+        assertThat(offer.getReviewReason()).contains("3 reportes").contains("en revisión");
+        assertThat(java.util.Arrays.stream(third.getClass().getRecordComponents())
                 .map(component -> component.getName()).toList()).doesNotContain("reporterId", "reporterPhone");
 
-        when(accounts.findById(10L)).thenReturn(Optional.of(account(10L)));
-        when(reports.existsByCurrentDeduplicationKey("OFFER:90:10")).thenReturn(true);
-        assertThatThrownBy(() -> service.submit("10", report(90L)))
+        when(accounts.findById(3L)).thenReturn(Optional.of(account(3L)));
+        when(reports.existsByCurrentDeduplicationKey("OFFER:90:3")).thenReturn(true);
+        assertThatThrownBy(() -> service.submit("3", report(90L)))
                 .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_ALREADY_OPEN));
-        verify(reports, org.mockito.Mockito.times(10)).save(any(ModerationReport.class));
+        verify(reports, org.mockito.Mockito.times(3)).save(any(ModerationReport.class));
+    }
+
+    @Test
+    void theReviewIsRecordedBySystemAndTheAuthorIsToldWithoutRevealingTheReporters() {
+        JobOffer offer = offer();
+        stubOfferReports(offer);
+
+        for (long id = 1; id <= 3; id++) service.submit(Long.toString(id), report(90L));
+
+        var recorded = org.mockito.ArgumentCaptor.forClass(ModerationAction.class);
+        verify(actions).save(recorded.capture());
+        assertThat(recorded.getValue().getActorId()).isEqualTo("SYSTEM");
+        assertThat(recorded.getValue().getTargetType()).isEqualTo("OFFER");
+        assertThat(recorded.getValue().getTargetId()).isEqualTo("90");
+        assertThat(recorded.getValue().getAction()).isEqualTo("SENT_TO_REVIEW");
+        assertThat(recorded.getValue().getReason()).isEqualTo(offer.getReviewReason());
+        var notice = org.mockito.ArgumentCaptor.forClass(co.brandon.bolsatrabajo.moderation.domain.ModerationNotice.class);
+        verify(notices).save(notice.capture());
+        assertThat(notice.getValue().getRecipient()).isSameAs(offer.getAuthor());
+        assertThat(notice.getValue().getAction()).isEqualTo("SENT_TO_REVIEW");
+        assertThat(notice.getValue().getTargetType()).isEqualTo("OFFER");
+        assertThat(notice.getValue().getReason()).isEqualTo(offer.getReviewReason()).doesNotContain("Ana Torres");
+    }
+
+    @Test
+    void aHigherThresholdSendsOnlyWithTheReportThatReachesIt() {
+        service = serviceWithThreshold(5L);
+        JobOffer offer = offer();
+        stubOfferReports(offer);
+
+        for (long id = 1; id <= 4; id++) {
+            service.submit(Long.toString(id), report(90L));
+            assertThat(offer.getStatus()).isEqualTo(OfferStatus.ACTIVE);
+        }
+        service.submit("5", report(90L));
+
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.PENDING_REVIEW);
+        assertThat(offer.getReviewReason()).contains("5 reportes");
+    }
+
+    @Test
+    void anOfferThatIsNotActiveIsNotMovedAndNothingIsRecorded() {
+        JobOffer offer = offer();
+        stubOfferReports(offer);
+        for (OfferStatus status : new OfferStatus[] {OfferStatus.HIDDEN, OfferStatus.REJECTED, OfferStatus.CLOSED,
+                OfferStatus.INACTIVE, OfferStatus.WITHDRAWN, OfferStatus.PENDING_REVIEW}) {
+            ReflectionTestUtils.setField(offer, "status", status);
+
+            for (long id = 1; id <= 3; id++) service.submit(Long.toString(id), report(90L));
+
+            assertThat(offer.getStatus()).as(status.name()).isEqualTo(status);
+            assertThat(offer.isFlaggedForReview()).as(status.name()).isFalse();
+        }
+        verify(actions, never()).save(any(ModerationAction.class));
+        verify(notices, never()).save(any());
+    }
+
+    @Test
+    void anOfferAlreadySentToReviewIsNotRecordedOrNotifiedAgain() {
+        JobOffer offer = offer();
+        stubOfferReports(offer);
+
+        for (long id = 1; id <= 5; id++) service.submit(Long.toString(id), report(90L));
+
+        verify(actions, org.mockito.Mockito.times(1)).save(any(ModerationAction.class));
+        verify(notices, org.mockito.Mockito.times(1)).save(any());
+    }
+
+    @Test
+    void aThresholdBelowOneIsRejectedAtStartup() {
+        assertThatThrownBy(() -> serviceWithThreshold(0L)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("APP_MODERATION_OFFER_REPORT_THRESHOLD");
     }
 
     @Test

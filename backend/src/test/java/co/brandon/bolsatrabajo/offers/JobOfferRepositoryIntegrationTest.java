@@ -5,11 +5,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import co.brandon.bolsatrabajo.ApiContractIntegrationTest;
 import co.brandon.bolsatrabajo.offers.domain.JobOffer;
@@ -26,6 +33,7 @@ class JobOfferRepositoryIntegrationTest extends ApiContractIntegrationTest {
     private static final Instant NOW = Instant.parse("2026-11-20T12:00:00Z");
 
     @Autowired private JobOfferRepository offers;
+    @Autowired private TransactionTemplate transactions;
 
     @Test
     void returnsOnlyTheOffersOfTheRequestedStatus() throws Exception {
@@ -92,6 +100,62 @@ class JobOfferRepositoryIntegrationTest extends ApiContractIntegrationTest {
         assertThat(found.getAuthor().getFullName()).isEqualTo("Ana Torres");
         assertThat(found.getAuthor().getPhone()).isEqualTo(authorPhone);
         assertThat(found.getCategory().getName()).startsWith("Categoría listado");
+    }
+
+    // ---- bloqueo de escritura ------------------------------------------------------------------------------
+
+    @Test
+    void theWriteLockQueryReturnsTheOfferAndNothingForAnUnknownId() throws Exception {
+        long author = accountId(verifiedAccount());
+        long active = offer(author, "ACTIVE", NOW);
+
+        var found = transactions.execute(status -> offers.findByIdForUpdate(active));
+        var missing = transactions.execute(status -> offers.findByIdForUpdate(999_999_999L));
+
+        assertThat(found).isPresent();
+        assertThat(found.get().getStatus()).isEqualTo(OfferStatus.ACTIVE);
+        assertThat(missing).isEmpty();
+    }
+
+    @Test
+    void theWriteLockMakesASecondTransactionWaitUntilTheFirstEnds() throws Exception {
+        long author = accountId(verifiedAccount());
+        long active = offer(author, "ACTIVE", NOW);
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicBoolean secondDone = new AtomicBoolean(false);
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> first = executor.submit(() -> transactions.executeWithoutResult(status -> {
+                offers.findByIdForUpdate(active);
+                locked.countDown();
+                awaitQuietly(release);
+            }));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+            Future<?> second = executor.submit(() -> transactions.executeWithoutResult(status -> {
+                offers.findByIdForUpdate(active);
+                secondDone.set(true);
+            }));
+
+            Thread.sleep(700);
+            assertThat(secondDone).isFalse();
+            release.countDown();
+            first.get(10, TimeUnit.SECONDS);
+            second.get(10, TimeUnit.SECONDS);
+
+            assertThat(secondDone).isTrue();
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     // ---- datos --------------------------------------------------------------------------------------------

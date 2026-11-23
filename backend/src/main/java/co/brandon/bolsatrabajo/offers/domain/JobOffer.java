@@ -135,14 +135,22 @@ public class JobOffer {
     }
 
     public void activate(Instant now) { this.status = OfferStatus.ACTIVE; this.updatedAt = now; }
-    public void flagForReview(Instant now) { this.flaggedForReview = true; this.updatedAt = now; }
+    /**
+     * Envía a revisión una oferta activa porque alcanzó el umbral de reportes: pasa a {@code PENDING_REVIEW}, queda
+     * marcada como reportada y con el motivo. Devuelve {@code false}, sin cambiar nada, si no estaba {@code ACTIVE}.
+     */
+    public boolean sendToReview(String reason, Instant now) {
+        if (status != OfferStatus.ACTIVE) return false;
+        status = OfferStatus.PENDING_REVIEW; flaggedForReview = true; reviewReason = reason; updatedAt = now;
+        return true;
+    }
     public void approve(Instant now) {
         if (status != OfferStatus.PENDING_REVIEW) throw new IllegalStateException("Only pending offers can be approved");
-        status = OfferStatus.ACTIVE; reviewReason = null; updatedAt = now;
+        status = OfferStatus.ACTIVE; reviewReason = null; flaggedForReview = false; updatedAt = now;
     }
     public void reject(String reason, Instant now) {
         if (status != OfferStatus.PENDING_REVIEW) throw new IllegalStateException("Only pending offers can be rejected");
-        status = OfferStatus.REJECTED; reviewReason = reason; updatedAt = now;
+        status = OfferStatus.REJECTED; reviewReason = reason; flaggedForReview = false; updatedAt = now;
     }
     public void moderate(String action, String reason, Instant now) {
         switch (action) {
@@ -153,7 +161,7 @@ public class JobOffer {
             case "CLOSE" -> { if (status == OfferStatus.CLOSED || status == OfferStatus.WITHDRAWN) throw new IllegalStateException("Offer is already closed"); status=OfferStatus.CLOSED; }
             default -> throw new IllegalArgumentException("Unsupported moderation action");
         }
-        reviewReason=reason; updatedAt=now;
+        reviewReason=reason; flaggedForReview=false; updatedAt=now;
         if ("APPROVE".equals(action) || "RESTORE".equals(action)) reviewReason=null;
     }
     public Long getId() { return id; }

@@ -48,6 +48,7 @@ El frontend reenvía `/api` al backend mediante Nginx. Configura los servicios e
    | `APP_CONTACT_DEFAULT_COUNTRY_CODE` | Opcional. Indicativo que se antepone a los teléfonos nacionales de 10 dígitos sin `+` al armar el enlace de WhatsApp; por defecto `57` |
    | `APP_CONTACT_WHATSAPP_MESSAGE` | Opcional. Mensaje prellenado del enlace de WhatsApp; `{title}` se reemplaza por el título de la oferta. Por defecto: `Hola, te contacto por la oferta "{title}" de Bolsa de trabajo Pto Asís` |
    | `APP_CONTACT_REVEAL_DAILY_LIMIT` | Opcional. Máximo de ofertas de servicio distintas cuyo contacto puede obtener una misma cuenta en una ventana móvil de 24 horas (anti-raspado); superado, responde `429` `CONTACT_REVEAL_LIMIT`. Por defecto `30` |
+   | `APP_MODERATION_OFFER_REPORT_THRESHOLD` | Opcional. Personas distintas con un reporte abierto que envían una oferta activa a revisión (deja de ser pública hasta que un moderador la decide). Debe ser al menos `1`; con un valor menor el backend no arranca. Por defecto `3` |
 
    Los tres valores de sesión privilegiada usan formato ISO-8601 y se validan al iniciar: deben ser positivos, la inactividad mayor que la vigencia del token de acceso, y la duración absoluta no menor que la inactividad. Si no lo son, el backend no arranca y el mensaje nombra la propiedad. Pasada la inactividad máxima o la duración absoluta, la persona vuelve a iniciar sesión; los usuarios sin rol administrativo no se ven afectados.
 

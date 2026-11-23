@@ -8,8 +8,11 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import jakarta.persistence.LockModeType;
 
 import co.brandon.bolsatrabajo.offers.domain.JobOffer;
 import co.brandon.bolsatrabajo.offers.domain.OfferType;
@@ -35,6 +38,14 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long> {
     /** Ofertas por lote con su autor cargado, para armar el resumen de varios reportes con una sola consulta. */
     @EntityGraph(attributePaths = {"author"})
     List<JobOffer> findAllByIdIn(Collection<Long> ids);
+
+    /**
+     * La oferta con bloqueo de escritura: serializa el envío a revisión por reportes, de modo que dos reportes que
+     * cruzan el umbral a la vez lo hagan una sola vez y sin un conflicto de versión.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select o from JobOffer o where o.id = :id")
+    Optional<JobOffer> findByIdForUpdate(@Param("id") Long id);
 
     Optional<JobOffer> findByIdAndStatus(Long id, co.brandon.bolsatrabajo.offers.domain.OfferStatus status);
 }

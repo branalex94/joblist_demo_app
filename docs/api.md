@@ -43,7 +43,7 @@ Los valores de las cuentas privilegiadas se configuran con `SECURITY_SESSION_PRI
 | PATCH | `/offers/{offerId}` | Titular; si el `type` solicitado es `JOB`, además el rol `EMPLOYER` | Editar oferta propia; responde `200` con la oferta actualizada. Un `type` `JOB` sin el rol es `403` `VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB` (cerrar la oferta no lo exige). Acepta `contactEmail` con las mismas reglas que al crear |
 | GET | `/offers/{offerId}/contact` | Cuenta activa con teléfono verificado | Contacto del autor de una oferta `SERVICE` activa (cuyo autor tiene la cuenta activa): `200` con `data` `{ phone, whatsappUrl }` (`https://wa.me/<número en dígitos E.164 sin +>?text=<mensaje con el título de la oferta>`). Cada consulta entregada se registra (cuenta, oferta e instante) y cada cuenta puede obtener el contacto de hasta 30 ofertas distintas por ventana móvil de 24 horas (`APP_CONTACT_REVEAL_DAILY_LIMIT`); repetir una oferta ya revelada en la ventana no consume cupo. Errores: `401` `UNAUTHENTICATED`, `403` `VERIFIED_ACCOUNT_REQUIRED`, `404` `OFFER_NOT_FOUND` (inexistente, no activa o de autor no activo), `409` `OFFER_CONTACT_NOT_AVAILABLE` (oferta `JOB`: el contacto de la empresa sigue siendo por postulación) y `CANNOT_CONTACT_OWN_OFFER`, `429` `CONTACT_REVEAL_LIMIT`, `400` `INVALID_PARAMETER`. El teléfono y el enlace no van en `GET /offers` ni en `GET /offers/{offerId}` |
 | POST | `/offers/{offerId}/close` | Titular | Cerrar oferta propia; responde `200` con la oferta cerrada y cierra en la misma operación sus postulaciones `SUBMITTED` e `IN_REVIEW` (ver [Postulaciones y contacto](#postulaciones-y-contacto)). Errores: `401` `UNAUTHENTICATED`, `404` `OFFER_NOT_FOUND` (ajena o inexistente), `409` `OFFER_STATE_INVALID` (solo se cierran las ofertas `ACTIVE`; no cambia nada) y `400` `INVALID_PARAMETER` |
-| GET | `/offers/mine` | Cuenta activa | Consultar ofertas propias; paginado, de la más reciente a la más antigua |
+| GET | `/offers/mine` | Cuenta activa | Consultar ofertas propias; paginado, de la más reciente a la más antigua. Cada oferta lleva `reportedForReview` (`true` mientras está en revisión por reportes) |
 | GET | `/profiles?q=&experienceRanges=&skillTypes=&page=&size=&sort=` | Cuenta autenticada | Buscar perfiles laborales públicos; paginado; filtros por etiqueta en [Etiquetas del perfil laboral](#etiquetas-del-perfil-laboral). Cada elemento trae `fullName` recortado (primer nombre e inicial de la segunda palabra, p. ej. `Carlos M.`), `skills`, `experience`, `bio`, `experienceRange`, `skillTypes` y `updatedAt`; sin id, teléfono ni otro dato de contacto, que solo se comparte al postularse |
 | GET, PUT | `/profiles/me` | Titular | Consultar y editar perfil laboral propio; el `PUT` exige `skillTypes` (de uno a tres) y acepta `experienceRange` opcional; `200` con el perfil, o con `data` `null` si la cuenta aún no tiene perfil |
 
@@ -67,7 +67,7 @@ El servidor vuelve a comprobar la empresa verificada, titularidad y postulación
 
 | Método | Ruta | Acceso | Uso |
 |---|---|---|---|
-| POST | `/reports` | Cuenta activa verificada | Reportar objetivo `OFFER` o `USER`; responde `201` con el reporte |
+| POST | `/reports` | Cuenta activa verificada | Reportar objetivo `OFFER` o `USER`; responde `201` con el reporte. Un reporte que lleva una oferta `ACTIVE` al umbral la envía a revisión (ver [Oferta enviada a revisión por reportes](#oferta-enviada-a-revisión-por-reportes)) |
 | GET | `/admin/reports/queue` | Moderador o administrador | Cola agrupada por objetivo, `{ targetType, targetId, reportCount, reviewRequired }`; paginado, con orden fijo (el objetivo que más lleva esperando primero), sin `sort` |
 | GET | `/admin/reports` | Moderador o administrador | Reportes abiertos individuales; paginado, del más antiguo al más reciente. Cada reporte lleva `target`, el resumen de su objetivo (ver [Resumen del objetivo](#resumen-del-objetivo-y-contacto-de-un-reporte)) |
 | GET | `/admin/reports/{id}/contact` | Moderador o administrador | Teléfono y enlace de WhatsApp de la cuenta del reporte; cada apertura queda en el historial. Errores: `401`, `403` `ACCESS_DENIED`, `404` `REPORT_NOT_FOUND`, `REPORTED_OFFER_NOT_FOUND` o `REPORTED_USER_NOT_FOUND` |
@@ -80,6 +80,12 @@ El servidor vuelve a comprobar la empresa verificada, titularidad y postulación
 | PATCH | `/admin/appeals/{id}/resolution` | Moderador o administrador | Resolver apelación con decisión y motivo; responde `200` con la apelación actualizada |
 | GET | `/notifications/mine` | Titular | Avisos de moderación propios; paginado, del más reciente al más antiguo |
 | GET | `/admin/actions` | Moderador o administrador | Historial auditable; paginado, del más reciente al más antiguo |
+
+### Oferta enviada a revisión por reportes
+
+Cuando las personas distintas con un reporte **abierto** sobre una oferta `ACTIVE` llegan al umbral (`APP_MODERATION_OFFER_REPORT_THRESHOLD`, por defecto `3`), la oferta pasa a `PENDING_REVIEW`, deja de ser pública (`GET /offers/{offerId}` responde `404` `OFFER_NOT_FOUND`; `POST /applications` responde `409` `OFFER_NOT_AVAILABLE`) y aparece en la cola de `GET /admin/offers`. Una oferta que no está `ACTIVE` no cambia de estado. El historial registra la acción `SENT_TO_REVIEW` con actor `SYSTEM`, y el autor recibe un aviso con el número de reportes, sin identidades ni explicaciones.
+
+Las respuestas de ofertas que ven el autor y los moderadores incluyen `reportedForReview` (booleano): `true` mientras la oferta está en revisión por reportes. Cualquier decisión de moderación sobre la oferta lo vuelve `false`. `GET /admin/reports/queue` marca `reviewRequired` con el mismo umbral.
 
 ### Resumen del objetivo y contacto de un reporte
 

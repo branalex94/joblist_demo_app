@@ -482,6 +482,81 @@ class OffersContractTest extends ApiContractIntegrationTest {
 
     // ---- contacto de ofertas de servicio ------------------------------------------------------------------
 
+    // ---- oferta enviada a revisión por reportes -----------------------------------------------------------
+
+    private void reportOffer(long offerId, String category) throws Exception {
+        expectOk(json(post("/api/reports"), tokenOf(verifiedAccount()), """
+                {"targetType":"OFFER","targetId":%d,"category":"%s"}""".formatted(offerId, category)), 201,
+                "/api/reports");
+    }
+
+    @Test
+    void anOfferThatReachesTheReportThresholdLeavesThePublicViewAndShowsAsReported() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long offerId = activeOffer(admin, owner, "JOB", "Reportada por tres");
+        String path = "/api/offers/" + offerId;
+
+        reportOffer(offerId, "SPAM");
+        reportOffer(offerId, "SCAM");
+        expectOk(send(get(path), null), 200, path);
+        reportOffer(offerId, "FALSE_INFORMATION");
+
+        expectError(send(get(path), null), 404, "OFFER_NOT_FOUND", path);
+        expectOk(send(get("/api/offers?size=100&q=Reportada por tres"), null), 200, "/api/offers")
+                .andExpect(jsonPath("$.data.content.length()").value(0));
+        expectOk(send(get("/api/offers/mine?size=100"), owner), 200, "/api/offers/mine")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerId + ")].status").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerId + ")].reportedForReview").value(true))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerId + ")].reviewReason")
+                        .value(org.hamcrest.Matchers.hasItem(org.hamcrest.Matchers.containsString("3 reportes"))));
+        expectOk(send(get("/api/admin/offers?status=PENDING_REVIEW&sort=createdAt,desc&size=100"), admin), 200,
+                "/api/admin/offers")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerId + ")].reportedForReview").value(true));
+        expectError(json(post("/api/applications"), tokenOf(verifiedAccount()), """
+                {"offerId":%d}""".formatted(offerId)), 409, "OFFER_NOT_AVAILABLE", "/api/applications");
+        expectOk(send(get("/api/admin/actions?size=100"), admin), 200, "/api/admin/actions")
+                .andExpect(jsonPath("$.data.content[?(@.action=='SENT_TO_REVIEW' && @.targetId==" + offerId + ")]",
+                        org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.data.content[?(@.action=='SENT_TO_REVIEW' && @.targetId==" + offerId
+                        + ")].actorId").value("SYSTEM"));
+    }
+
+    @Test
+    void reportingAnOfferBelowTheThresholdOrAfterItWasSentDoesNotRepeatTheEffect() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long offerId = activeOffer(admin, owner, "JOB", "Reportada dos veces");
+
+        reportOffer(offerId, "SPAM");
+        reportOffer(offerId, "SCAM");
+        expectOk(send(get("/api/offers/mine?size=100"), owner), 200, "/api/offers/mine")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerId + ")].reportedForReview").value(false));
+        reportOffer(offerId, "SPAM");
+        reportOffer(offerId, "SPAM");
+
+        expectOk(send(get("/api/admin/actions?size=100"), admin), 200, "/api/admin/actions")
+                .andExpect(jsonPath("$.data.content[?(@.action=='SENT_TO_REVIEW' && @.targetId==" + offerId + ")]",
+                        org.hamcrest.Matchers.hasSize(1)));
+    }
+
+    @Test
+    void approvingAReportedOfferClearsTheMarkAndMakesItPublicAgain() throws Exception {
+        String admin = adminToken();
+        String owner = tokenOf(employerAccount());
+        long offerId = activeOffer(admin, owner, "JOB", "Reportada y aprobada");
+        reportOffer(offerId, "SPAM");
+        reportOffer(offerId, "SPAM");
+        reportOffer(offerId, "SPAM");
+
+        approve(admin, offerId);
+
+        expectOk(send(get("/api/offers/" + offerId), null), 200, "/api/offers/" + offerId);
+        expectOk(send(get("/api/offers/mine?size=100"), owner), 200, "/api/offers/mine")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerId + ")].reportedForReview").value(false))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + offerId + ")].status").value("ACTIVE"));
+    }
+
     /** Publica y aprueba una oferta del tipo dado y devuelve su id. */
     private long activeOffer(String admin, String authorToken, String type, String title) throws Exception {
         String body = offerBody(newCategory(admin), title).replace("\"JOB\"", "\"" + type + "\"");

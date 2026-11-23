@@ -11,4 +11,4 @@ public record OfferResponse(
         long categoryId, String categoryName, OfferType type, String title, String description,
         String responsibilities, String municipality, BigDecimal salaryMin, BigDecimal salaryMax,
         String address, String contactEmail, OfferStatus status, String reviewReason, Instant createdAt,
-        Instant updatedAt) {}
+        Instant updatedAt, boolean reportedForReview) {}

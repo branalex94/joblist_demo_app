@@ -80,7 +80,7 @@ No se incluye en el alcance:
 - Puede reportar publicaciones cualquier usuario registrado  
 - Publicacion requiere aprobacion si es usuario nuevo sin mas de 3 publicaciones  
 - Al reportar publicacion se verificara en el panel administrativo de reportes  
-- La cantidad de reportes para requerir una revision de publicacion seran un total de 10 reportes de usuarios unicos  
+- La cantidad de reportes para requerir una revision de publicacion sera un umbral configurable de reportes abiertos de usuarios unicos (por defecto 3, variable `APP_MODERATION_OFFER_REPORT_THRESHOLD`); al alcanzarlo la publicacion deja de ser publica hasta que un moderador la revise  
 - El administrador puede moderar la plataforma, eliminar publicaciones sospechosas, inactivar usuarios sospechosos, marcar publicaciones inactivas  
 - Las cuentas se suspenden marcando como inactivas y deshabilitando el acceso  
 - Se puede apelar la suspension solicitando la reactivacion y aportando evidencias o justificantes para validar la apelacion por suspension  

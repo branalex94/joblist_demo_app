@@ -1,0 +1,34 @@
+# Tasks
+
+## 1. Backend: umbral configurable y envío a revisión
+
+- [x] 1.1 Agregar `app.moderation.offer-report-threshold=${APP_MODERATION_OFFER_REPORT_THRESHOLD:3}` a `application.properties`, inyectarlo en `ReportService` (un valor menor que 1 hace fallar el arranque con un mensaje claro) y usarlo en `submit` y en `reviewQueue` en lugar de la constante `10`; verificar con `ReportServiceTest` (umbral por defecto 3, un umbral 5 envía con el quinto reporte y no antes, `reviewRequired` de la cola con el mismo umbral, un valor 0 es rechazado)
+- [x] 1.2 Agregar `JobOffer.sendToReview(reason, now)` (solo desde `ACTIVE`: pone `PENDING_REVIEW`, `flaggedForReview` y `reviewReason`, y devuelve si cambió), hacer que `moderate`, `approve` y `reject` limpien `flaggedForReview`, y agregar a `JobOfferRepository` `findByIdForUpdate` con bloqueo de escritura; verificar con `JobOfferTest` (cada estado distinto de `ACTIVE` no cambia, cada decisión limpia la marca, la edición del autor la conserva) y con `JobOfferRepositoryIntegrationTest` contra PostgreSQL real (la consulta con bloqueo devuelve la oferta)
+- [x] 1.3 En `ReportService.submit`, al llegar al umbral releer la oferta con `findByIdForUpdate`, comprobar que sigue `ACTIVE`, llamar `sendToReview` con el texto fijo que incluye el número de reportes, y registrar `ModerationAction("SYSTEM", "OFFER", id, "SENT_TO_REVIEW", …)` y el `ModerationNotice` al autor, una sola vez, sin identidades ni explicaciones de quienes reportaron; retirar `flagForReview`; verificar con `ReportServiceTest` (envía al alcanzar el umbral, no por debajo, no desde `HIDDEN`, `CLOSED`, `REJECTED`, `INACTIVE` ni `PENDING_REVIEW`, un solo registro y un solo aviso con el motivo esperado, los reportes descartados no cuentan)
+- [x] 1.4 Agregar `reportedForReview` a `OfferResponse` (`OfferService.response`) y actualizar las pruebas que construyen o leen `OfferResponse`; verificar con `OfferServiceTest` y con `OffersContractTest` contra PostgreSQL real (tres cuentas verificadas reportan una oferta `ACTIVE`: `GET /offers/{offerId}` responde `404 OFFER_NOT_FOUND`, deja de estar en `GET /offers`, `GET /offers/mine` la muestra `PENDING_REVIEW` con `reportedForReview` verdadero y un `reviewReason` sin identidades, `GET /admin/offers` la lista como reportada, `POST /applications` responde `409 OFFER_NOT_AVAILABLE`, `GET /admin/actions` muestra `SENT_TO_REVIEW` con actor `SYSTEM`)
+- [x] 1.5 Documentar en `docs/api.md` `reportedForReview` y el efecto de `POST /reports`, en `docs/deploy-render.md` la variable `APP_MODERATION_OFFER_REPORT_THRESHOLD`, y cambiar «10 reportes de usuarios únicos» por el umbral configurable (por defecto 3) en `docs/MVP Portal de trabajo Pto Asis.md`; verificar leyendo los tres documentos junto a `specs/moderation/spec.md`
+
+## 2. Backend: cascada de los reportes
+
+- [ ] 2.1 Agregar a `ModerationReportRepository` la consulta de reportes abiertos de una oferta y crear `OfferReportsCascade` con la tabla de estados (`REJECT` y `HIDE` a `RESOLVED`; `APPROVE` y `RESTORE` a `DISMISSED`; `CLOSE` a `DISMISSED` con el motivo «La oferta se cerró. » antepuesto), que por cada reporte lo resuelve, registra la acción `REPORT` y avisa a quien reportó; verificar con `OfferReportsCascadeTest` (cada acción, varios reportes, sin reportes no hace nada, el motivo y los avisos de cada reporte)
+- [ ] 2.2 Llamar la cascada al final de `ModerationService.moderateOffer`, de modo que cubra `PATCH .../moderation`, `PATCH .../review` y resolver un reporte con acción, y que una decisión que falla no toque ningún reporte; verificar con `ModerationServiceTest` (la cascada se llama tras una decisión válida y no tras `OFFER_STATE_INVALID`; descartar un reporte sin acción no cascada; el reporte elegido por una resolución con acción no se duplica)
+- [ ] 2.3 Agregar a `ModerationContractTest` los casos de cascada contra PostgreSQL real: tres reportes y `HIDE` desde el panel dejan los tres `RESOLVED` con un aviso cada uno; `APPROVE` de una oferta enviada por reportes los deja `DISMISSED`, limpia `reportedForReview` y la oferta vuelve a ser pública; `CLOSE` los descarta con el motivo propio; resolver un reporte con `HIDE` resuelve también los demás; una decisión inválida deja los reportes abiertos; descartar uno no decide sobre la oferta; verificar con `mvnw.cmd test -Dtest=ModerationContractTest`
+- [ ] 2.4 Documentar en `docs/api.md` la cascada (tabla de estados, vías que la activan y cambio de «solo ese reporte» en la resolución con acción); verificar que el texto coincide con `specs/moderation/spec.md`
+
+## 3. Frontend: marca «Reportada» en el panel
+
+- [ ] 3.1 Agregar `reportedForReview` a `AdminOffer` y actualizar los fixtures de sus specs; verificar con `ng test` y `ng build`
+- [ ] 3.2 En `admin-offers-page` mostrar «Reportada» junto al estado y el enlace «Ver reportes» a `/admin/reports` en las ofertas con `reportedForReview`, y ninguno en las demás ni después de decidir (la respuesta de la acción trae `reportedForReview` falso); verificar con el spec del componente (marca y enlace presentes, ausentes, y desaparecen al aprobar) y con `npm run format:check`
+
+## 4. E2E y verificación final
+
+- [ ] 4.1 En `scripts/e2e-api.ps1` agregar el envío a revisión por tres reportes de cuentas distintas (la oferta deja de ser pública y `reportedForReview` es verdadero) y su cascada al ocultarla desde un reporte (los tres reportes salen de la lista de abiertos); verificar ejecutando el script contra Compose reconstruido
+- [ ] 4.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [ ] 4.3 Recorrer en el navegador: tres cuentas verificadas reportan la misma oferta, la oferta deja de verse en `/offers`, aparece «Reportada» en `/admin/offers` con su enlace, y aprobarla o ocultarla resuelve los reportes en `/admin/reports` (verificación manual con las cuentas de `docs/dev-test-users.md`)
+
+## Workflow follow-up
+
+- Al archivar, marcar `route-reported-offers-to-review` (#13) como ✅ en `docs/orden-de-implementacion.md`, dejar `add-moderation-notices-ui` (#14) como siguiente y quitar la decisión pendiente sobre el umbral de esa tabla y de `docs/TODO.md`.
+- Anotar en `docs/TODO.md`: filtrar `GET /admin/reports` por oferta (el enlace «Ver reportes» abre la lista completa) y qué pasa con los reportes cuando el autor cierra su propia oferta.
+- Avisar en `add-moderation-notices-ui` (#14) y en `add-admin-moderation-history-ui` (#18) que deben rotular la acción `SENT_TO_REVIEW`, con actor `SYSTEM`.
+- Avisar en `add-automatic-temporary-suspension` (#17) que los reportes `RESOLVED` ahora también salen de la cascada al rechazar u ocultar una oferta.
