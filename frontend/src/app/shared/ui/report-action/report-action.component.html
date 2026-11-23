@@ -1,0 +1,111 @@
+@switch (view()) {
+  @case ('action') {
+    <div class="report-action">
+      @if (outcome(); as result) {
+        <p
+          class="outcome"
+          [attr.data-kind]="result.kind"
+          role="status"
+        >
+          {{ result.text }}
+        </p>
+      } @else {
+        <button
+          type="button"
+          class="trigger"
+          [attr.aria-expanded]="open()"
+          (click)="toggle()"
+        >
+          {{ label }}
+        </button>
+        @if (open()) {
+          <form
+            class="report-form"
+            novalidate
+            [attr.aria-busy]="submitting()"
+            (submit)="submit($event)"
+          >
+            <label
+              >Categoría
+              <select
+                [value]="category()"
+                [disabled]="submitting()"
+                (change)="selectCategory($any($event.target).value)"
+              >
+                <option value="">Elige una categoría</option>
+                @for (option of categories; track option) {
+                  <option [value]="option">{{ categoryLabel(option) }}</option>
+                }
+              </select>
+            </label>
+            @if (categoryError()) {
+              <p
+                class="field-error"
+                role="alert"
+              >
+                {{ categoryError() }}
+              </p>
+            }
+            <label
+              >Explicación
+              @if (category() === 'OTHER') {
+                <span class="required">(obligatoria)</span>
+              }
+              <textarea
+                rows="3"
+                [maxLength]="maxExplanation"
+                [value]="explanation()"
+                [disabled]="submitting()"
+                (input)="setExplanation($any($event.target).value)"
+              ></textarea>
+            </label>
+            <small class="counter">{{ explanation().length }} / {{ maxExplanation }}</small>
+            @if (explanationError()) {
+              <p
+                class="field-error"
+                role="alert"
+              >
+                {{ explanationError() }}
+              </p>
+            }
+            <div class="actions">
+              <button
+                type="submit"
+                class="send"
+                [disabled]="submitting()"
+              >
+                {{ submitting() ? 'Enviando…' : 'Enviar reporte' }}
+              </button>
+              <button
+                type="button"
+                class="cancel"
+                [disabled]="submitting()"
+                (click)="cancel()"
+              >
+                Cancelar
+              </button>
+            </div>
+            @if (formError()) {
+              <p
+                class="form-error"
+                role="alert"
+              >
+                {{ formError() }}
+              </p>
+            }
+          </form>
+        }
+      }
+    </div>
+  }
+  @case ('unverified') {
+    <p class="notice">Verifica tu cuenta para reportar</p>
+  }
+  @case ('guest') {
+    <a
+      class="login"
+      routerLink="/login"
+      >Inicia sesión para reportar</a
+    >
+  }
+}
