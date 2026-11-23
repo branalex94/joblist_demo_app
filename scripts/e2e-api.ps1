@@ -255,6 +255,14 @@ Assert-True 'La oferta oculta aparece en el listado de ocultas' (@($hiddenQueue.
 $restoredService = Invoke-Api PATCH "/admin/offers/$serviceId/moderation?action=RESTORE" @{ reason = 'Revisada, es válida' } $admin.accessToken
 Assert-Status 'El administrador restaura la oferta oculta' $restoredService 200
 Assert-Status 'La oferta restaurada vuelve a ser pública' (Invoke-Api GET "/offers/$serviceId") 200
+$serviceReport = Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $serviceId; category = 'SUSPICIOUS_OFFER' } $other.accessToken
+Assert-Status 'Reporte de la oferta de servicio' $serviceReport 201
+$hideByReport = Invoke-Api PATCH "/admin/reports/$($serviceReport.Body.id)/resolution" @{ decision = 'RESOLVE'; reason = 'Información falsa confirmada'; action = 'HIDE' } $admin.accessToken
+Assert-Status 'Resolver el reporte con HIDE' $hideByReport 200
+Assert-True 'El reporte queda RESOLVED y la oferta HIDDEN en la misma respuesta' ($hideByReport.Body.status -eq 'RESOLVED' -and $hideByReport.Body.target.offerStatus -eq 'HIDDEN')
+Assert-Status 'La oferta ocultada por el reporte deja de ser pública' (Invoke-Api GET "/offers/$serviceId") 404
+Assert-Status 'El administrador restaura la oferta ocultada por el reporte' (Invoke-Api PATCH "/admin/offers/$serviceId/moderation?action=RESTORE" @{ reason = 'Era válida' } $admin.accessToken) 200
+Assert-Status 'La oferta restaurada vuelve a ser pública otra vez' (Invoke-Api GET "/offers/$serviceId") 200
 $restoreActive = Invoke-Api PATCH "/admin/offers/$serviceId/moderation?action=RESTORE" @{ reason = 'Otra vez' } $admin.accessToken
 Assert-Status 'Restaurar una oferta activa es rechazado' $restoreActive 409
 Assert-True 'El rechazo trae el code OFFER_STATE_INVALID' ($restoreActive.Code -eq 'OFFER_STATE_INVALID' -and $null -eq $restoreActive.Envelope.data)
@@ -271,6 +279,14 @@ Assert-True 'El rechazo trae el code REPORT_CATEGORY_NOT_ALLOWED' ($wrongCategor
 $otherWithoutExplanation = Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $offerId; category = 'OTHER' } $other.accessToken
 Assert-Status 'Otro sin explicación es rechazado' $otherWithoutExplanation 400
 Assert-True 'El rechazo trae el code REPORT_EXPLANATION_REQUIRED' ($otherWithoutExplanation.Code -eq 'REPORT_EXPLANATION_REQUIRED')
+$reportList = Invoke-Api GET '/admin/reports?size=100' -Token $admin.accessToken
+$reportRow = @($reportList.Body.content | Where-Object { $_.id -eq $report.Body.id })[0]
+Assert-True 'El reporte trae el resumen de su objetivo sin teléfono' ($null -ne $reportRow.target -and $reportRow.target.title -and $reportRow.target.offerStatus -eq 'ACTIVE' -and $null -eq $reportRow.target.phone)
+$reportContact = Invoke-Api GET "/admin/reports/$($report.Body.id)/contact" -Token $admin.accessToken
+Assert-Status 'El moderador abre el contacto del reporte' $reportContact 200
+Assert-True 'El contacto trae el teléfono y el enlace de WhatsApp' ($reportContact.Body.phone -and $reportContact.Body.whatsappUrl -like 'https://wa.me/*')
+$contactHistory = Invoke-Api GET '/admin/actions?size=100' -Token $admin.accessToken
+Assert-True 'El historial registra quién abrió el contacto' (@($contactHistory.Body.content | Where-Object { $_.action -eq 'CONTACT_OPENED' -and $_.targetId -eq $reportContact.Body.accountId }).Count -ge 1)
 Assert-Status 'Administrador descarta el reporte' (Invoke-Api PATCH "/admin/reports/$($report.Body.id)/resolution" @{ decision = 'DISMISS'; reason = 'Sin evidencia' } $admin.accessToken) 200
 
 $otherAccountId = (Invoke-Api GET '/me' -Token $other.accessToken).Body.id
@@ -286,6 +302,28 @@ $notices = Invoke-Api GET '/notifications/mine' -Token $other.accessToken
 Assert-True 'Afectado recibe avisos de suspensión y apelación con motivo' ($notices.Status -eq 200 -and @($notices.Body.content | Where-Object { $_.reason }).Count -ge 2)
 $history = Invoke-Api GET '/admin/actions?size=100' -Token $admin.accessToken
 Assert-True 'Historial de moderación registra las acciones' ($history.Status -eq 200 -and @($history.Body.content | Where-Object { $_.targetId -eq $otherAccountId }).Count -ge 2)
+
+Write-Host "`n== Resolver un reporte con acción" -ForegroundColor Cyan
+$reportedPhone = New-VerifiedAccount 'E2E Reportada' '6'
+$reported = Connect-Account $reportedPhone
+$reportedId = (Invoke-Api GET '/me' -Token $reported.accessToken).Body.id
+$userReport = Invoke-Api POST '/reports' @{ targetType = 'USER'; targetId = $reportedId; category = 'HARASSMENT' } $company.accessToken
+Assert-Status 'Reporte de una cuenta' $userReport 201
+$mismatch = Invoke-Api PATCH "/admin/reports/$($userReport.Body.id)/resolution" @{ decision = 'RESOLVE'; reason = 'Prueba'; action = 'HIDE' } $admin.accessToken
+Assert-Status 'Una acción de oferta sobre un reporte de cuenta es rechazada' $mismatch 400
+Assert-True 'El rechazo trae el code REPORT_ACTION_NOT_ALLOWED' ($mismatch.Code -eq 'REPORT_ACTION_NOT_ALLOWED' -and $null -eq $mismatch.Envelope.data)
+$suspendByReport = Invoke-Api PATCH "/admin/reports/$($userReport.Body.id)/resolution" @{ decision = 'RESOLVE'; reason = 'Acoso confirmado'; action = 'SUSPEND' } $admin.accessToken
+Assert-Status 'Resolver el reporte con SUSPEND' $suspendByReport 200
+Assert-True 'El reporte queda RESOLVED y la cuenta SUSPENDED en la misma respuesta' ($suspendByReport.Body.status -eq 'RESOLVED' -and $suspendByReport.Body.target.accountStatus -eq 'SUSPENDED')
+Assert-Status 'La cuenta suspendida por el reporte no puede iniciar sesión' (Invoke-Api POST '/auth/login' @{ phone = $reportedPhone; password = $password }) 401
+$closedOfferReport = Invoke-Api POST '/reports' @{ targetType = 'OFFER'; targetId = $serviceId; category = 'SPAM' } $company.accessToken
+Assert-Status 'Reporte de una oferta de servicio ya cerrada' $closedOfferReport 201
+$failedAction = Invoke-Api PATCH "/admin/reports/$($closedOfferReport.Body.id)/resolution" @{ decision = 'RESOLVE'; reason = 'Prueba'; action = 'HIDE' } $admin.accessToken
+Assert-Status 'Ocultar una oferta cerrada al resolver es rechazado' $failedAction 409
+Assert-True 'El rechazo trae el code OFFER_STATE_INVALID' ($failedAction.Code -eq 'OFFER_STATE_INVALID' -and $null -eq $failedAction.Envelope.data)
+$stillOpen = Invoke-Api GET '/admin/reports?size=100' -Token $admin.accessToken
+Assert-True 'El reporte sigue abierto cuando la acción falla' (@($stillOpen.Body.content | Where-Object { $_.id -eq $closedOfferReport.Body.id }).Count -eq 1)
+Assert-Status 'Se descarta el reporte sin acción' (Invoke-Api PATCH "/admin/reports/$($closedOfferReport.Body.id)/resolution" @{ decision = 'DISMISS'; reason = 'La oferta ya estaba cerrada' } $admin.accessToken) 200
 
 Write-Host "`n== Cierre de oferta y de sesión" -ForegroundColor Cyan
 # El trabajador ya se postuló a la oferta (SUBMITTED); otra persona se postula y la empresa la acepta antes del cierre.

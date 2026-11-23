@@ -51,8 +51,8 @@
 
 ## 8. E2E y verificación final
 
-- [ ] 8.1 En `scripts/e2e-api.ps1` agregar el `target` de un reporte, la apertura de contacto con su acción `CONTACT_OPENED` en el historial y la resolución con `HIDE` que deja la oferta `HIDDEN`; verificar ejecutando el script contra Compose
-- [ ] 8.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [x] 8.1 En `scripts/e2e-api.ps1` agregar el `target` de un reporte, la apertura de contacto con su acción `CONTACT_OPENED` en el historial y la resolución con `HIDE` que deja la oferta `HIDDEN`; verificar ejecutando el script contra Compose
+- [x] 8.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
 - [ ] 8.3 Recorrer en el navegador `/admin/reports` con los reportes de prueba: resumen, «Ver oferta», contacto (y su registro en el historial), resolver con «Ocultar la oferta» y con «Suspender la cuenta» (verificación manual con las cuentas de `docs/dev-test-users.md`)
 
 ## Workflow follow-up
