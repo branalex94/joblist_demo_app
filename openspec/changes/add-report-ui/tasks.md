@@ -20,10 +20,10 @@
 
 ## 4. Frontend: las tres pantallas
 
-- [ ] 4.1 En `offer-detail-page` mostrar «Reportar oferta» (objetivo `OFFER` con el id) y «Reportar al autor» (objetivo `USER` con `authorId`), cada una con su formulario; verificar con el spec de la pantalla (los dos objetivos y sus ids en `POST /reports`, el autor no los ve, el visitante ve el enlace a iniciar sesión)
-- [ ] 4.2 En `employer-applications-page` mostrar «Reportar» en cada postulación (objetivo `USER` con `applicantId`) con un formulario independiente por fila y una sola llamada a `GET /me`; verificar con el spec de la pantalla (el id de cada fila, abrir un formulario no afecta a otro, una sola petición a `/me` con varias filas)
-- [ ] 4.3 En `my-applications-page` mostrar «Reportar oferta» en cada postulación (objetivo `OFFER` con `offerId`), también en las cerradas; verificar con el spec de la pantalla (el `offerId` enviado y el formulario por fila)
-- [ ] 4.4 Formatear con `npm run format` los `.html` y `.css` tocados; verificar con `npm run format:check`
+- [x] 4.1 En `offer-detail-page` mostrar «Reportar oferta» (objetivo `OFFER` con el id) y «Reportar al autor» (objetivo `USER` con `authorId`), cada una con su formulario; verificar con el spec de la pantalla (los dos objetivos y sus ids en `POST /reports`, el autor no los ve, el visitante ve el enlace a iniciar sesión)
+- [x] 4.2 En `employer-applications-page` mostrar «Reportar» en cada postulación (objetivo `USER` con `applicantId`) con un formulario independiente por fila y una sola llamada a `GET /me`; verificar con el spec de la pantalla (el id de cada fila, abrir un formulario no afecta a otro, una sola petición a `/me` con varias filas)
+- [x] 4.3 En `my-applications-page` mostrar «Reportar oferta» en cada postulación (objetivo `OFFER` con `offerId`), también en las cerradas; verificar con el spec de la pantalla (el `offerId` enviado y el formulario por fila)
+- [x] 4.4 Formatear con `npm run format` los `.html` y `.css` tocados; verificar con `npm run format:check`
 
 ## 5. Verificación final
 

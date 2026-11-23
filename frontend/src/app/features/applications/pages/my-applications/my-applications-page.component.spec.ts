@@ -1,8 +1,10 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { apiPage } from '../../../../core/http/api-envelope.testing';
+import { apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
+import { SessionService } from '../../../../core/auth/session.service';
 import { ApplicantApplication } from '../../../../core/applications/applications-api.service';
 import { MyApplicationsPageComponent } from './my-applications-page.component';
 
@@ -57,5 +59,55 @@ describe('MyApplicationsPageComponent', () => {
       .map((status) => fixture.componentInstance.statusLabel(status));
 
     expect(labels).toEqual(['Enviada', 'En revisión', 'Aceptada', 'No seleccionada', 'Retirada', 'Oferta cerrada']);
+  });
+});
+
+describe('MyApplicationsPageComponent reporting', () => {
+  let controller: HttpTestingController;
+
+  function open(items: ApplicantApplication[]) {
+    TestBed.configureTestingModule({
+      imports: [MyApplicationsPageComponent],
+      providers: [
+        provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        { provide: SessionService, useValue: { isAuthenticated: signal('token') } },
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(MyApplicationsPageComponent);
+    fixture.detectChanges();
+    controller.expectOne((r) => r.url === `${API}/applications/mine`).flush(apiPage(items));
+    fixture.detectChanges();
+    controller.expectOne(`${API}/me`).flush(apiOk({
+      id: 1, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
+    }));
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  afterEach(() => controller.verify());
+
+  it('offers to report the offer of every application, including a closed one', () => {
+    const fixture = open([application(1, 'SUBMITTED'), application(2, 'CLOSED')]);
+
+    const labels = Array.from(fixture.nativeElement.querySelectorAll('app-report-action .trigger') as NodeListOf<HTMLElement>)
+      .map((button) => button.textContent?.trim());
+    expect(labels).toEqual(['Reportar oferta', 'Reportar oferta']);
+  });
+
+  it('reports the offer of the application with its offerId', () => {
+    const fixture = open([application(1, 'SUBMITTED'), application(2, 'ACCEPTED')]);
+
+    (fixture.nativeElement.querySelectorAll('app-report-action .trigger')[1] as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('app-report-action select') as HTMLSelectElement;
+    select.value = 'FALSE_INFORMATION';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('app-report-action form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+
+    const request = controller.expectOne(`${API}/reports`);
+    expect(request.request.body).toEqual({ targetType: 'OFFER', targetId: 12, category: 'FALSE_INFORMATION' });
+    request.flush(apiOk({ id: 8, targetType: 'OFFER', targetId: 12, category: 'FALSE_INFORMATION', status: 'OPEN', createdAt: '2026-11-23T10:00:00Z' }), { status: 201, statusText: 'Created' });
   });
 });

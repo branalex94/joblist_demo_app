@@ -37,23 +37,91 @@ describe('OfferDetailPageComponent', () => {
   afterEach(() => controller.verify());
 
   /** Abre el detalle; con sesión, el enlace «Moderar» pide `GET /me`, que se responde con los roles dados. */
-  function open(offer: PublicOffer, roles: string[] = ['USER']) {
+  function open(offer: PublicOffer, roles: string[] = ['USER'], account: object = {}) {
     const fixture = TestBed.createComponent(OfferDetailPageComponent);
     fixture.detectChanges();
     controller.expectOne(`http://localhost:8080/api/offers/7`).flush(apiOk(offer));
     fixture.detectChanges();
     if (sessionToken) {
-      controller.expectOne('http://localhost:8080/api/me').flush(apiOk({
-        id: 1, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles,
-      }));
-      fixture.detectChanges();
+      // El enlace «Moderar» y las acciones de reportar consultan la cuenta cada uno: todas las peticiones se responden igual.
+      const requests = controller.match('http://localhost:8080/api/me');
+      expect(requests.length).toBeGreaterThan(0);
+      requests.forEach((request) => request.flush(apiOk({
+        id: 1, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles, ...account,
+      })));
     }
+    // El estado de la cuenta se calcula en un efecto: hace falta otra revisión para que la vista lo muestre.
+    fixture.detectChanges();
     return fixture;
   }
 
   function moderateLink(fixture: ReturnType<typeof open>): HTMLAnchorElement | null {
     return fixture.nativeElement.querySelector('a.moderate-link');
   }
+
+  describe('report actions', () => {
+    const REPORTS = 'http://localhost:8080/api/reports';
+    const CREATED = { id: 9, targetType: 'OFFER', targetId: 7, category: 'SCAM', status: 'OPEN', createdAt: '2026-11-23T10:00:00Z' };
+    const triggers = (fixture: ReturnType<typeof open>): HTMLButtonElement[] =>
+      Array.from(fixture.nativeElement.querySelectorAll('app-report-action .trigger'));
+
+    function report(fixture: ReturnType<typeof open>, trigger: HTMLButtonElement, category: string) {
+      trigger.click();
+      fixture.detectChanges();
+      const select = fixture.nativeElement.querySelector('app-report-action select') as HTMLSelectElement;
+      select.value = category;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      (fixture.nativeElement.querySelector('app-report-action form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    }
+
+    it('offers to report the offer and its author to a verified account', () => {
+      configure('token');
+      const fixture = open(OFFER);
+
+      expect(triggers(fixture).map((button) => button.textContent?.trim())).toEqual(['Reportar oferta', 'Reportar al autor']);
+    });
+
+    it('reports the offer with its id', () => {
+      configure('token');
+      const fixture = open(OFFER);
+
+      report(fixture, triggers(fixture)[0], 'SCAM');
+      const request = controller.expectOne(REPORTS);
+      expect(request.request.body).toEqual({ targetType: 'OFFER', targetId: 7, category: 'SCAM' });
+      request.flush(apiOk(CREATED), { status: 201, statusText: 'Created' });
+    });
+
+    it('reports the author with the authorId of the offer', () => {
+      configure('token');
+      const fixture = open(OFFER);
+
+      report(fixture, triggers(fixture)[1], 'HARASSMENT');
+      const request = controller.expectOne(REPORTS);
+      expect(request.request.body).toEqual({ targetType: 'USER', targetId: 21, category: 'HARASSMENT' });
+      request.flush(apiOk({ ...CREATED, targetType: 'USER', targetId: 21, category: 'HARASSMENT' }), { status: 201, statusText: 'Created' });
+    });
+
+    it('offers neither action to the author of the offer', () => {
+      configure('token');
+      const fixture = open(OFFER, ['USER'], { id: 21 });
+
+      expect(triggers(fixture)).toEqual([]);
+      expect(fixture.nativeElement.querySelector('app-report-action')?.textContent?.trim() ?? '').toBe('');
+    });
+
+    it('shows a visitor a single way to log in and an unverified account a single notice', () => {
+      configure(null);
+      const visitor = open(OFFER);
+      expect(visitor.nativeElement.querySelectorAll('app-report-action a.login').length).toBe(1);
+      TestBed.resetTestingModule();
+
+      configure('token');
+      const unverified = open(OFFER, ['USER'], { phoneVerified: false, status: 'PENDING_VERIFICATION' });
+      const notices = Array.from(unverified.nativeElement.querySelectorAll('app-report-action .notice'));
+      expect(notices.length).toBe(1);
+    });
+  });
 
   describe('moderation link', () => {
     it('shows "Moderar" to a moderator and opens that offer in the moderation panel', () => {

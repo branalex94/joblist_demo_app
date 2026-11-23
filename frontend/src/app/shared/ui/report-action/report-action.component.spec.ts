@@ -15,12 +15,13 @@ const CREATED = { id: 5, targetType: 'OFFER', targetId: 7, category: 'SCAM', sta
 @Component({
   standalone: true,
   imports: [ReportActionComponent],
-  template: `<app-report-action [targetType]="type" [targetId]="targetId" [ownerAccountId]="ownerId" label="Reportar oferta" />`,
+  template: `<app-report-action [targetType]="type" [targetId]="targetId" [ownerAccountId]="ownerId" [quiet]="quiet" label="Reportar oferta" />`,
 })
 class HostComponent {
   type: ReportTargetType = 'OFFER';
   targetId = 7;
-  ownerId = 21;
+  ownerId: number | null = 21;
+  quiet = false;
 }
 
 describe('ReportActionComponent', () => {
@@ -28,7 +29,7 @@ describe('ReportActionComponent', () => {
   const state = signal<ReporterState>('verified');
   const accountId = signal<number | null>(99);
 
-  function setup(options: { state?: ReporterState; accountId?: number | null; type?: ReportTargetType } = {}) {
+  function setup(options: { state?: ReporterState; accountId?: number | null; type?: ReportTargetType; ownerId?: number | null; quiet?: boolean } = {}) {
     state.set(options.state ?? 'verified');
     accountId.set(options.accountId === undefined ? 99 : options.accountId);
     TestBed.configureTestingModule({
@@ -43,6 +44,10 @@ describe('ReportActionComponent', () => {
     if (options.type) {
       fixture.componentInstance.type = options.type;
     }
+    if (options.ownerId !== undefined) {
+      fixture.componentInstance.ownerId = options.ownerId;
+    }
+    fixture.componentInstance.quiet = options.quiet ?? false;
     fixture.detectChanges();
     return fixture;
   }
@@ -104,6 +109,20 @@ describe('ReportActionComponent', () => {
       const link = root(fixture).querySelector('a.login') as HTMLAnchorElement;
       expect(link.getAttribute('href')).toBe('/login');
       expect(link.textContent).toContain('Inicia sesión');
+    });
+
+    it('offers the action when the screen does not know the owner of the target', () => {
+      const fixture = setup({ ownerId: null });
+
+      expect(trigger(fixture).textContent?.trim()).toBe('Reportar oferta');
+    });
+
+    it('does not repeat the verification notice or the login link when it is quiet', () => {
+      expect(text(setup({ state: 'unverified', quiet: true }))).toBe('');
+      TestBed.resetTestingModule();
+      expect(text(setup({ state: 'guest', accountId: null, quiet: true }))).toBe('');
+      TestBed.resetTestingModule();
+      expect(trigger(setup({ quiet: true })).textContent?.trim()).toBe('Reportar oferta');
     });
 
     it('shows nothing while the account loads or when it could not be read', () => {

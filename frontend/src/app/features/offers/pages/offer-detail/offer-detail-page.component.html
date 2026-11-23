@@ -11,6 +11,21 @@
       <h1>{{ item.title }}</h1>
       <p>{{ item.municipality }} · Publicada por {{ item.authorName }}</p>
       <app-moderate-offer-link [offerId]="item.id" />
+      <div class="report-actions">
+        <app-report-action
+          targetType="OFFER"
+          label="Reportar oferta"
+          [targetId]="item.id"
+          [ownerAccountId]="item.authorId"
+        />
+        <app-report-action
+          targetType="USER"
+          label="Reportar al autor"
+          [quiet]="true"
+          [targetId]="item.authorId"
+          [ownerAccountId]="item.authorId"
+        />
+      </div>
     </section>
     <app-card
       ><h2>Descripción</h2>

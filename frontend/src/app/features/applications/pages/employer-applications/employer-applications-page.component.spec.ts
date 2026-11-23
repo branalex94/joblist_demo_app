@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
 import { EmployerApplication } from '../../../../core/applications/applications-api.service';
+import { SessionService } from '../../../../core/auth/session.service';
 import { EmployerApplicationsPageComponent } from './employer-applications-page.component';
 
 const API = 'http://localhost:8080/api';
@@ -66,5 +68,65 @@ describe('EmployerApplicationsPageComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelectorAll('app-button').length).toBeGreaterThan(0);
+  });
+});
+
+describe('EmployerApplicationsPageComponent reporting', () => {
+  let controller: HttpTestingController;
+
+  function open(applications: EmployerApplication[]) {
+    TestBed.configureTestingModule({
+      imports: [EmployerApplicationsPageComponent],
+      providers: [
+        provideRouter([]), provideHttpClient(), provideHttpClientTesting(),
+        { provide: SessionService, useValue: { isAuthenticated: signal('token') } },
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ offerId: '5' }) } } },
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(EmployerApplicationsPageComponent);
+    fixture.detectChanges();
+    controller.expectOne((r) => r.url === `${API}/offers/5/applications`).flush(apiPage(applications));
+    fixture.detectChanges();
+    // Una sola consulta de la cuenta para todas las filas.
+    controller.expectOne(`${API}/me`).flush(apiOk({
+      id: 1, fullName: 'Empresa', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER', 'EMPLOYER'],
+    }));
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  const rows = [APPLICATION, { ...APPLICATION, id: 4, applicantId: 32, applicantName: 'Luis' }];
+  const triggers = (fixture: ReturnType<typeof open>): HTMLButtonElement[] =>
+    Array.from(fixture.nativeElement.querySelectorAll('app-report-action .trigger'));
+
+  afterEach(() => controller.verify());
+
+  it('offers to report each applicant, with a single request for the account however many rows there are', () => {
+    const fixture = open(rows);
+
+    expect(triggers(fixture).map((button) => button.textContent?.trim())).toEqual(['Reportar', 'Reportar']);
+  });
+
+  it('reports the applicant of the row with their applicantId, and each row keeps its own form', () => {
+    const fixture = open(rows);
+
+    triggers(fixture)[1].click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelectorAll('app-report-action form').length).toBe(1);
+    const select = fixture.nativeElement.querySelector('app-report-action select') as HTMLSelectElement;
+    select.value = 'HARASSMENT';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    (fixture.nativeElement.querySelector('app-report-action form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+
+    const request = controller.expectOne(`${API}/reports`);
+    expect(request.request.body).toEqual({ targetType: 'USER', targetId: 32, category: 'HARASSMENT' });
+    request.flush(apiOk({ id: 8, targetType: 'USER', targetId: 32, category: 'HARASSMENT', status: 'OPEN', createdAt: '2026-11-23T10:00:00Z' }), { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
+
+    const sent = Array.from(fixture.nativeElement.querySelectorAll('app-report-action')) as HTMLElement[];
+    expect(sent[1].textContent).toContain('Reporte enviado');
+    expect(sent[0].querySelector('.trigger')).not.toBeNull();
   });
 });

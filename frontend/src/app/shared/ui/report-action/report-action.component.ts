@@ -1,4 +1,4 @@
-import { Component, Input, computed, inject, signal } from '@angular/core';
+import { Component, Input, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { ApiFailure } from '../../../core/http/api-failure';
@@ -36,10 +36,15 @@ export class ReportActionComponent {
   @Input({ required: true }) targetType!: ReportTargetType;
   /** El id de la oferta (`OFFER`) o de la cuenta (`USER`) que se reporta. */
   @Input({ required: true }) targetId!: number;
-  /** La cuenta titular del objetivo: el autor de la oferta, o la propia cuenta reportada. No ve la acción. */
-  @Input({ required: true }) ownerAccountId!: number;
+  /**
+   * La cuenta titular del objetivo: el autor de la oferta, o la propia cuenta reportada. No ve la acción. Es `null`
+   * cuando la pantalla no la conoce (Mis postulaciones): el servidor sigue siendo la autoridad.
+   */
+  @Input() ownerAccountId: number | null = null;
   /** El texto del botón, por ejemplo «Reportar oferta». */
   @Input() label = 'Reportar';
+  /** Con otra acción de reportar en la misma pantalla, esta no repite el aviso de verificación ni el acceso al inicio de sesión. */
+  @Input() quiet = false;
 
   protected readonly maxExplanation = MAX_EXPLANATION;
   readonly open = signal(false);
@@ -52,16 +57,18 @@ export class ReportActionComponent {
   /** El resultado que reemplaza al botón: el reporte se envió o ya existía uno vigente. */
   readonly outcome = signal<{ kind: 'success' | 'info'; text: string } | null>(null);
 
-  readonly view = computed<ReportActionView>(() => {
+  /** Se calcula en cada revisión porque depende también de las entradas, que no son señales. */
+  view(): ReportActionView {
     const state = this.reporter.state();
-    if (state === 'guest') {
-      return 'guest';
-    }
-    if (state === 'loading' || state === 'unavailable' || this.reporter.accountId() === this.ownerAccountId) {
+    const owner = this.ownerAccountId !== null && this.reporter.accountId() === this.ownerAccountId;
+    if (state === 'loading' || state === 'unavailable' || owner) {
       return 'hidden';
     }
-    return state === 'verified' ? 'action' : 'unverified';
-  });
+    if (state === 'verified') {
+      return 'action';
+    }
+    return this.quiet ? 'hidden' : state;
+  }
 
   get categories(): readonly ReportCategory[] {
     return REPORT_CATEGORIES_BY_TARGET[this.targetType];

@@ -7,10 +7,19 @@ import { ButtonComponent } from '../../../../shared/ui/button/button.component';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
 import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
+import { ReportActionComponent } from '../../../../shared/ui/report-action/report-action.component';
 
 @Component({
   selector: 'app-employer-applications-page', standalone: true,
-  imports: [DatePipe, RouterLink, ButtonComponent, CardComponent, ErrorStateComponent, LoadingStateComponent],
+  imports: [
+    DatePipe,
+    RouterLink,
+    ButtonComponent,
+    CardComponent,
+    ErrorStateComponent,
+    LoadingStateComponent,
+    ReportActionComponent,
+  ],
   templateUrl: './employer-applications-page.component.html',
   styleUrl: './employer-applications-page.component.css',
 })

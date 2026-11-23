@@ -6,10 +6,11 @@ import { ApiFailure } from '../../../../core/http/api-failure';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
 import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
+import { ReportActionComponent } from '../../../../shared/ui/report-action/report-action.component';
 
 @Component({
   selector: 'app-my-applications-page', standalone: true,
-  imports: [DatePipe, RouterLink, CardComponent, ErrorStateComponent, LoadingStateComponent],
+  imports: [DatePipe, RouterLink, CardComponent, ErrorStateComponent, LoadingStateComponent, ReportActionComponent],
   templateUrl: './my-applications-page.component.html',
   styleUrl: './my-applications-page.component.css',
 })

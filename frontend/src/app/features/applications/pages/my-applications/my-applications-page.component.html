@@ -11,7 +11,7 @@
     <app-error-state [message]="error()!" />
   }
   <section class="list">
-    @for (application of applications(); track application.id) {
+    @for (application of applications(); track application.id; let first = $first) {
       <app-card
         ><div class="item">
           <div>
@@ -23,6 +23,14 @@
         @if (application.status !== 'CLOSED') {
           <a [routerLink]="['/offers', application.offerId]">Ver oferta →</a>
         }
+        <div class="report">
+          <app-report-action
+            targetType="OFFER"
+            label="Reportar oferta"
+            [quiet]="!first"
+            [targetId]="application.offerId"
+          />
+        </div>
       </app-card>
     } @empty {
       @if (!loading() && !error()) {

@@ -32,7 +32,7 @@
       loading() || updatingApplicationId() !== null || revealingApplicationId() !== null
     "
   >
-    @for (application of applications(); track application.id) {
+    @for (application of applications(); track application.id; let first = $first) {
       <app-card>
         <div class="item">
           <div>
@@ -104,6 +104,15 @@
           } @else {
             <span>Verifica tu empresa para habilitar el contacto.</span>
           }
+        </div>
+        <div class="report">
+          <app-report-action
+            targetType="USER"
+            label="Reportar"
+            [quiet]="!first"
+            [targetId]="application.applicantId"
+            [ownerAccountId]="application.applicantId"
+          />
         </div>
       </app-card>
     } @empty {

@@ -7,11 +7,12 @@ import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-s
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
 import { ButtonComponent } from '../../../../shared/ui/button/button.component';
 import { ModerateOfferLinkComponent } from '../../../../shared/ui/moderate-offer-link/moderate-offer-link.component';
+import { ReportActionComponent } from '../../../../shared/ui/report-action/report-action.component';
 import { SessionService } from '../../../../core/auth/session.service';
 import { ApplicationsApiService } from '../../../../core/applications/applications-api.service';
 
 @Component({
-  selector: 'app-offer-detail-page', standalone: true, imports: [RouterLink, CardComponent, ButtonComponent, ErrorStateComponent, LoadingStateComponent, ModerateOfferLinkComponent],
+  selector: 'app-offer-detail-page', standalone: true, imports: [RouterLink, CardComponent, ButtonComponent, ErrorStateComponent, LoadingStateComponent, ModerateOfferLinkComponent, ReportActionComponent],
   templateUrl: './offer-detail-page.component.html',
   styleUrl: './offer-detail-page.component.css',
 })
