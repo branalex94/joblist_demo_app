@@ -76,6 +76,7 @@ public enum ErrorCode {
     REPORT_ALREADY_OPEN(HttpStatus.CONFLICT, "Ya tienes un reporte activo sobre este objetivo."),
     CANNOT_REPORT_OWN_ACCOUNT(HttpStatus.BAD_REQUEST, "No puedes reportar tu propia cuenta."),
     REPORT_DECISION_INVALID(HttpStatus.BAD_REQUEST, "La decisión debe ser RESOLVE o DISMISS."),
+    REPORT_ACTION_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "La acción no corresponde a la decisión ni al tipo de objetivo del reporte."),
     REPORT_CATEGORY_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "La categoría no corresponde al tipo de objetivo reportado."),
     REPORT_EXPLANATION_REQUIRED(HttpStatus.BAD_REQUEST, "Explica el motivo del reporte cuando la categoría es «Otro»."),
     REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Indica el motivo."),

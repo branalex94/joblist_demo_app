@@ -28,6 +28,7 @@ import co.brandon.bolsatrabajo.moderation.dto.ModerationActionResponse;
 import co.brandon.bolsatrabajo.moderation.dto.ModerationAppealResponse;
 import co.brandon.bolsatrabajo.moderation.dto.ModerationDecisionRequest;
 import co.brandon.bolsatrabajo.moderation.dto.ReportManagementResponse;
+import co.brandon.bolsatrabajo.moderation.dto.ReportResolutionRequest;
 import co.brandon.bolsatrabajo.moderation.dto.SuspendAccountRequest;
 import co.brandon.bolsatrabajo.offers.dto.OfferResponse;
 import jakarta.validation.Valid;
@@ -75,9 +76,9 @@ public class AdminModerationController {
 
     @PatchMapping("/reports/{id}/resolution")
     public ApiResponse<ReportManagementResponse> resolveReport(Authentication auth, @PathVariable long id,
-            @Valid @RequestBody ModerationDecisionRequest request) {
+            @Valid @RequestBody ReportResolutionRequest request) {
         return ApiResponse.ok(moderation.resolveReport(auth.getName(), id, request.decision().toUpperCase(),
-                request.reason()));
+                request.reason(), request.action(), request.suspendedUntil()));
     }
 
     @GetMapping("/appeals/queue")

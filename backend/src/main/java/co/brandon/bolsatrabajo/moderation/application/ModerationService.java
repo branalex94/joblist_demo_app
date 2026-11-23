@@ -74,16 +74,35 @@ public class ModerationService {
         return AccountAdministrationService.response(account);
     }
 
+    /**
+     * Resuelve o descarta un reporte y, si se pide, aplica en el mismo paso una acción sobre su objetivo con el mismo
+     * motivo. Todo ocurre en una transacción: si la acción falla (estado de la oferta, protección de administradores,
+     * fecha pasada, objetivo inexistente) el reporte sigue abierto y no se registra ni avisa nada.
+     */
     @Transactional
-    public ReportManagementResponse resolveReport(String actor,long reportId,String decision,String reason) {
+    public ReportManagementResponse resolveReport(String actor,long reportId,String decision,String reason,ReportAction action,Instant suspendedUntil) {
         String normalized=requiredReason(reason); ReportStatus status=switch(decision){case "RESOLVE"->ReportStatus.RESOLVED;case "DISMISS"->ReportStatus.DISMISSED;default->throw new ApiException(ErrorCode.REPORT_DECISION_INVALID);};
         ModerationReport report=reports.findById(reportId).orElseThrow(() -> new ApiException(ErrorCode.REPORT_NOT_FOUND));
-        
+        requireCompatibleAction(report,status,action,suspendedUntil);
         try { report.resolve(status,actor,normalized,clock.instant()); } catch(IllegalStateException ex){throw new ApiException(ErrorCode.REPORT_NOT_OPEN);}
+        if (action != null) applyAction(actor,report,action,normalized,suspendedUntil);
         audit(actor,"REPORT",String.valueOf(reportId),decision,normalized,clock.instant());
         // Notify only the reporter. This communicates resolution without exposing reporter identity to the target.
         notice(report.getReporter(),"REPORT",String.valueOf(reportId),decision,normalized,clock.instant());
         return reportResponse(report,targets.forReport(report));
+    }
+
+    private static void requireCompatibleAction(ModerationReport report,ReportStatus status,ReportAction action,Instant suspendedUntil) {
+        boolean valid = action == null
+                ? suspendedUntil == null
+                : status == ReportStatus.RESOLVED && action.appliesTo(report.getTargetType())
+                        && (action == ReportAction.SUSPEND || suspendedUntil == null);
+        if (!valid) throw new ApiException(ErrorCode.REPORT_ACTION_NOT_ALLOWED);
+    }
+
+    private void applyAction(String actor,ModerationReport report,ReportAction action,String reason,Instant suspendedUntil) {
+        if (action == ReportAction.SUSPEND) suspendAccount(actor,report.getTargetId(),suspendedUntil,reason);
+        else moderateOffer(actor,report.getTargetId(),action.name(),reason);
     }
 
     @Transactional

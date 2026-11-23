@@ -172,6 +172,140 @@ class ModerationContractTest extends ApiContractIntegrationTest {
                         org.hamcrest.Matchers.hasSize(0)));
     }
 
+    private long reportOf(String reporter, String targetType, long targetId, String category) throws Exception {
+        return dataOf(json(post("/api/reports"), reporter, """
+                {"targetType":"%s","targetId":%d,"category":"%s"}""".formatted(targetType, targetId, category)))
+                .get("id").asLong();
+    }
+
+    private String resolutionBody(String decision, String action) {
+        return """
+                {"decision":"%s","reason":"Verificado con el titular"%s}""".formatted(decision,
+                action == null ? "" : ",\"action\":\"" + action + "\"");
+    }
+
+    private String reportStatus(long reportId) {
+        return jdbc.queryForObject("select status from moderation_reports where id = ?", String.class, reportId);
+    }
+
+    @Test
+    void resolvingWithHideHidesTheOfferAndLeavesOtherReportsOfItOpen() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        long first = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "FALSE_INFORMATION");
+        long second = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SCAM");
+        String path = "/api/admin/reports/" + first + "/resolution";
+
+        expectOk(json(patch(path), admin, resolutionBody("RESOLVE", "HIDE")), 200, path)
+                .andExpect(jsonPath("$.data.id").value(first))
+                .andExpect(jsonPath("$.data.status").value("RESOLVED"))
+                .andExpect(jsonPath("$.data.target.offerStatus").value("HIDDEN"));
+
+        assertThat(statusOf(offer.id())).isEqualTo("HIDDEN");
+        assertThat(reportStatus(second)).isEqualTo("OPEN");
+        expectOk(send(get("/api/admin/reports?size=100"), admin), 200, "/api/admin/reports")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + first + ")]", org.hamcrest.Matchers.hasSize(0)))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + second + ")].target.offerStatus").value("HIDDEN"));
+        expectOk(send(get("/api/admin/actions?size=100"), admin), 200, "/api/admin/actions")
+                .andExpect(jsonPath("$.data.content[?(@.action=='HIDE' && @.targetId==" + offer.id() + ")]",
+                        org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.data.content[?(@.action=='RESOLVE' && @.targetType=='REPORT' && @.targetId=="
+                        + first + ")]", org.hamcrest.Matchers.hasSize(1)));
+    }
+
+    @Test
+    void resolvingWithCloseAndRejectChangesTheOfferState() throws Exception {
+        String admin = adminToken();
+        Offer toClose = publishedOffer(admin);
+        Offer toReject = publishedOffer(admin);
+        long closeReport = reportOf(tokenOf(verifiedAccount()), "OFFER", toClose.id(), "SPAM");
+        long rejectReport = reportOf(tokenOf(verifiedAccount()), "OFFER", toReject.id(), "ILLEGAL");
+
+        expectOk(json(patch("/api/admin/reports/" + closeReport + "/resolution"), admin,
+                resolutionBody("RESOLVE", "CLOSE")), 200, "/api/admin/reports/" + closeReport + "/resolution");
+        expectOk(json(patch("/api/admin/reports/" + rejectReport + "/resolution"), admin,
+                resolutionBody("RESOLVE", "REJECT")), 200, "/api/admin/reports/" + rejectReport + "/resolution");
+
+        assertThat(statusOf(toClose.id())).isEqualTo("CLOSED");
+        assertThat(statusOf(toReject.id())).isEqualTo("REJECTED");
+    }
+
+    @Test
+    void resolvingWithSuspendSuspendsTheAccountTemporarilyOrPermanentlyAndRevokesItsSession() throws Exception {
+        String admin = adminToken();
+        String reporter = tokenOf(verifiedAccount());
+        String temporary = tokenOf(verifiedAccount());
+        String permanent = tokenOf(verifiedAccount());
+        long temporaryId = accountId(temporary);
+        long permanentId = accountId(permanent);
+        long temporaryReport = reportOf(reporter, "USER", temporaryId, "HARASSMENT");
+        long permanentReport = reportOf(reporter, "USER", permanentId, "SCAM_ATTEMPT");
+        String until = java.time.Instant.now().plus(java.time.Duration.ofDays(7)).toString();
+
+        expectOk(json(patch("/api/admin/reports/" + temporaryReport + "/resolution"), admin, """
+                {"decision":"RESOLVE","reason":"Acoso confirmado","action":"SUSPEND","suspendedUntil":"%s"}"""
+                .formatted(until)), 200, "/api/admin/reports/" + temporaryReport + "/resolution")
+                .andExpect(jsonPath("$.data.status").value("RESOLVED"))
+                .andExpect(jsonPath("$.data.target.accountStatus").value("SUSPENDED"));
+        expectOk(json(patch("/api/admin/reports/" + permanentReport + "/resolution"), admin,
+                resolutionBody("RESOLVE", "SUSPEND")), 200, "/api/admin/reports/" + permanentReport + "/resolution");
+
+        assertThat(jdbc.queryForObject("select status from user_accounts where id = ?", String.class, temporaryId))
+                .isEqualTo("SUSPENDED");
+        assertThat(jdbc.queryForObject("select suspended_until is not null from user_accounts where id = ?",
+                Boolean.class, temporaryId)).isTrue();
+        assertThat(jdbc.queryForObject("select suspended_until is null from user_accounts where id = ?",
+                Boolean.class, permanentId)).isTrue();
+        expectError(send(get("/api/me"), permanent), 401, "UNAUTHENTICATED", "/api/me");
+    }
+
+    @Test
+    void anActionThatDoesNotMatchIsRejectedAndAnUnknownOneIsMalformed() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        long offerReport = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SPAM");
+        String path = "/api/admin/reports/" + offerReport + "/resolution";
+
+        expectError(json(patch(path), admin, resolutionBody("DISMISS", "HIDE")), 400, "REPORT_ACTION_NOT_ALLOWED", path);
+        expectError(json(patch(path), admin, resolutionBody("RESOLVE", "SUSPEND")), 400, "REPORT_ACTION_NOT_ALLOWED",
+                path);
+        expectError(json(patch(path), admin, """
+                {"decision":"RESOLVE","reason":"Motivo","suspendedUntil":"2099-01-01T00:00:00Z"}"""), 400,
+                "REPORT_ACTION_NOT_ALLOWED", path);
+        expectError(json(patch(path), admin, resolutionBody("RESOLVE", "ZZZ")), 400, "MALFORMED_REQUEST", path);
+        expectError(json(patch(path), admin, """
+                {"decision":"RESOLVE","action":"HIDE"}"""), 400, "VALIDATION_FAILED", path);
+
+        assertThat(reportStatus(offerReport)).isEqualTo("OPEN");
+        assertThat(statusOf(offer.id())).isEqualTo("PENDING_REVIEW");
+    }
+
+    @Test
+    void anActionThatFailsLeavesTheReportOpenWithNothingRecorded() throws Exception {
+        String admin = adminToken();
+        Offer offer = publishedOffer(admin);
+        moderate(admin, offer.id(), "CLOSE");
+        long closedOfferReport = reportOf(tokenOf(verifiedAccount()), "OFFER", offer.id(), "SPAM");
+        String path = "/api/admin/reports/" + closedOfferReport + "/resolution";
+
+        expectError(json(patch(path), admin, resolutionBody("RESOLVE", "HIDE")), 409, "OFFER_STATE_INVALID", path);
+        assertThat(reportStatus(closedOfferReport)).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("select count(*) from moderation_actions where target_type = 'REPORT' "
+                + "and target_id = ?", Long.class, String.valueOf(closedOfferReport))).isZero();
+
+        long adminId = accountId(admin);
+        long adminReport = reportOf(tokenOf(verifiedAccount()), "USER", adminId, "IMPERSONATION");
+        String adminPath = "/api/admin/reports/" + adminReport + "/resolution";
+        expectError(json(patch(adminPath), moderatorToken(), resolutionBody("RESOLVE", "SUSPEND")), 403,
+                "ADMIN_SUSPENSION_FORBIDDEN", adminPath);
+        expectError(json(patch(adminPath), admin, """
+                {"decision":"RESOLVE","reason":"Motivo","action":"SUSPEND","suspendedUntil":"2020-01-01T00:00:00Z"}"""),
+                400, "SUSPENSION_END_INVALID", adminPath);
+        assertThat(reportStatus(adminReport)).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("select status from user_accounts where id = ?", String.class, adminId))
+                .isEqualTo("ACTIVE");
+    }
+
     @Test
     void openReportsArePaginatedAndResolvingReturnsTheReport() throws Exception {
         String admin = adminToken();

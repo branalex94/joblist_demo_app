@@ -71,7 +71,7 @@ El servidor vuelve a comprobar la empresa verificada, titularidad y postulación
 | GET | `/admin/reports/queue` | Moderador o administrador | Cola agrupada por objetivo, `{ targetType, targetId, reportCount, reviewRequired }`; paginado, con orden fijo (el objetivo que más lleva esperando primero), sin `sort` |
 | GET | `/admin/reports` | Moderador o administrador | Reportes abiertos individuales; paginado, del más antiguo al más reciente. Cada reporte lleva `target`, el resumen de su objetivo (ver [Resumen del objetivo](#resumen-del-objetivo-y-contacto-de-un-reporte)) |
 | GET | `/admin/reports/{id}/contact` | Moderador o administrador | Teléfono y enlace de WhatsApp de la cuenta del reporte; cada apertura queda en el historial. Errores: `401`, `403` `ACCESS_DENIED`, `404` `REPORT_NOT_FOUND`, `REPORTED_OFFER_NOT_FOUND` o `REPORTED_USER_NOT_FOUND` |
-| PATCH | `/admin/reports/{id}/resolution` | Moderador o administrador | Cuerpo `{ "decision": "RESOLVE" o "DISMISS", "reason": "..." }`. Responde `200` con el reporte actualizado |
+| PATCH | `/admin/reports/{id}/resolution` | Moderador o administrador | Cuerpo `{ "decision": "RESOLVE" o "DISMISS", "reason": "...", "action": opcional, "suspendedUntil": opcional }`. Responde `200` con el reporte actualizado. Con `action` actúa también sobre el objetivo en el mismo paso (ver [Resolver con acción](#resolver-un-reporte-con-acción-sobre-el-objetivo)) |
 | GET | `/admin/offers?status=` | Moderador o administrador | Ofertas de un estado (`PENDING_REVIEW`, `ACTIVE`, `INACTIVE`, `REJECTED`, `WITHDRAWN`, `HIDDEN` o `CLOSED`); sin `status` es la cola de `PENDING_REVIEW`. Paginado, de la más antigua a la más reciente (`sort=createdAt,desc` invierte el orden); cada elemento es la oferta como la ve su titular. Errores: `401`, `403` `ACCESS_DENIED`, `400` `INVALID_PARAMETER` (estado, orden o paginación inválidos). Reemplaza a `GET /admin/offers/pending`, que se retiró |
 | PATCH | `/admin/offers/{id}/review` | Moderador o administrador | Aprobar o rechazar con motivo; responde `200` con la oferta actualizada |
 | PATCH | `/admin/offers/{id}/moderation?action=APPROVE\|REJECT\|HIDE\|RESTORE\|CLOSE` | Moderador o administrador | Aprobar, rechazar, ocultar, restaurar o cerrar con motivo obligatorio (`400` `VALIDATION_FAILED` sin él). Responde `200` con la oferta actualizada; una acción desconocida es `400` `INVALID_PARAMETER`, una que el estado no admite es `409` `OFFER_STATE_INVALID` y una oferta inexistente es `404` `OFFER_NOT_FOUND`. `APPROVE` y `REJECT` solo desde `PENDING_REVIEW`; `HIDE` y `CLOSE` desde cualquier estado salvo `CLOSED` y `WITHDRAWN`; `RESTORE` solo desde `HIDDEN` o `REJECTED`. `CLOSE` cierra también las postulaciones abiertas. Cada acción queda en el historial y avisa al autor |
@@ -96,6 +96,22 @@ Cada reporte de `GET /admin/reports` (y el que devuelve `PATCH /admin/reports/{i
 `GET /admin/reports/{id}/contact` responde `200` con `{ accountId, accountName, phone, whatsappUrl }` de esa cuenta y guarda en el historial de moderación (`GET /admin/actions`) la acción `CONTACT_OPENED` sobre la cuenta contactada: quién la abrió (`actorId`), cuándo (`createdAt`) y desde qué reporte (`reason`, por ejemplo «Reporte #5 sobre la oferta #27»). Cada apertura es un registro, aunque se repita, y la cuenta contactada no recibe ningún aviso. Es un `GET` con efecto de auditoría, como `GET /offers/{offerId}/contact`.
 
 > **Limitación conocida.** `GET /admin/offers` devuelve `authorPhone` y `GET /admin/accounts` devuelve `phone`, así que el registro solo cubre los contactos abiertos desde un reporte. Quitar esos campos para que este endpoint sea la única vía está anotado en `docs/TODO.md`.
+
+### Resolver un reporte con acción sobre el objetivo
+
+`PATCH /admin/reports/{id}/resolution` acepta dos campos opcionales para resolver y actuar en un solo paso, con un único `reason` que usan el reporte, la acción y los avisos:
+
+| `action` | Vale para | Efecto |
+|---|---|---|
+| `HIDE` | Reporte de oferta | Oculta la oferta (`HIDDEN`) |
+| `CLOSE` | Reporte de oferta | Cierra la oferta y sus postulaciones abiertas, como un cierre de moderación |
+| `REJECT` | Reporte de oferta | Rechaza la oferta; solo desde `PENDING_REVIEW` |
+| `SUSPEND` | Reporte de cuenta | Suspende la cuenta, con `suspendedUntil` (fecha futura) o permanente si es nulo, y revoca sus sesiones |
+
+- **Todo o nada.** Si la acción falla, el reporte sigue `OPEN` y no se registra ni avisa nada. Errores de la acción: `409` `OFFER_STATE_INVALID` (el estado de la oferta no la admite), `403` `ADMIN_SUSPENSION_FORBIDDEN` y `409` `LAST_ACTIVE_ADMIN` (protección de cuentas administradoras), `400` `SUSPENSION_END_INVALID` (fecha pasada) y `404` si el objetivo no existe.
+- **Combinaciones inválidas** son `400` `REPORT_ACTION_NOT_ALLOWED`: una `action` con `DISMISS`, `SUSPEND` sobre un reporte de oferta, una acción de oferta sobre un reporte de cuenta, o `suspendedUntil` sin `SUSPEND`. Una `action` que no existe es `400` `MALFORMED_REQUEST`.
+- **Avisos.** El reportante recibe el aviso de la resolución y, si hubo acción, el autor de la oferta o la cuenta suspendida recibe el de la acción, ambos con el mismo motivo.
+- **Solo ese reporte.** Los demás reportes abiertos del mismo objetivo siguen abiertos y su `target` muestra el estado actual.
 
 ### Categorías de `POST /reports`
 
@@ -303,6 +319,7 @@ Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si es
 | `REPORT_ALREADY_OPEN` | 409 | Ya tienes un reporte activo sobre este objetivo. |
 | `CANNOT_REPORT_OWN_ACCOUNT` | 400 | No puedes reportar tu propia cuenta. |
 | `REPORT_DECISION_INVALID` | 400 | La decisión debe ser RESOLVE o DISMISS. |
+| `REPORT_ACTION_NOT_ALLOWED` | 400 | La acción no corresponde a la decisión ni al tipo de objetivo del reporte. |
 | `REPORT_CATEGORY_NOT_ALLOWED` | 400 | La categoría no corresponde al tipo de objetivo reportado. |
 | `REPORT_EXPLANATION_REQUIRED` | 400 | Explica el motivo del reporte cuando la categoría es «Otro». |
 | `REASON_REQUIRED` | 400 | Indica el motivo. |

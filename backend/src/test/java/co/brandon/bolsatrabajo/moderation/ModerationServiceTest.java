@@ -30,6 +30,11 @@ import co.brandon.bolsatrabajo.moderation.application.ModerationService;
 import co.brandon.bolsatrabajo.moderation.application.ReportTargetSummaries;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationAction;
 import co.brandon.bolsatrabajo.moderation.domain.ModerationNotice;
+import co.brandon.bolsatrabajo.moderation.domain.ModerationReport;
+import co.brandon.bolsatrabajo.moderation.domain.ReportAction;
+import co.brandon.bolsatrabajo.moderation.domain.ReportCategory;
+import co.brandon.bolsatrabajo.moderation.domain.ReportStatus;
+import co.brandon.bolsatrabajo.moderation.domain.ReportTargetType;
 import co.brandon.bolsatrabajo.moderation.persistence.*;
 import co.brandon.bolsatrabajo.offers.domain.*;
 import co.brandon.bolsatrabajo.offers.persistence.JobOfferRepository;
@@ -143,6 +148,138 @@ class ModerationServiceTest {
 
         verify(target).suspend(NOW, null, "Motivo");
         verify(accounts, never()).findAllByRoleAndStatusForUpdate(any(), any());
+    }
+
+    // ---- resolver un reporte con acción sobre el objetivo ------------------------------------------------
+
+    private static ModerationReport openReport(long id, ReportTargetType type, long targetId) {
+        ModerationReport report = new ModerationReport(mock(UserAccount.class), type, targetId,
+                type == ReportTargetType.OFFER ? ReportCategory.SCAM : ReportCategory.HARASSMENT, null, NOW);
+        org.springframework.test.util.ReflectionTestUtils.setField(report, "id", id);
+        return report;
+    }
+
+    @Test void resolvingWithHideResolvesTheReportAndHidesTheOfferWithOneReasonAndBothAudits() {
+        JobOffer offer = offerInModeration(12L);
+        offer.activate(NOW);
+        ModerationReport report = openReport(5L, ReportTargetType.OFFER, 12L);
+        when(reports.findById(5L)).thenReturn(Optional.of(report));
+
+        service.resolveReport("7", 5L, "RESOLVE", "Información falsa confirmada", ReportAction.HIDE, null);
+
+        assertThat(report.getStatus()).isEqualTo(ReportStatus.RESOLVED);
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.HIDDEN);
+        assertThat(offer.getReviewReason()).isEqualTo("Información falsa confirmada");
+        verify(actions).save(argThat((ModerationAction a) -> a.getTargetType().equals("OFFER")
+                && a.getTargetId().equals("12") && a.getAction().equals("HIDE")
+                && a.getReason().equals("Información falsa confirmada")));
+        verify(actions).save(argThat((ModerationAction a) -> a.getTargetType().equals("REPORT")
+                && a.getTargetId().equals("5") && a.getAction().equals("RESOLVE")
+                && a.getReason().equals("Información falsa confirmada")));
+        verify(notices).save(argThat((ModerationNotice n) -> n.getTargetType().equals("OFFER")
+                && n.getAction().equals("HIDE")));
+        verify(notices).save(argThat((ModerationNotice n) -> n.getTargetType().equals("REPORT")
+                && n.getAction().equals("RESOLVE")));
+        verify(applicationClosure, never()).closeOpenApplications(anyLong());
+    }
+
+    @Test void resolvingWithCloseAlsoClosesTheOpenApplications() {
+        JobOffer offer = offerInModeration(12L);
+        offer.activate(NOW);
+        ModerationReport report = openReport(5L, ReportTargetType.OFFER, 12L);
+        when(reports.findById(5L)).thenReturn(Optional.of(report));
+
+        service.resolveReport("7", 5L, "RESOLVE", "Vacante cubierta", ReportAction.CLOSE, null);
+
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.CLOSED);
+        verify(applicationClosure).closeOpenApplications(12L);
+    }
+
+    @Test void resolvingWithRejectRejectsAnOfferThatIsPendingReview() {
+        JobOffer offer = offerInModeration(12L);
+        ModerationReport report = openReport(5L, ReportTargetType.OFFER, 12L);
+        when(reports.findById(5L)).thenReturn(Optional.of(report));
+
+        service.resolveReport("7", 5L, "RESOLVE", "No cumple las reglas", ReportAction.REJECT, null);
+
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.REJECTED);
+        assertThat(report.getStatus()).isEqualTo(ReportStatus.RESOLVED);
+    }
+
+    @Test void resolvingWithSuspendSuspendsTheReportedAccountTemporarilyOrPermanently() {
+        UserAccount account = account(55L, AccountStatus.ACTIVE, AccountRole.USER);
+        when(accounts.findById(55L)).thenReturn(Optional.of(account));
+        ModerationReport stubbed6 = openReport(6L, ReportTargetType.USER, 55L);
+        when(reports.findById(6L)).thenReturn(Optional.of(stubbed6));
+        ModerationReport stubbed7 = openReport(7L, ReportTargetType.USER, 55L);
+        when(reports.findById(7L)).thenReturn(Optional.of(stubbed7));
+
+        service.resolveReport("7", 6L, "RESOLVE", "Acoso confirmado", ReportAction.SUSPEND, NOW.plusSeconds(3600));
+        service.resolveReport("7", 7L, "RESOLVE", "Reincidente", ReportAction.SUSPEND, null);
+
+        verify(account).suspend(NOW, NOW.plusSeconds(3600), "Acoso confirmado");
+        verify(account).suspend(NOW, null, "Reincidente");
+        verify(sessions, times(2)).revokeAllBySubject("55");
+    }
+
+    @Test void resolvingWithoutAnActionLeavesTheTargetAlone() {
+        ModerationReport report = openReport(5L, ReportTargetType.OFFER, 12L);
+        when(reports.findById(5L)).thenReturn(Optional.of(report));
+
+        service.resolveReport("7", 5L, "RESOLVE", "Revisado", null, null);
+
+        assertThat(report.getStatus()).isEqualTo(ReportStatus.RESOLVED);
+        verifyNoInteractions(offers, sessions, applicationClosure);
+        verify(actions, times(1)).save(any(ModerationAction.class));
+    }
+
+    @Test void anActionThatDoesNotMatchTheDecisionOrTheTargetIsRejectedBeforeAnythingChanges() {
+        ModerationReport offerReport = openReport(5L, ReportTargetType.OFFER, 12L);
+        ModerationReport userReport = openReport(6L, ReportTargetType.USER, 55L);
+        when(reports.findById(5L)).thenReturn(Optional.of(offerReport));
+        when(reports.findById(6L)).thenReturn(Optional.of(userReport));
+
+        assertThatThrownBy(() -> service.resolveReport("7", 5L, "DISMISS", "Sin evidencia", ReportAction.HIDE, null))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_ACTION_NOT_ALLOWED));
+        assertThatThrownBy(() -> service.resolveReport("7", 5L, "RESOLVE", "Motivo", ReportAction.SUSPEND, null))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_ACTION_NOT_ALLOWED));
+        assertThatThrownBy(() -> service.resolveReport("7", 6L, "RESOLVE", "Motivo", ReportAction.HIDE, null))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_ACTION_NOT_ALLOWED));
+        assertThatThrownBy(() -> service.resolveReport("7", 5L, "RESOLVE", "Motivo", ReportAction.HIDE, NOW.plusSeconds(60)))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_ACTION_NOT_ALLOWED));
+        assertThatThrownBy(() -> service.resolveReport("7", 5L, "RESOLVE", "Motivo", null, NOW.plusSeconds(60)))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REPORT_ACTION_NOT_ALLOWED));
+
+        assertThat(offerReport.getStatus()).isEqualTo(ReportStatus.OPEN);
+        assertThat(userReport.getStatus()).isEqualTo(ReportStatus.OPEN);
+        verifyNoInteractions(offers, sessions, actions, notices);
+    }
+
+    @Test void anActionThatCannotBeAppliedRecordsAndNotifiesNothing() {
+        JobOffer offer = offerInModeration(12L);
+        offer.moderate("CLOSE", "Cerrada antes", NOW);
+        ModerationReport stubbed5 = openReport(5L, ReportTargetType.OFFER, 12L);
+        when(reports.findById(5L)).thenReturn(Optional.of(stubbed5));
+
+        assertThatThrownBy(() -> service.resolveReport("7", 5L, "RESOLVE", "Motivo", ReportAction.HIDE, null))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.OFFER_STATE_INVALID));
+
+        verifyNoInteractions(actions, notices, applicationClosure);
+    }
+
+    @Test void aModeratorCannotSuspendAnAdministratorThroughAReport() {
+        UserAccount target = account(55L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        UserAccount moderator = account(7L, AccountStatus.ACTIVE, AccountRole.MODERATOR);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findWithRolesById(7L)).thenReturn(Optional.of(moderator));
+        ModerationReport stubbed6 = openReport(6L, ReportTargetType.USER, 55L);
+        when(reports.findById(6L)).thenReturn(Optional.of(stubbed6));
+
+        assertThatThrownBy(() -> service.resolveReport("7", 6L, "RESOLVE", "Motivo", ReportAction.SUSPEND, null))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ADMIN_SUSPENSION_FORBIDDEN));
+
+        verify(target, never()).suspend(any(), any(), any());
+        verifyNoInteractions(sessions, actions, notices);
     }
 
     private static UserAccount account(long id, AccountStatus status, AccountRole role) {
