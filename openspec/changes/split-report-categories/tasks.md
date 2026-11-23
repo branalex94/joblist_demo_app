@@ -17,10 +17,10 @@
 
 ## 3. Frontend: tipo, rótulos y panel
 
-- [ ] 3.1 Crear `core/moderation/report-labels.ts` con el tipo `ReportCategory`, `REPORT_CATEGORIES_BY_TARGET`, `reportCategoryLabel` y `reportTargetLabel`; verificar con `report-labels.spec.ts` (cada categoría de cada objetivo tiene rótulo no vacío y las listas coinciden con el spec)
-- [ ] 3.2 Tipar `AdminReport.category` con `ReportCategory` en `admin-api.service.ts` y actualizar su spec; verificar con `ng test`
-- [ ] 3.3 En `admin-reports-page` mostrar «Oferta #id · Información falsa» con los rótulos y apagar `loading` y `resolvingReportId` con `finalize()`; verificar con el spec del componente (rótulos de oferta y de usuario, y una prueba de error que deja las acciones disponibles)
-- [ ] 3.4 Formatear con `npm run format` los `.html` y `.css` tocados; verificar con `npm run format:check`
+- [x] 3.1 Crear `core/moderation/report-labels.ts` con el tipo `ReportCategory`, `REPORT_CATEGORIES_BY_TARGET`, `reportCategoryLabel` y `reportTargetLabel`; verificar con `report-labels.spec.ts` (cada categoría de cada objetivo tiene rótulo no vacío y las listas coinciden con el spec)
+- [x] 3.2 Tipar `AdminReport.category` con `ReportCategory` en `admin-api.service.ts` y actualizar su spec; verificar con `ng test`
+- [x] 3.3 En `admin-reports-page` mostrar «Oferta #id · Información falsa» con los rótulos y apagar `loading` y `resolvingReportId` con `finalize()`; verificar con el spec del componente (rótulos de oferta y de usuario, y una prueba de error que deja las acciones disponibles)
+- [x] 3.4 Formatear con `npm run format` los `.html` y `.css` tocados; verificar con `npm run format:check`
 
 ## 4. Script E2E y verificación
 

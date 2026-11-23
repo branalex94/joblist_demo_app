@@ -4,12 +4,13 @@ import { ApiHttpService } from '../http/api-http.service';
 import { CompanyVerificationResponse } from '../auth/auth-api.service';
 import { OfferStatus, OfferType } from '../offers/offers-api.service';
 import { OfferModerationAction } from './offer-moderation';
+import { ReportCategory, ReportTargetType } from '../moderation/report-labels';
 
 export interface AdminOffer {
   id:number; title:string; authorName:string; categoryName:string; status:OfferStatus; municipality:string;
   type:OfferType; description:string; responsibilities:string; reviewReason:string|null; createdAt:string; updatedAt:string;
 }
-export interface AdminReport { id:number; targetType:'OFFER'|'USER'; targetId:number; category:string; explanation:string|null; status:string; createdAt:string; }
+export interface AdminReport { id:number; targetType:ReportTargetType; targetId:number; category:ReportCategory; explanation:string|null; status:string; createdAt:string; }
 export interface AdminAccount { id:number; fullName:string; phone:string; phoneVerified:boolean; status:string; roles:string[]; suspendedUntil:string|null; suspensionReason:string|null; }
 export interface AdminCategory { id:number; name:string; active:boolean; }
 

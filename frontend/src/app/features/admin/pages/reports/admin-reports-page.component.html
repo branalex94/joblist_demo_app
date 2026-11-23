@@ -40,7 +40,10 @@
     @for (report of reports(); track report.id) {
       <article>
         <div>
-          <small>{{ report.targetType }} #{{ report.targetId }} · {{ report.category }}</small>
+          <small
+            >{{ targetLabel(report.targetType) }} #{{ report.targetId }} ·
+            {{ categoryLabel(report.category) }}</small
+          >
           <p>{{ report.explanation || 'Sin explicación adicional' }}</p>
           <small>{{ report.createdAt | date: 'medium' }}</small>
         </div>

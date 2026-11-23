@@ -1,8 +1,10 @@
 import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
+import { finalize } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { AdminApiService, AdminReport } from '../../../../core/admin/admin-api.service';
+import { reportCategoryLabel, reportTargetLabel } from '../../../../core/moderation/report-labels';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
 
 @Component({
@@ -19,6 +21,8 @@ export class AdminReportsPageComponent implements OnInit {
   readonly reason = signal('');
   readonly loading = signal(true);
   readonly resolvingReportId = signal<number | null>(null);
+  readonly categoryLabel = reportCategoryLabel;
+  readonly targetLabel = reportTargetLabel;
 
   ngOnInit(): void {
     this.load();
@@ -26,14 +30,13 @@ export class AdminReportsPageComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
-    this.api.reports().subscribe({
-      next: (items) => this.reports.set(items),
-      error: () => {
-        this.message.set('No fue posible cargar los reportes.');
-        this.loading.set(false);
-      },
-      complete: () => this.loading.set(false),
-    });
+    this.api
+      .reports()
+      .pipe(finalize(() => this.loading.set(false)))
+      .subscribe({
+        next: (items) => this.reports.set(items),
+        error: () => this.message.set('No fue posible cargar los reportes.'),
+      });
   }
 
   resolve(report: AdminReport, decision: 'RESOLVE' | 'DISMISS'): void {
@@ -45,17 +48,16 @@ export class AdminReportsPageComponent implements OnInit {
 
     this.resolvingReportId.set(report.id);
     this.message.set('');
-    this.api.resolveReport(report.id, decision, reason).subscribe({
-      next: (resolved) => {
-        this.message.set('Reporte actualizado.');
-        this.reason.set('');
-        this.reports.update((items) => items.filter((item) => item.id !== resolved.id));
-      },
-      error: () => {
-        this.message.set('No fue posible actualizar el reporte.');
-        this.resolvingReportId.set(null);
-      },
-      complete: () => this.resolvingReportId.set(null),
-    });
+    this.api
+      .resolveReport(report.id, decision, reason)
+      .pipe(finalize(() => this.resolvingReportId.set(null)))
+      .subscribe({
+        next: (resolved) => {
+          this.message.set('Reporte actualizado.');
+          this.reason.set('');
+          this.reports.update((items) => items.filter((item) => item.id !== resolved.id));
+        },
+        error: () => this.message.set('No fue posible actualizar el reporte.'),
+      });
   }
 }
