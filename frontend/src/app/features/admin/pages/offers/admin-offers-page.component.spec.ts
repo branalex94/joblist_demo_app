@@ -14,7 +14,7 @@ const offer = (id: number, status: OfferStatus = 'PENDING_REVIEW'): AdminOffer =
   id, title: `Oferta ${id}`, authorName: 'Ana', categoryName: 'Comercio', status, municipality: 'Puerto Asís',
   type: 'SERVICE', description: `Descripción de la oferta ${id}`, responsibilities: 'Servicios ofrecidos',
   reviewReason: null, createdAt: '2026-11-19T12:00:00Z', updatedAt: '2026-11-19T12:00:00Z',
-  salaryMin: null, salaryMax: null, address: null, contactEmail: null,
+  salaryMin: null, salaryMax: null, address: null, contactEmail: null, reportedForReview: false,
 });
 
 describe('AdminOffersPageComponent', () => {
@@ -255,6 +255,42 @@ describe('AdminOffersPageComponent', () => {
     expect(fixture.componentInstance.offers().map((item) => item.id)).toEqual([2]);
     expect(fixture.componentInstance.message()).toBe('Decisión registrada.');
     expect(fixture.nativeElement.querySelector('.decision')).toBeNull();
+  });
+
+  describe('reported offers', () => {
+    const reported = { ...offer(1), reportedForReview: true, reviewReason: 'La oferta recibió 3 reportes de personas distintas y está en revisión.' };
+
+    it('marks an offer sent to review by reports and links to the open reports', () => {
+      const fixture = open([reported, offer(2)]);
+
+      const cards: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('article'));
+      expect(cards[0].querySelector('.reported')?.textContent?.trim()).toBe('Reportada');
+      const link = cards[0].querySelector('a.reports-link') as HTMLAnchorElement;
+      expect(link.textContent?.trim()).toBe('Ver reportes');
+      expect(link.getAttribute('href')).toBe('/admin/reports');
+    });
+
+    it('shows neither the mark nor the link on an offer that was never reported', () => {
+      const fixture = open([offer(2)]);
+
+      expect(fixture.nativeElement.querySelector('.reported')).toBeNull();
+      expect(fixture.nativeElement.querySelector('a.reports-link')).toBeNull();
+    });
+
+    it('drops the mark once the moderator decides, because the answer says the offer is no longer reported', () => {
+      const fixture = open([reported]);
+      fixture.componentInstance.status.set('HIDDEN');
+
+      fixture.componentInstance.startAction(reported, { action: 'HIDE', label: 'Ocultar', variant: 'secondary' });
+      fixture.componentInstance.reason.set('Información falsa');
+      fixture.componentInstance.confirmAction(reported);
+      controller.expectOne(`${OFFERS_URL}/1/moderation?action=HIDE`)
+        .flush(apiOk({ ...reported, status: 'HIDDEN', reviewReason: 'Información falsa', reportedForReview: false }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.offers()[0].reportedForReview).toBeFalse();
+      expect(fixture.nativeElement.querySelector('.reported')).toBeNull();
+    });
   });
 
   it('keeps the offer in the list, updated, when its new status still matches the filter', () => {

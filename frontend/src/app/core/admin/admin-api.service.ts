@@ -10,6 +10,8 @@ export interface AdminOffer {
   id:number; title:string; authorName:string; categoryName:string; status:OfferStatus; municipality:string;
   type:OfferType; description:string; responsibilities:string; reviewReason:string|null; createdAt:string; updatedAt:string;
   salaryMin:number|null; salaryMax:number|null; address:string|null; contactEmail:string|null;
+  /** `true` mientras la oferta está en revisión por reportes; cualquier decisión de moderación lo apaga. */
+  reportedForReview:boolean;
 }
 /** Resumen del objetivo de un reporte: sin teléfono ni datos de quien reportó. `title` y `offerStatus` solo vienen en reportes de ofertas. */
 export interface ReportTarget { title:string|null; offerStatus:OfferStatus|null; accountId:number; accountName:string; accountStatus:string; }

@@ -17,8 +17,8 @@
 
 ## 3. Frontend: marca «Reportada» en el panel
 
-- [ ] 3.1 Agregar `reportedForReview` a `AdminOffer` y actualizar los fixtures de sus specs; verificar con `ng test` y `ng build`
-- [ ] 3.2 En `admin-offers-page` mostrar «Reportada» junto al estado y el enlace «Ver reportes» a `/admin/reports` en las ofertas con `reportedForReview`, y ninguno en las demás ni después de decidir (la respuesta de la acción trae `reportedForReview` falso); verificar con el spec del componente (marca y enlace presentes, ausentes, y desaparecen al aprobar) y con `npm run format:check`
+- [x] 3.1 Agregar `reportedForReview` a `AdminOffer` y actualizar los fixtures de sus specs; verificar con `ng test` y `ng build`
+- [x] 3.2 En `admin-offers-page` mostrar «Reportada» junto al estado y el enlace «Ver reportes» a `/admin/reports` en las ofertas con `reportedForReview`, y ninguno en las demás ni después de decidir (la respuesta de la acción trae `reportedForReview` falso); verificar con el spec del componente (marca y enlace presentes, ausentes, y desaparecen al aprobar) y con `npm run format:check`
 
 ## 4. E2E y verificación final
 

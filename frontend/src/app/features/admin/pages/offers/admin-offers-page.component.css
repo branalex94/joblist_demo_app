@@ -106,6 +106,22 @@ select {
   color: var(--color-primary-dark);
   font-weight: 700;
 }
+.reported {
+  margin-left: 6px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 45%, white);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-warning) 12%, white);
+  color: color-mix(in srgb, var(--color-warning) 60%, black);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.reports-link {
+  margin-left: 8px;
+  color: var(--color-primary-dark);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
 .decision-note {
   --tone: var(--color-text-muted);
   margin: 10px 0;

@@ -75,6 +75,14 @@
           <p>
             Publicado por {{ offer.authorName }} ·
             <span class="status">{{ statusLabel(offer.status) }}</span>
+            @if (offer.reportedForReview) {
+              <span class="reported">Reportada</span>
+              <a
+                class="reports-link"
+                routerLink="/admin/reports"
+                >Ver reportes</a
+              >
+            }
           </p>
           @if (decisionNote(offer); as note) {
             <div
