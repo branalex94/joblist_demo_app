@@ -129,7 +129,7 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] ⚪ ¿Evidencia solo en texto o también archivos? Recomendación: solo texto en el MVP. Los archivos requieren almacenamiento externo (`STORAGE_*`).
 
 ### `add-moderation-notices-ui`
-- [ ] ⚪ Una cuenta suspendida no ve sus avisos. ¿Mostrar el motivo en la respuesta de login rechazado o avisar por SMS? Recomendación: en la respuesta de login.
+- [ ] ⚪ Pospuesto a `add-appeal-ui` (#25): una cuenta suspendida no ve sus avisos. ¿Mostrar el motivo en la respuesta de login rechazado o avisar por SMS? Recomendación: en la respuesta de login.
 
 ### `add-profile-search-ui`
 - [ ] 🟡 ¿Solo las empresas verificadas pueden buscar trabajadores? Recomendación: sí.

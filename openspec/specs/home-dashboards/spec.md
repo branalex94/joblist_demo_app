@@ -76,7 +76,7 @@ El dashboard de usuario SHALL mostrar, cada una en su propia sección: las ofert
 
 #### Scenario: Avisos de moderación
 - **WHEN** la persona tiene avisos
-- **THEN** la sección lista los cinco más recientes de `GET /api/notifications/mine` con su motivo y su fecha, sin distinguir nuevos de leídos
+- **THEN** la sección lista los cinco más recientes de `GET /api/notifications/mine` con su rótulo en español, su motivo y su fecha, distingue los nuevos de los leídos y ofrece un enlace a `/notices` para verlos todos
 
 #### Scenario: Sin avisos
 - **WHEN** la persona no tiene avisos
@@ -95,7 +95,7 @@ El dashboard de usuario SHALL mostrar, cada una en su propia sección: las ofert
 - **THEN** cada sección muestra su propio estado de carga con texto contextual y se rellena cuando llegan sus datos, sin esperar a las demás
 
 ### Requirement: Navegación global
-La interfaz SHALL envolver las pantallas de la persona usuaria (`/`, `/offers`, `/offers/{id}`, `/publish-offer`, `/offers/edit/{id}`, `/my-offers`, `/offers/{id}/applications`, `/my-applications`, `/workers`, `/job-profile`, `/account` y `/company-verification`) en un layout con una cabecera común, y esas pantallas NO SHALL repetir su propia cabecera. Las pantallas de autenticación y las administrativas conservan la suya.
+La interfaz SHALL envolver las pantallas de la persona usuaria (`/`, `/offers`, `/offers/{id}`, `/publish-offer`, `/offers/edit/{id}`, `/my-offers`, `/offers/{id}/applications`, `/my-applications`, `/workers`, `/job-profile`, `/account`, `/company-verification` y `/notices`) en un layout con una cabecera común, y esas pantallas NO SHALL repetir su propia cabecera. Las pantallas de autenticación y las administrativas conservan la suya.
 
 #### Scenario: Cabecera sin sesión
 - **WHEN** una persona sin sesión abre una pantalla con el layout
@@ -103,7 +103,19 @@ La interfaz SHALL envolver las pantallas de la persona usuaria (`/`, `/offers`, 
 
 #### Scenario: Cabecera con sesión
 - **WHEN** una persona con sesión abre una pantalla con el layout
-- **THEN** la cabecera ofrece la marca, «Oportunidades», «Publicar oferta», «Mis ofertas», «Mis postulaciones», «Mi perfil laboral», «Buscar trabajadores», «Mi cuenta» y «Cerrar sesión»
+- **THEN** la cabecera ofrece la marca, «Oportunidades», «Publicar oferta», «Mis ofertas», «Mis postulaciones», «Mi perfil laboral», «Buscar trabajadores», «Avisos», «Mi cuenta» y «Cerrar sesión»
+
+#### Scenario: Indicador de avisos sin leer
+- **WHEN** una persona con sesión tiene avisos sin leer según `GET /api/notifications/mine/unread-count`
+- **THEN** el enlace «Avisos» de la cabecera muestra la cantidad de avisos sin leer, con un texto accesible que la nombra (por ejemplo «3 avisos sin leer»), y abre `/notices`
+
+#### Scenario: Sin avisos sin leer
+- **WHEN** la persona no tiene avisos sin leer
+- **THEN** el enlace «Avisos» se muestra sin indicador
+
+#### Scenario: Falla el conteo
+- **WHEN** falla `GET /api/notifications/mine/unread-count`
+- **THEN** la cabecera muestra «Avisos» sin indicador y el resto de la navegación sigue funcionando sin mostrar un error
 
 #### Scenario: Enlace de moderación
 - **WHEN** una persona cuyos roles de `GET /api/me` incluyen `ADMIN` o `MODERATOR` abre una pantalla con el layout
