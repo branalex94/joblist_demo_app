@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Registro de postulación
-El sistema SHALL permitir a una persona autenticada y habilitada postularse a una oferta activa, y SHALL conservar la postulación asociada a la oferta y al postulante. Una persona SHALL tener como máximo una postulación por oferta, en cualquier estado, y NO SHALL poder postularse a su propia oferta.
+El sistema SHALL permitir a una persona autenticada y habilitada postularse a una oferta activa, y SHALL conservar la postulación asociada a la oferta y al postulante. Una persona SHALL tener como máximo una postulación por oferta, en cualquier estado, y NO SHALL poder postularse a su propia oferta. Una cuenta con rol `EMPLOYER` NO SHALL poder postularse a ninguna oferta; el servidor SHALL leer ese rol de la cuenta y no del token.
 
 #### Scenario: Postulación válida
 - **WHEN** una persona elegible se postula a una oferta activa
@@ -18,8 +18,24 @@ El sistema SHALL permitir a una persona autenticada y habilitada postularse a un
 - **THEN** el sistema rechaza la postulación
 
 #### Scenario: Oferta propia
-- **WHEN** la autora de una oferta intenta postularse a ella
+- **WHEN** la autora de una oferta intenta postularse a ella, tenga o no rol `EMPLOYER`
 - **THEN** responde 409 con `code` `CANNOT_APPLY_TO_OWN_OFFER` y `data` null, y no crea ninguna postulación
+
+#### Scenario: Cuenta de empresa
+- **WHEN** una cuenta activa, con teléfono verificado y rol `EMPLOYER` envía `POST /applications` a una oferta activa de otra persona
+- **THEN** responde 403 con el sobre de error (`code` `EMPLOYER_CANNOT_APPLY`, `data` null) y no crea ninguna postulación
+
+#### Scenario: El rol se lee de la cuenta
+- **WHEN** una cuenta con un token emitido antes de que se le concediera el rol `EMPLOYER` envía `POST /applications`
+- **THEN** responde 403 `EMPLOYER_CANNOT_APPLY`, porque el servidor lee los roles vigentes de la cuenta
+
+#### Scenario: La empresa pierde el rol
+- **WHEN** se revoca la verificación de una empresa y la cuenta pierde el rol `EMPLOYER`
+- **THEN** la cuenta vuelve a poder postularse a las ofertas ajenas, con las mismas reglas de cualquier persona
+
+#### Scenario: Cuenta de empresa y oferta que no está activa
+- **WHEN** una cuenta de empresa envía `POST /applications` a una oferta cerrada
+- **THEN** responde 409 con `code` `OFFER_NOT_AVAILABLE` y `data` null, porque los errores de la oferta se evalúan antes que el rol
 
 ## ADDED Requirements
 
@@ -55,7 +71,7 @@ El sistema SHALL permitir filtrar las postulaciones propias por oferta con el pa
 - **THEN** responde 401 con `code` `UNAUTHENTICATED` y `data` null
 
 ### Requirement: Acción de postular en el detalle de la oferta
-La interfaz SHALL ofrecer «Postularme» en el detalle de una oferta de empleo solo a una persona con sesión que no es su autora y que aún no tiene una postulación a ella, y en cualquier otro caso SHALL mostrar en su lugar el estado que corresponde.
+La interfaz SHALL ofrecer «Postularme» en el detalle de una oferta de empleo solo a una persona con sesión que no es su autora, no tiene rol `EMPLOYER` y aún no tiene una postulación a ella, y en cualquier otro caso SHALL mostrar en su lugar el estado que corresponde.
 
 #### Scenario: Persona que puede postularse
 - **WHEN** una persona con sesión, que no es la autora y no tiene postulación, abre el detalle de una oferta de empleo activa
@@ -64,6 +80,10 @@ La interfaz SHALL ofrecer «Postularme» en el detalle de una oferta de empleo s
 #### Scenario: La autora ve su oferta
 - **WHEN** la autora de la oferta abre su detalle
 - **THEN** no ve «Postularme»; ve «Esta es tu oferta» con un enlace a `/offers/{id}/applications`
+
+#### Scenario: Cuenta de empresa
+- **WHEN** una persona con rol `EMPLOYER` que no es la autora abre el detalle de una oferta de empleo
+- **THEN** no ve «Postularme»; ve «Con una cuenta de empresa no puedes postularte. Las empresas publican ofertas y buscan trabajadores» con un enlace a «Buscar trabajadores» (`/workers`), y la interfaz no consulta su postulación a la oferta
 
 #### Scenario: Persona que ya se postuló
 - **WHEN** una persona con una postulación a la oferta, en cualquier estado (por ejemplo `ACCEPTED`), abre su detalle
