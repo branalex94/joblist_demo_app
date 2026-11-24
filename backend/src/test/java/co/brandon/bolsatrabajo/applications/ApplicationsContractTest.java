@@ -358,4 +358,15 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
                 .andExpect(jsonPath("$.data.phone").value(applicantPhone))
                 .andExpect(jsonPath("$.data.whatsappUrl").value(org.hamcrest.Matchers.startsWith("https://wa.me/")));
     }
+
+    // ---- ofertas inactivadas por la revocación de la verificación de la empresa ---------------------------
+
+    @Test
+    void applyingToAnInactiveOfferIs409OfferNotAvailable() throws Exception {
+        Scenario scenario = activeOffer();
+        jdbc.update("update job_offers set status = 'INACTIVE' where id = ?", scenario.offerId());
+
+        expectError(json(post("/api/applications"), tokenOf(verifiedAccount()), """
+                {"offerId":%d}""".formatted(scenario.offerId())), 409, "OFFER_NOT_AVAILABLE", "/api/applications");
+    }
 }

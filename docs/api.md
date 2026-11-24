@@ -160,6 +160,8 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 | PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo. Responde `200` con la cuenta actualizada |
 | GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes; paginado, de la más antigua a la más reciente. Cada solicitud incluye `requesterName` (nombre del solicitante) y nunca su teléfono |
 | PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER`. Responde `200` con la solicitud actualizada |
+| GET | `/admin/company-verifications?status=` | Moderador o administrador | Verificaciones de un estado (`PENDING` por defecto, `VERIFIED`, `REJECTED` o `REVOKED`, sin distinguir mayúsculas); paginado, de la más antigua a la más reciente. Mismo objeto que `/pending`, sin teléfonos. Errores: `401`, `403` `ACCESS_DENIED`, `400` `INVALID_PARAMETER` (estado desconocido, `sort` o paginación inválidos) |
+| PATCH | `/admin/company-verifications/{verificationId}/revocation` | Moderador o administrador | Revoca una verificación `VERIFIED`. Cuerpo `{ "reason": "..." }` (obligatorio, hasta 500 caracteres). En una sola transacción: la verificación pasa a `REVOKED` (con el motivo en `reviewReason` y quién y cuándo en `reviewedBy` y `reviewedAt`), la cuenta pierde el rol `EMPLOYER`, sus ofertas `JOB` en `ACTIVE` pasan a `INACTIVE` con el motivo, y se registran el aviso a la empresa (`USER` / `COMPANY_VERIFICATION_REVOKED`) y las acciones `COMPANY_VERIFICATION_REVOKED` (sobre la cuenta) e `INACTIVATED` (una por oferta) en el historial. Responde `200` con la solicitud actualizada. Errores: `401`, `403` `ACCESS_DENIED`, `404` `VERIFICATION_REQUEST_NOT_FOUND`, `409` `VERIFICATION_NOT_REVOCABLE`, `400` `VALIDATION_FAILED` (motivo vacío) o `INVALID_PARAMETER`. La empresa vuelve a solicitar con `POST /me/company-verification` y recupera sus ofertas guardándolas de nuevo (vuelven a `PENDING_REVIEW`) |
 | GET, POST | `/admin/categories` | Administrador | Listar (paginado por nombre) o crear categorías; crear responde `201` con la categoría |
 | PATCH | `/admin/categories/{id}` | Administrador | Renombrar categoría |
 | PATCH | `/admin/categories/{id}/deactivate` | Administrador | Desactivar sin borrar referencias históricas; responde `200` con la categoría (`active` en `false`) |
@@ -388,7 +390,7 @@ Toda colección es paginada y acepta `page` (entero ≥ 0, por defecto 0), `size
 | `GET /admin/reports`, `GET /admin/appeals/queue` | `createdAt`, `id` (por defecto `createdAt` ascendente) |
 | `GET /admin/actions`, `GET /notifications/mine` | `createdAt`, `id` (por defecto `createdAt` descendente) |
 | `GET /admin/reports/queue` | No admite `sort`: cualquier valor es `400` `INVALID_PARAMETER` |
-| `GET /admin/company-verifications/pending` | `submittedAt`, `id` (por defecto `submittedAt` ascendente) |
+| `GET /admin/company-verifications/pending`, `GET /admin/company-verifications` | `submittedAt`, `id` (por defecto `submittedAt` ascendente) |
 
 Cualquier otra propiedad responde `400` con `code` `INVALID_PARAMETER` y `details[0].field` igual a `sort`.
 

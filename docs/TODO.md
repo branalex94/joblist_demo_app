@@ -68,9 +68,11 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] ⚪ ¿Se valida el DV con el algoritmo de la DIAN? Recomendación: solo formato en el MVP.
 
 ### `add-company-verification-revocation`
-- [ ] ⚪ Si se revoca la verificación, ¿sus ofertas `JOB` activas se inactivan? Recomendación: sí, con aviso.
-- [ ] ⚪ ¿La cuenta revocada puede volver a solicitar la verificación? Recomendación: sí.
-- [ ] ⚪ ¿Quién puede revocar: moderadores y administradores, o solo administradores?
+- [x] Si se revoca la verificación, sus ofertas `JOB` activas pasan a `INACTIVE` con aviso al autor y se recuperan editándolas tras reverificarse.
+- [x] La cuenta revocada puede volver a solicitar la verificación con la misma fila.
+- [x] Revocan moderadores y administradores, igual que aprobar y rechazar.
+- [ ] 🟡 Aprobar una oferta `JOB` de una cuenta sin el rol `EMPLOYER` (por ejemplo, una oferta en `PENDING_REVIEW` de una empresa revocada) debería rechazarse.
+- [ ] 🟡 `add-offer-lifecycle-expiration` (#32) debe incluir las ofertas `INACTIVE` por revocación de la verificación (restaurar al reverificarse y cerrar al pasar el plazo).
 
 ### `show-address-to-verified-users`
 - [ ] ⚪ ¿La referencia general (barrio/sector) de personas es pública o solo para usuarios verificados? Recomendación: pública, porque ya no es un dato sensible.

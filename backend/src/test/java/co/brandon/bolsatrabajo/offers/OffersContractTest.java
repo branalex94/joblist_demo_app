@@ -667,4 +667,34 @@ class OffersContractTest extends ApiContractIntegrationTest {
         expectError(send(get("/api/offers/abc/contact"), tokenOf(verifiedAccount())), 400, "INVALID_PARAMETER",
                 "/api/offers/abc/contact");
     }
+
+    // ---- ofertas inactivadas por la revocación de la verificación de la empresa ---------------------------
+
+    @Test
+    void anInactiveJobOfferIsEditableOnlyWithTheEmployerRoleAndGoesBackToReview() throws Exception {
+        String admin = adminToken();
+        long category = newCategory(admin);
+        String phone = employerAccount();
+        String token = tokenOf(phone);
+        long offer = publish(token, category, "Oferta a inactivar").get("id").asLong();
+        approve(admin, offer);
+        jdbc.update("update job_offers set status = 'INACTIVE', review_reason = 'Se revocó la verificación' where id = ?",
+                offer);
+        jdbc.update("delete from account_roles where role = 'EMPLOYER' and account_id = "
+                + "(select id from user_accounts where phone = ?)", phone);
+
+        // Sin el rol de empresa no puede guardarla y la oferta no cambia.
+        expectError(json(patch("/api/offers/" + offer), token, offerBody(category, "Oferta corregida")), 403,
+                "VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB", "/api/offers/" + offer);
+        assertThat(jdbc.queryForObject("select status from job_offers where id = ?", String.class, offer))
+                .isEqualTo("INACTIVE");
+
+        // Con el rol de nuevo, guardarla la devuelve a revisión.
+        jdbc.update("insert into account_roles (account_id, role) select id, 'EMPLOYER' from user_accounts where phone = ?",
+                phone);
+        expectOk(json(patch("/api/offers/" + offer), token, offerBody(category, "Oferta corregida")), 200,
+                "/api/offers/" + offer)
+                .andExpect(jsonPath("$.data.status").value("PENDING_REVIEW"))
+                .andExpect(jsonPath("$.data.title").value("Oferta corregida"));
+    }
 }
