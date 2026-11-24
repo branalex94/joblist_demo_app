@@ -1,0 +1,108 @@
+<main class="shell">
+  <section class="heading">
+    <p class="eyebrow">Moderación</p>
+    <h1>Mis avisos</h1>
+    <p>
+      Aquí ves lo que el equipo de moderación decidió sobre tus ofertas, tu cuenta y tus reportes.
+    </p>
+  </section>
+  @if (loading()) {
+    <app-loading-state message="Cargando tus avisos…" />
+  }
+  @if (error()) {
+    <app-error-state [message]="error()!" />
+    <div class="retry">
+      <app-button
+        variant="secondary"
+        [disabled]="loading()"
+        (click)="load(result()?.page?.number ?? 0)"
+        >Reintentar</app-button
+      >
+    </div>
+  }
+  @if (!loading() && !error() && result(); as current) {
+    @if (current.content.length === 0) {
+      <app-card><p>No tienes avisos de moderación.</p></app-card>
+    } @else {
+      <div class="toolbar">
+        <app-button
+          variant="secondary"
+          size="sm"
+          [disabled]="markingAll() || !hasUnread()"
+          (click)="markAll()"
+          >{{ markingAll() ? 'Marcando…' : 'Marcar todos como leídos' }}</app-button
+        >
+        @if (markAllError()) {
+          <span
+            class="field-error"
+            role="alert"
+            >{{ markAllError() }}</span
+          >
+        }
+      </div>
+      @if (readError()) {
+        <p
+          class="field-error"
+          role="alert"
+        >
+          {{ readError() }}
+        </p>
+      }
+      <section
+        class="list"
+        aria-label="Avisos"
+      >
+        @for (notice of current.content; track notice.id) {
+          <app-card>
+            <button
+              type="button"
+              class="row"
+              [class.unread]="notice.readAt === null"
+              [attr.aria-expanded]="openId() === notice.id"
+              [disabled]="markingId() === notice.id"
+              (click)="toggle(notice)"
+            >
+              <span class="title">
+                {{ label(notice.targetType, notice.action) }}
+                @if (notice.readAt === null) {
+                  <app-badge variant="primary">Nuevo</app-badge>
+                }
+              </span>
+              <span class="date">{{ notice.createdAt | date: 'medium' }}</span>
+            </button>
+            @if (openId() === notice.id) {
+              <div class="detail">
+                <p>
+                  <strong>Motivo:</strong>
+                  {{ notice.reason || 'No se indicó un motivo.' }}
+                </p>
+                @if (isOffer(notice.targetType)) {
+                  <a routerLink="/my-offers">Ver mis ofertas</a>
+                }
+              </div>
+            }
+          </app-card>
+        }
+      </section>
+      @if (current.page.totalPages > 1) {
+        <nav
+          class="pagination"
+          aria-label="Paginación"
+        >
+          <app-button
+            variant="secondary"
+            [disabled]="loading() || current.page.number === 0"
+            (click)="load(current.page.number - 1)"
+            >Anterior</app-button
+          ><span>Página {{ current.page.number + 1 }} de {{ current.page.totalPages }}</span
+          ><app-button
+            variant="secondary"
+            [disabled]="loading() || current.page.number + 1 >= current.page.totalPages"
+            (click)="load(current.page.number + 1)"
+            >Siguiente</app-button
+          >
+        </nav>
+      }
+    }
+  }
+</main>

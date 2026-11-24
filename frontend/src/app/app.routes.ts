@@ -17,6 +17,7 @@ const shellRoutes: Routes = [
   { path: 'publish-offer', loadComponent: () => import('./features/offers/pages/publish-offer/publish-offer-page.component').then((m) => m.PublishOfferPageComponent), canActivate: [authGuard], title: 'Publicar oferta' },
   { path: 'offers/edit/:id', loadComponent: () => import('./features/offers/pages/publish-offer/publish-offer-page.component').then((m) => m.PublishOfferPageComponent), canActivate: [authGuard], title: 'Editar oferta' },
   { path: 'my-offers', loadComponent: () => import('./features/offers/pages/my-offers/my-offers-page.component').then((m) => m.MyOffersPageComponent), canActivate: [authGuard], title: 'Mis ofertas' },
+  { path: 'notices', loadComponent: () => import('./features/notices/pages/notices/notices-page.component').then((m) => m.NoticesPageComponent), canActivate: [authGuard], title: 'Mis avisos' },
   { path: 'workers', loadComponent: () => import('./features/profiles/pages/profile-search/profile-search-page.component').then((m) => m.ProfileSearchPageComponent), canActivate: [authGuard], title: 'Buscar trabajadores' },
   { path: 'job-profile', loadComponent: () => import('./features/profiles/pages/job-seeker-profile/job-seeker-profile-page.component').then((m) => m.JobSeekerProfilePageComponent), canActivate: [authGuard], title: 'Perfil laboral' },
   { path: 'my-applications', loadComponent: () => import('./features/applications/pages/my-applications/my-applications-page.component').then((m) => m.MyApplicationsPageComponent), canActivate: [authGuard], title: 'Mis postulaciones' },
