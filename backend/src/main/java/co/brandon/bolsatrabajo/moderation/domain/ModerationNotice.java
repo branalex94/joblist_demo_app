@@ -19,6 +19,8 @@ public class ModerationNotice {
     public ModerationNotice(UserAccount recipient, String targetType, String targetId, String action, String reason, Instant createdAt) {
         this.recipient=recipient; this.targetType=targetType; this.targetId=targetId; this.action=action; this.reason=reason; this.createdAt=createdAt;
     }
+    /** Fija la fecha de lectura solo la primera vez: repetir la operación conserva la original. */
+    public void markRead(Instant now) { if (readAt == null) readAt = now; }
     public Long getId(){return id;} public UserAccount getRecipient(){return recipient;} public String getTargetType(){return targetType;}
     public String getTargetId(){return targetId;} public String getAction(){return action;} public String getReason(){return reason;}
     public Instant getCreatedAt(){return createdAt;} public Instant getReadAt(){return readAt;}

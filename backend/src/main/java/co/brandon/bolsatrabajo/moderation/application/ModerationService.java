@@ -145,7 +145,25 @@ public class ModerationService {
     }
 
     @Transactional(readOnly=true)
-    public Page<ModerationNoticeResponse> notices(String subject,Pageable pageable){UserAccount account=findSubject(subject); return notices.findAllByRecipient_Id(account.getId(),pageable).map(n->new ModerationNoticeResponse(n.getId(),ModerationTargetType.valueOf(n.getTargetType()),Long.parseLong(n.getTargetId()),n.getAction(),n.getReason(),n.getCreatedAt(),n.getReadAt()));}
+    public Page<ModerationNoticeResponse> notices(String subject,Pageable pageable){UserAccount account=findSubject(subject); return notices.findAllByRecipient_Id(account.getId(),pageable).map(ModerationService::noticeResponse);}
+
+    @Transactional(readOnly=true)
+    public UnreadNoticesResponse unreadNoticeCount(String subject){return new UnreadNoticesResponse(notices.countByRecipient_IdAndReadAtIsNull(findSubject(subject).getId()));}
+
+    /** Marca un aviso propio como leído; un aviso ajeno y uno inexistente dan el mismo error. Repetirlo conserva la fecha. */
+    @Transactional
+    public ModerationNoticeResponse markNoticeRead(String subject,long noticeId){
+        UserAccount account=findSubject(subject);
+        ModerationNotice notice=notices.findByIdAndRecipient_Id(noticeId,account.getId()).orElseThrow(() -> new ApiException(ErrorCode.NOTICE_NOT_FOUND));
+        notice.markRead(clock.instant());
+        return noticeResponse(notice);
+    }
+
+    /** Marca como leídos, en una sola sentencia, todos los avisos sin leer de la persona. */
+    @Transactional
+    public void markAllNoticesRead(String subject){notices.markAllRead(findSubject(subject).getId(),clock.instant());}
+
+    private static ModerationNoticeResponse noticeResponse(ModerationNotice n){return new ModerationNoticeResponse(n.getId(),ModerationTargetType.valueOf(n.getTargetType()),Long.parseLong(n.getTargetId()),n.getAction(),n.getReason(),n.getCreatedAt(),n.getReadAt());}
 
     /**
      * Protege el acceso administrativo: solo un administrador suspende a otro, y nunca a la única cuenta

@@ -415,4 +415,77 @@ class ModerationServiceTest {
                 && notice.getReason().equals("Información insuficiente")));
         verifyNoInteractions(sessions);
     }
+
+    // ---- avisos propios: leer, marcar y contar ------------------------------------------------------------
+
+    private UserAccount recipient(long id) {
+        UserAccount account = mock(UserAccount.class);
+        when(account.getId()).thenReturn(id);
+        when(accounts.findById(id)).thenReturn(Optional.of(account));
+        return account;
+    }
+
+    private ModerationNotice noticeOf(UserAccount recipient, long id, Instant readAt) {
+        ModerationNotice notice = new ModerationNotice(recipient, "OFFER", "12", "HIDE", "Motivo", NOW.minusSeconds(60));
+        org.springframework.test.util.ReflectionTestUtils.setField(notice, "id", id);
+        org.springframework.test.util.ReflectionTestUtils.setField(notice, "readAt", readAt);
+        return notice;
+    }
+
+    @Test void markingAnOwnNoticeReadSetsTheDateAndReturnsTheNotice() {
+        UserAccount account = recipient(5L);
+        ModerationNotice notice = noticeOf(account, 40L, null);
+        when(notices.findByIdAndRecipient_Id(40L, 5L)).thenReturn(Optional.of(notice));
+
+        var response = service.markNoticeRead("5", 40L);
+
+        assertThat(response.id()).isEqualTo(40L);
+        assertThat(response.readAt()).isEqualTo(NOW);
+        assertThat(notice.getReadAt()).isEqualTo(NOW);
+    }
+
+    @Test void markingAReadNoticeAgainKeepsItsOriginalDate() {
+        UserAccount account = recipient(5L);
+        Instant firstRead = NOW.minusSeconds(3600);
+        ModerationNotice notice = noticeOf(account, 40L, firstRead);
+        when(notices.findByIdAndRecipient_Id(40L, 5L)).thenReturn(Optional.of(notice));
+
+        var response = service.markNoticeRead("5", 40L);
+
+        assertThat(response.readAt()).isEqualTo(firstRead);
+    }
+
+    @Test void aNoticeOfAnotherPersonAndOneThatDoesNotExistGiveTheSameError() {
+        recipient(5L);
+        when(notices.findByIdAndRecipient_Id(41L, 5L)).thenReturn(Optional.empty());
+        when(notices.findByIdAndRecipient_Id(999L, 5L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.markNoticeRead("5", 41L))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.NOTICE_NOT_FOUND));
+        assertThatThrownBy(() -> service.markNoticeRead("5", 999L))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.NOTICE_NOT_FOUND));
+    }
+
+    @Test void markingAllReadOnlyAsksForTheRecipientsOwnNoticesWithTheClockInstant() {
+        recipient(5L);
+
+        service.markAllNoticesRead("5");
+
+        verify(notices).markAllRead(5L, NOW);
+        verifyNoMoreInteractions(notices);
+    }
+
+    @Test void theUnreadCountIsTheRecipientsOwn() {
+        recipient(5L);
+        when(notices.countByRecipient_IdAndReadAtIsNull(5L)).thenReturn(3L);
+
+        assertThat(service.unreadNoticeCount("5").count()).isEqualTo(3L);
+    }
+
+    @Test void noticeOperationsOfAnUnknownAccountFailWithAccountNotFound() {
+        assertThatThrownBy(() -> service.unreadNoticeCount("SYSTEM"))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ACCOUNT_NOT_FOUND));
+        assertThatThrownBy(() -> service.markNoticeRead("77", 1L))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ACCOUNT_NOT_FOUND));
+    }
 }

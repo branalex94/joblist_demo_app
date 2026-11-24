@@ -763,4 +763,137 @@ class ModerationContractTest extends ApiContractIntegrationTest {
         expectError(send(get("/api/admin/actions"), user), 403, "ACCESS_DENIED", "/api/admin/actions");
         expectError(send(get("/api/admin/reports/queue"), user), 403, "ACCESS_DENIED", "/api/admin/reports/queue");
     }
+
+    // ---- avisos: marcar como leídos y contar --------------------------------------------------------------
+
+    private long insertNotice(long recipientId, boolean read) {
+        return jdbc.queryForObject("""
+                insert into moderation_notices (recipient_id, target_type, target_id, action, reason, created_at, read_at)
+                values (?, 'OFFER', '1', 'HIDE', 'Motivo', now(), ?) returning id""", Long.class, recipientId,
+                read ? java.sql.Timestamp.from(java.time.Instant.parse("2026-11-20T11:00:00Z")) : null);
+    }
+
+    private String readAtOf(long noticeId) {
+        return jdbc.queryForObject("select cast(read_at as varchar) from moderation_notices where id = ?",
+                String.class, noticeId);
+    }
+
+    @Test
+    void markingAnOwnNoticeReadIs200WithTheNoticeAndIsIdempotent() throws Exception {
+        String token = tokenOf(verifiedAccount());
+        long notice = insertNotice(accountId(token), false);
+        String path = "/api/notifications/" + notice + "/read";
+
+        expectOk(send(patch(path), token), 200, path)
+                .andExpect(jsonPath("$.data.id").value(notice))
+                .andExpect(jsonPath("$.data.readAt").isNotEmpty())
+                .andExpect(jsonPath("$.details").isEmpty());
+        String firstRead = readAtOf(notice);
+        assertThat(firstRead).isNotNull();
+
+        expectOk(send(patch(path), token), 200, path).andExpect(jsonPath("$.data.id").value(notice));
+        assertThat(readAtOf(notice)).isEqualTo(firstRead);
+    }
+
+    @Test
+    void markingAnAlreadyReadNoticeKeepsItsDate() throws Exception {
+        String token = tokenOf(verifiedAccount());
+        long notice = insertNotice(accountId(token), true);
+        String before = readAtOf(notice);
+        String path = "/api/notifications/" + notice + "/read";
+
+        expectOk(send(patch(path), token), 200, path).andExpect(jsonPath("$.data.readAt").isNotEmpty());
+
+        assertThat(readAtOf(notice)).isEqualTo(before);
+    }
+
+    @Test
+    void aNoticeOfAnotherPersonOrOneThatDoesNotExistIs404NoticeNotFound() throws Exception {
+        String owner = tokenOf(verifiedAccount());
+        String other = tokenOf(verifiedAccount());
+        long notice = insertNotice(accountId(owner), false);
+        String ownPath = "/api/notifications/" + notice + "/read";
+        String missingPath = "/api/notifications/999999999/read";
+
+        expectError(send(patch(ownPath), other), 404, "NOTICE_NOT_FOUND", ownPath);
+        expectError(send(patch(missingPath), other), 404, "NOTICE_NOT_FOUND", missingPath);
+
+        assertThat(readAtOf(notice)).isNull();
+    }
+
+    @Test
+    void aNonNumericNoticeIdIs400InvalidParameter() throws Exception {
+        String token = tokenOf(verifiedAccount());
+
+        expectError(send(patch("/api/notifications/abc/read"), token), 400, "INVALID_PARAMETER",
+                "/api/notifications/abc/read");
+    }
+
+    @Test
+    void markingAllReadIs200WithNullDataAndLeavesOtherPeopleAlone() throws Exception {
+        String token = tokenOf(verifiedAccount());
+        String other = tokenOf(verifiedAccount());
+        long first = insertNotice(accountId(token), false);
+        long second = insertNotice(accountId(token), false);
+        long alreadyRead = insertNotice(accountId(token), true);
+        String readBefore = readAtOf(alreadyRead);
+        long foreign = insertNotice(accountId(other), false);
+
+        expectOk(send(patch("/api/notifications/mine/read"), token), 200, "/api/notifications/mine/read")
+                .andExpect(jsonPath("$.data").isEmpty());
+
+        assertThat(readAtOf(first)).isNotNull();
+        assertThat(readAtOf(second)).isNotNull();
+        assertThat(readAtOf(alreadyRead)).isEqualTo(readBefore);
+        assertThat(readAtOf(foreign)).isNull();
+        expectOk(send(get("/api/notifications/mine/unread-count"), token), 200, "/api/notifications/mine/unread-count")
+                .andExpect(jsonPath("$.data.count").value(0));
+    }
+
+    @Test
+    void markingAllReadWithoutUnreadNoticesIsStill200() throws Exception {
+        String token = tokenOf(verifiedAccount());
+
+        expectOk(send(patch("/api/notifications/mine/read"), token), 200, "/api/notifications/mine/read")
+                .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void theUnreadCountIsTheOwnUnreadNoticesOnly() throws Exception {
+        String token = tokenOf(verifiedAccount());
+        String other = tokenOf(verifiedAccount());
+        insertNotice(accountId(token), false);
+        insertNotice(accountId(token), false);
+        insertNotice(accountId(token), true);
+        insertNotice(accountId(other), false);
+
+        expectOk(send(get("/api/notifications/mine/unread-count"), token), 200, "/api/notifications/mine/unread-count")
+                .andExpect(jsonPath("$.data.count").value(2));
+    }
+
+    @Test
+    void theUnreadCountWithoutNoticesIsZero() throws Exception {
+        String token = tokenOf(verifiedAccount());
+
+        expectOk(send(get("/api/notifications/mine/unread-count"), token), 200, "/api/notifications/mine/unread-count")
+                .andExpect(jsonPath("$.data.count").value(0));
+    }
+
+    @Test
+    void mineIsNeverReadAsANoticeId() throws Exception {
+        String token = tokenOf(verifiedAccount());
+
+        // Si «mine» se interpretara como id, esto sería un 400 por tipo; es el marcado de todos, un 200 con data nulo.
+        expectOk(send(patch("/api/notifications/mine/read"), token), 200, "/api/notifications/mine/read");
+    }
+
+    @Test
+    void theNoticeEndpointsRequireASession() throws Exception {
+        expectError(send(get("/api/notifications/mine/unread-count"), null), 401, "UNAUTHENTICATED",
+                "/api/notifications/mine/unread-count");
+        expectError(send(patch("/api/notifications/1/read"), null), 401, "UNAUTHENTICATED",
+                "/api/notifications/1/read");
+        expectError(send(patch("/api/notifications/mine/read"), null), 401, "UNAUTHENTICATED",
+                "/api/notifications/mine/read");
+    }
 }

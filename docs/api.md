@@ -78,7 +78,10 @@ El servidor vuelve a comprobar la empresa verificada, titularidad y postulación
 | POST | `/appeals` | Titular, incluso con cuenta suspendida | Apelar suspensión propia o decisión sobre oferta propia; responde `201` con la apelación |
 | GET | `/admin/appeals/queue` | Moderador o administrador | Apelaciones pendientes; paginado, de la más antigua a la más reciente |
 | PATCH | `/admin/appeals/{id}/resolution` | Moderador o administrador | Resolver apelación con decisión y motivo; responde `200` con la apelación actualizada |
-| GET | `/notifications/mine` | Titular | Avisos de moderación propios; paginado, del más reciente al más antiguo |
+| GET | `/notifications/mine` | Titular | Avisos de moderación propios; paginado, del más reciente al más antiguo. Cada aviso trae `readAt` (nulo si no se ha leído) |
+| GET | `/notifications/mine/unread-count` | Titular | Cuántos avisos propios siguen sin leer: `200` con `data` `{ count }`. Errores: `401` `UNAUTHENTICATED` |
+| PATCH | `/notifications/{id}/read` | Titular | Marca un aviso propio como leído; responde `200` con el aviso (mismo objeto que el listado). Idempotente: repetirlo conserva la fecha de lectura original. Errores: `401` `UNAUTHENTICATED`, `404` `NOTICE_NOT_FOUND` (inexistente o de otra persona), `400` `INVALID_PARAMETER` (id no numérico) |
+| PATCH | `/notifications/mine/read` | Titular | Marca como leídos todos los avisos propios sin leer, en una sola sentencia; responde `200` con `data` nulo, también si no había ninguno. Errores: `401` `UNAUTHENTICATED` |
 | GET | `/admin/actions` | Moderador o administrador | Historial auditable; paginado, del más reciente al más antiguo |
 
 ### Oferta enviada a revisión por reportes
@@ -344,6 +347,7 @@ Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si es
 | `SUSPENSION_END_INVALID` | 400 | La fecha de fin de la suspensión debe ser futura. |
 | `ADMIN_SUSPENSION_FORBIDDEN` | 403 | Solo un administrador puede suspender a otro administrador. |
 | `LAST_ACTIVE_ADMIN` | 409 | No se puede suspender a la última cuenta administradora activa. |
+| `NOTICE_NOT_FOUND` | 404 | El aviso no existe. |
 | `APPEAL_NOT_FOUND` | 404 | La apelación no existe. |
 | `APPEAL_NOT_ALLOWED` | 403 | No puedes apelar este objetivo. |
 | `APPEAL_NOT_OPEN` | 409 | La apelación ya fue resuelta. |
