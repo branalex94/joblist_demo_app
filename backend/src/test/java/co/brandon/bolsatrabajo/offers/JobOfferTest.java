@@ -103,4 +103,44 @@ class JobOfferTest {
     void aNewOfferIsNotReported() {
         assertThat(offer(OfferStatus.PENDING_REVIEW).isFlaggedForReview()).isFalse();
     }
+
+    // ---- inactivar por la revocación de la verificación de la empresa -----------------------------------------
+
+    @Test
+    void anActiveOfferIsInactivatedWithTheReasonAndStopsBeingPublic() {
+        JobOffer offer = offer(OfferStatus.ACTIVE);
+
+        boolean changed = offer.inactivate("Se revocó la verificación de la empresa.", LATER);
+
+        assertThat(changed).isTrue();
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.INACTIVE);
+        assertThat(offer.getReviewReason()).isEqualTo("Se revocó la verificación de la empresa.");
+        assertThat(offer.getUpdatedAt()).isEqualTo(LATER);
+    }
+
+    @Test
+    void anyOtherStatusIsLeftUntouchedAndReportsNoChange() {
+        for (OfferStatus status : OfferStatus.values()) {
+            if (status == OfferStatus.ACTIVE) continue;
+            JobOffer offer = offer(status);
+
+            boolean changed = offer.inactivate("Motivo", LATER);
+
+            assertThat(changed).withFailMessage("%s no debía cambiar", status).isFalse();
+            assertThat(offer.getStatus()).isEqualTo(status);
+            assertThat(offer.getReviewReason()).isNull();
+            assertThat(offer.getUpdatedAt()).isEqualTo(NOW);
+        }
+    }
+
+    @Test
+    void editingAnInactiveOfferSendsItBackToReview() {
+        JobOffer offer = offer(OfferStatus.ACTIVE);
+        offer.inactivate("Motivo", NOW);
+
+        offer.update(new OfferCategory("Comercio", NOW), OfferType.JOB, "Auxiliar de bodega", "Descripción nueva",
+                "Atender clientes", "Puerto Asís", null, null, null, null, LATER);
+
+        assertThat(offer.getStatus()).isEqualTo(OfferStatus.PENDING_REVIEW);
+    }
 }

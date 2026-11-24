@@ -67,6 +67,12 @@ public class CompanyVerificationService {
                 .map(CompanyVerificationService::response);
     }
 
+    /** Las verificaciones de un estado, paginadas; el estado siempre lleva valor. */
+    @Transactional(readOnly = true)
+    public Page<CompanyVerificationResponse> byStatus(CompanyVerificationStatus status, Pageable pageable) {
+        return verifications.findAllByStatus(status, pageable).map(CompanyVerificationService::response);
+    }
+
     @Transactional
     public CompanyVerificationResponse review(long verificationId, String reviewerId,
             ReviewCompanyVerificationRequest request) {
@@ -107,7 +113,7 @@ public class CompanyVerificationService {
         }
     }
 
-    private static CompanyVerificationResponse response(CompanyVerification verification) {
+    public static CompanyVerificationResponse response(CompanyVerification verification) {
         return new CompanyVerificationResponse(verification.getId(), verification.getAccount().getId(),
                 verification.getAccount().getFullName(), verification.getCompanyName(),
                 verification.getTaxId(), verification.getCheckDigit(), verification.getStatus(), verification.getReviewReason(),

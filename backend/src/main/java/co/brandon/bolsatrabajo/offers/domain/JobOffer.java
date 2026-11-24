@@ -144,6 +144,16 @@ public class JobOffer {
         status = OfferStatus.PENDING_REVIEW; flaggedForReview = true; reviewReason = reason; updatedAt = now;
         return true;
     }
+    /**
+     * Deja inactiva una oferta activa (por ejemplo, porque se revocó la verificación de su empresa): no es pública ni
+     * recibe postulaciones, y el motivo queda como motivo de la oferta. Devuelve {@code false}, sin cambiar nada, si
+     * no estaba {@code ACTIVE}.
+     */
+    public boolean inactivate(String reason, Instant now) {
+        if (status != OfferStatus.ACTIVE) return false;
+        status = OfferStatus.INACTIVE; reviewReason = reason; updatedAt = now;
+        return true;
+    }
     public void approve(Instant now) {
         if (status != OfferStatus.PENDING_REVIEW) throw new IllegalStateException("Only pending offers can be approved");
         status = OfferStatus.ACTIVE; reviewReason = null; flaggedForReview = false; updatedAt = now;

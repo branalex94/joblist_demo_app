@@ -47,5 +47,9 @@ public interface JobOfferRepository extends JpaRepository<JobOffer, Long> {
     @Query("select o from JobOffer o where o.id = :id")
     Optional<JobOffer> findByIdForUpdate(@Param("id") Long id);
 
+    /** Las ofertas de una autora de un tipo y estado dados; ambos parámetros siempre llevan valor. */
+    List<JobOffer> findAllByAuthor_IdAndTypeAndStatus(Long authorId, OfferType type,
+            co.brandon.bolsatrabajo.offers.domain.OfferStatus status);
+
     Optional<JobOffer> findByIdAndStatus(Long id, co.brandon.bolsatrabajo.offers.domain.OfferStatus status);
 }

@@ -180,4 +180,43 @@ class JobOfferRepositoryIntegrationTest extends ApiContractIntegrationTest {
                 returning id""", Long.class, authorId, categoryId, Timestamp.from(createdAt), Timestamp.from(createdAt),
                 status);
     }
+
+    // ---- ofertas de una autora por tipo y estado -----------------------------------------------------------
+
+    @Test
+    void findsOnlyTheAuthorsOffersOfTheGivenTypeAndStatus() throws Exception {
+        long author = accountId(verifiedAccount());
+        long other = accountId(verifiedAccount());
+        long activeJob = offer(author, "ACTIVE", NOW, "JOB");
+        long activeService = offer(author, "ACTIVE", NOW, "SERVICE");
+        long hiddenJob = offer(author, "HIDDEN", NOW, "JOB");
+        long otherActiveJob = offer(other, "ACTIVE", NOW, "JOB");
+
+        List<Long> found = ids(offers.findAllByAuthor_IdAndTypeAndStatus(author,
+                co.brandon.bolsatrabajo.offers.domain.OfferType.JOB, OfferStatus.ACTIVE));
+
+        assertThat(found).containsExactly(activeJob).doesNotContain(activeService, hiddenJob, otherActiveJob);
+    }
+
+    @Test
+    void anAuthorWithoutMatchingOffersGetsAnEmptyList() throws Exception {
+        long author = accountId(verifiedAccount());
+        offer(author, "ACTIVE", NOW, "SERVICE");
+
+        assertThat(offers.findAllByAuthor_IdAndTypeAndStatus(author,
+                co.brandon.bolsatrabajo.offers.domain.OfferType.JOB, OfferStatus.ACTIVE)).isEmpty();
+    }
+
+    private long offer(long authorId, String status, Instant createdAt, String type) {
+        long categoryId = jdbc.queryForObject(
+                "insert into offer_categories (active, created_at, name) values (true, now(), ?) returning id",
+                Long.class, "Categoría listado " + System.nanoTime());
+        categoryIds.add(categoryId);
+        return jdbc.queryForObject("""
+                insert into job_offers (flagged_for_review, author_id, category_id, created_at, updated_at, version, type,
+                    status, title, description, responsibilities, municipality)
+                values (false, ?, ?, ?, ?, 0, ?, ?, 'Oferta', 'Descripción', 'Servicios', 'Puerto Asís')
+                returning id""", Long.class, authorId, categoryId, Timestamp.from(createdAt), Timestamp.from(createdAt),
+                type, status);
+    }
 }
