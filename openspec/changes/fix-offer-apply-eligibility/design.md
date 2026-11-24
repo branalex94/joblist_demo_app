@@ -12,7 +12,7 @@ Motivación y alcance en `proposal.md`. Estado actual verificado en el código:
 
 **Goals:** que una cuenta de empresa no pueda postularse (en el servidor y en la pantalla) y que la pantalla refleje lo que el servidor ya hace cumplir: no ofrecer postularse a quien es la autora, a quien ya se postuló ni en ofertas de servicio, y mostrar en su lugar el estado que corresponde.
 
-**Non-Goals:** ocultar «Mis postulaciones» a las empresas (se conserva el historial) y rechazar en el servidor las postulaciones a `SERVICE` (ver «Fuera de alcance» del proposal).
+**Non-Goals:** rechazar en el servidor las postulaciones a `SERVICE` y bloquear `GET /applications/mine` a las empresas (ver «Fuera de alcance» del proposal): ocultar «Mis postulaciones» es solo comodidad de interfaz.
 
 ## Decisions
 
@@ -62,7 +62,17 @@ Una cuenta no verificada o suspendida sigue viendo el botón y recibe `ACCOUNT_N
 
 `POST /applications` ya devuelve la postulación; el detalle la guarda como postulación propia y muestra «Ya te postulaste · Estado: Enviada», sin volver a consultar. Un `409 ALREADY_APPLIED` (por ejemplo, desde otra pestaña) pasa también a consultar la postulación para mostrar su estado real en lugar de dejar el botón y el error.
 
-### 5. Reutilización
+### 5. «Mis postulaciones» se oculta a las empresas con el mismo dato, no con el token
+
+La cabecera, el dashboard y la ruta `/my-applications` deciden con el rol de `GET /me`, y no leyendo el token en el navegador: el token lleva el claim `roles` y se puede decodificar, pero se queda con los roles de cuando se emitió (hasta 1 hora) y mostraría u ocultaría cosas con un rol ya cambiado, mientras que `ReporterAccountService` ya consulta la cuenta una vez por sesión.
+
+- **Cabecera y dashboard:** muestran «Mis postulaciones» y su sección solo cuando se sabe que la cuenta no es de empresa (`state()` distinto de `loading` y `isEmployer()` falso). Si `GET /me` falla (`unavailable`) se muestran, como a cualquier persona. Así la sección del dashboard no consulta `GET /applications/mine` para una empresa ni parpadea.
+- **Ruta:** un guard `notEmployerGuard` para `my-applications`, que consulta la cuenta con `AccountApiService.getProfile()` y devuelve `UrlTree` a `DEFAULT_DESTINATION` si tiene `EMPLOYER`; si la consulta falla deja pasar. Se escribe como guard funcional junto a `auth.guards.ts` y se encadena después de `authGuard`.
+- **Es solo interfaz:** `GET /applications/mine` no cambia y no se bloquea, porque devolver la lista propia no es un riesgo y no hay un código de error que justificar. El historial de una empresa no se borra: si pierde el rol, vuelve a verlo.
+
+*Alternativas descartadas:* decodificar el token (rol desactualizado hasta renovar); ocultarlo solo en la cabecera y dejar la ruta abierta (la dirección seguiría funcionando); bloquear el endpoint (cambia el contrato sin necesidad).
+
+### 6. Reutilización
 
 - `ReporterAccountService` para el id y el rol de la cuenta (ya se consulta una vez por sesión; se le agrega `isEmployer`).
 - `applicationStatusLabel` para el rótulo del estado.
@@ -83,7 +93,8 @@ Una cuenta no verificada o suspendida sigue viendo el botón y recibe `ACCOUNT_N
 | Frontend: `finalize()` en cada llamada (punto 12) | La consulta de la postulación y el envío apagan su indicador con `finalize()`; el detalle actual lo hace solo en `complete` y se corrige en el mismo change |
 | Frontend: errores donde la persona mira (punto 13) | El error de envío y el de la consulta se muestran en la zona de la acción |
 | Estados de carga con texto contextual (punto 11) | «Revisando tu postulación…» |
-| Reutilizar (punto 7) | `ReporterAccountService`, `applicationStatusLabel`, `app-card`, `app-button` |
+| Reutilizar (punto 7) | `ReporterAccountService`, `AccountApiService`, `applicationStatusLabel`, `DEFAULT_DESTINATION`, `app-card`, `app-button` |
+| Los specs vigentes que modifican dos changes | Este change parte del texto que deja `add-moderation-notices-ui` en `home-dashboards`; se archiva después de él |
 | Formato de HTML/CSS | Prettier en cada sección y `format:check` al final |
 
 No hay desviaciones del contrato ni patrones nuevos que documentar como estándar.
@@ -93,6 +104,8 @@ No hay desviaciones del contrato ni patrones nuevos que documentar como estánda
 - **[Una petición más por detalle abierto con sesión]** → Solo cuando la persona no es la autora ni es una oferta `SERVICE`, con `size=1` y sobre un índice (la restricción única por oferta y postulante).
 - **[La cuenta tarda en cargar y la zona queda en «cargando»]** → Si `GET /me` falla, `ReporterAccountService` queda `unavailable`: se muestra el botón (el servidor sigue siendo la defensa) en lugar de bloquear.
 - **[Una empresa que también buscaba trabajo con la misma cuenta deja de poder postularse]** → Es la regla pedida. Mientras la empresa esté verificada no puede; si pierde la verificación, recupera el derecho. Su historial sigue visible.
+- **[Una empresa que se postuló antes de verificarse pierde de vista su historial]** → Solo en la interfaz y mientras tenga el rol; los datos siguen en el servidor y vuelven a verse si pierde el rol.
+- **[Dos changes modifican «Dashboard de usuario» y «Navegación global»]** → Se archiva primero `add-moderation-notices-ui`; este parte de su texto. Si se archivara al revés, el delta de este change reemplazaría el requisito sin los cambios de avisos.
 - **[Pruebas existentes que postulan con una cuenta de empresa]** → Fallarían con `403`; se ajustan para postular con una cuenta común y se agrega la prueba del rechazo.
 - **[Dejar visible el botón a una cuenta no verificada]** → Es el comportamiento actual y el servidor responde con un error claro; cambiarlo es otra decisión.
 - **[El spec decía «sin que la postulación previa haya sido retirada»]** → Se reescribe el escenario a lo que el servidor hace (un duplicado en cualquier estado). Permitir volver a postularse tras retirar sería un cambio de producto y de restricción única; queda anotado.

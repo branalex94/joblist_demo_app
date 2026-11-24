@@ -19,7 +19,7 @@ En los tres últimos casos el servidor es la defensa, pero la pantalla da a ente
 - **Las ofertas `SERVICE` no ofrecen «Postularme»**: su vía es «Ver contacto».
 - **Nueva consulta para saber si ya hay postulación:** `GET /applications/mine` acepta el filtro opcional `offerId` y devuelve la página con la postulación de la persona a esa oferta (vacía si no hay). El detalle la usa en lugar de recorrer todas las páginas de «Mis postulaciones».
 - La regla de unicidad no cambia: una persona tiene como máximo una postulación por oferta, en cualquier estado (restricción única existente).
-- **El historial no se oculta:** «Mis postulaciones» y su sección del dashboard siguen visibles para una empresa, porque quien se postuló antes de verificar su empresa conserva su historial. Solo se bloquean las postulaciones nuevas.
+- **Una cuenta de empresa no ve «Mis postulaciones».** La cabecera no ofrece el enlace, el dashboard no muestra la sección de postulaciones y la ruta `/my-applications` redirige al inicio. Es solo comportamiento de interfaz: `GET /applications/mine` no cambia, y si la cuenta pierde el rol vuelve a verlo todo, con su historial intacto.
 
 ### Endpoints (cumplen el contrato de la API: sobre `ApiResponse<T>`, errores con `code` estable)
 
@@ -44,12 +44,15 @@ Ninguna.
 
 ### Modified Capabilities
 
-- `job-applications`: una cuenta de empresa no se postula, la consulta de postulaciones propias por oferta y las reglas de la interfaz del detalle sobre cuándo se ofrece postularse.
+- `job-applications`: una cuenta de empresa no se postula, la consulta de postulaciones propias por oferta y las reglas de la interfaz del detalle sobre cuándo se ofrece postularse. La pantalla «Mis postulaciones» no se ofrece a una cuenta de empresa.
+- `home-dashboards`: la cabecera y el dashboard de una cuenta de empresa no ofrecen «Mis postulaciones».
+
+> **Depende de `add-moderation-notices-ui` (#14):** ambos modifican los requisitos «Dashboard de usuario» y «Navegación global» de `home-dashboards`. Este change parte del texto que deja #14, así que #14 se archiva primero, para que sus cambios ya estén en el spec vigente.
 
 ## Impact
 
 - Backend: `ErrorCode.EMPLOYER_CANNOT_APPLY`, `JobApplicationService.apply` (carga la cuenta con sus roles) y `ownApplications`, `JobApplicationController` (parámetro `offerId`), `JobApplicationRepository` (`findAllByApplicant_IdAndOffer_Id`). Sin migraciones.
-- Frontend: `applications-api.service.ts` (`mineForOffer`), `ReporterAccountService` (expone si la cuenta es de empresa), `offer-detail-page` (estado de la acción de postular) y sus specs.
+- Frontend: `applications-api.service.ts` (`mineForOffer`), `ReporterAccountService` (expone si la cuenta es de empresa), `offer-detail-page` (estado de la acción de postular), `app-header` (enlace «Mis postulaciones»), `user-dashboard` (sección de postulaciones), un guard para `/my-applications` en `app.routes.ts` y sus specs.
 - Pruebas existentes: las que postulan con una cuenta de empresa se ajustan para postular con una cuenta común.
 - Documentación y scripts: `docs/api.md` (`POST /applications`, `GET /applications/mine` y el catálogo de errores) y `scripts/e2e-api.ps1`.
 
@@ -61,4 +64,3 @@ No requiere.
 
 - **Postularse de nuevo tras retirar la postulación.** El spec dice «sin que la postulación previa haya sido retirada», pero el servidor ya lo impide para cualquier estado (restricción única) y ninguna pantalla permite retirar una postulación. Se deja anotado en `docs/TODO.md` y no se cambia aquí.
 - **Rechazar en el servidor las postulaciones a ofertas `SERVICE`.** Hoy el servidor las acepta por la API; este change solo deja de ofrecerlas en la interfaz. Se anota en `docs/TODO.md`.
-- **Ocultar «Mis postulaciones» a las empresas.** Se conserva para no perder el historial.

@@ -108,3 +108,26 @@ La interfaz SHALL ofrecer «Postularme» en el detalle de una oferta de empleo s
 #### Scenario: Falla la consulta de la postulación
 - **WHEN** falla la consulta de la postulación propia a la oferta
 - **THEN** el detalle sigue mostrándose, la zona de la acción muestra el error y no ofrece el botón, y la persona puede reintentar; el servidor sigue rechazando un duplicado
+
+### Requirement: Mis postulaciones no se ofrece a una cuenta de empresa
+La interfaz SHALL NOT ofrecer «Mis postulaciones» a una cuenta con rol `EMPLOYER`: una empresa no se postula, así que su pantalla de postulaciones propias no se le ofrece ni en la navegación ni en el dashboard, y abrir su dirección la lleva al inicio. Es una regla de interfaz: `GET /applications/mine` no cambia.
+
+#### Scenario: Empresa abre la pantalla por su dirección
+- **WHEN** una persona con rol `EMPLOYER` abre `/my-applications`
+- **THEN** la interfaz la lleva a `/`
+
+#### Scenario: Persona sin rol de empresa
+- **WHEN** una persona sin rol `EMPLOYER` abre `/my-applications`
+- **THEN** ve «Mis postulaciones» como hasta ahora
+
+#### Scenario: No se pudo saber el rol
+- **WHEN** falla `GET /me` al abrir `/my-applications`
+- **THEN** la interfaz abre «Mis postulaciones» sin redirigir, porque la lista solo contiene lo propio y el servidor decide qué devuelve
+
+#### Scenario: La empresa pierde el rol
+- **WHEN** se revoca la verificación de una empresa y la cuenta pierde el rol `EMPLOYER`
+- **THEN** la persona vuelve a ver «Mis postulaciones», con el historial que ya tenía
+
+#### Scenario: Sin sesión en Mis postulaciones
+- **WHEN** una persona sin sesión abre `/my-applications`
+- **THEN** la interfaz la lleva al inicio de sesión, como hasta ahora
