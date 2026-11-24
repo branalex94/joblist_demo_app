@@ -444,6 +444,21 @@ class ModerationServiceTest {
         assertThat(notice.getReadAt()).isEqualTo(NOW);
     }
 
+    @Test void theReadDateHasTheDatabasePrecisionSoRepeatingTheCallAnswersTheSameInstant() {
+        Instant withNanos = NOW.plusNanos(123_456_789);
+        ModerationService precise = new ModerationService(accounts, offers, reports, appeals, actions, notices, sessions,
+                applicationClosure, targets, reportsCascade, Clock.fixed(withNanos, ZoneOffset.UTC));
+        UserAccount account = recipient(5L);
+        ModerationNotice notice = noticeOf(account, 40L, null);
+        when(notices.findByIdAndRecipient_Id(40L, 5L)).thenReturn(Optional.of(notice));
+
+        var response = precise.markNoticeRead("5", 40L);
+
+        assertThat(response.readAt()).isEqualTo(NOW.plusNanos(123_456_000));
+        precise.markAllNoticesRead("5");
+        verify(notices).markAllRead(5L, NOW.plusNanos(123_456_000));
+    }
+
     @Test void markingAReadNoticeAgainKeepsItsOriginalDate() {
         UserAccount account = recipient(5L);
         Instant firstRead = NOW.minusSeconds(3600);

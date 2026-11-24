@@ -155,13 +155,16 @@ public class ModerationService {
     public ModerationNoticeResponse markNoticeRead(String subject,long noticeId){
         UserAccount account=findSubject(subject);
         ModerationNotice notice=notices.findByIdAndRecipient_Id(noticeId,account.getId()).orElseThrow(() -> new ApiException(ErrorCode.NOTICE_NOT_FOUND));
-        notice.markRead(clock.instant());
+        notice.markRead(storedPrecisionNow());
         return noticeResponse(notice);
     }
 
     /** Marca como leídos, en una sola sentencia, todos los avisos sin leer de la persona. */
     @Transactional
-    public void markAllNoticesRead(String subject){notices.markAllRead(findSubject(subject).getId(),clock.instant());}
+    public void markAllNoticesRead(String subject){notices.markAllRead(findSubject(subject).getId(),storedPrecisionNow());}
+
+    /** El instante con la precisión que guarda PostgreSQL (microsegundos): lo que responde el marcado es lo que luego se lee. */
+    private Instant storedPrecisionNow(){return clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS);}
 
     private static ModerationNoticeResponse noticeResponse(ModerationNotice n){return new ModerationNoticeResponse(n.getId(),ModerationTargetType.valueOf(n.getTargetType()),Long.parseLong(n.getTargetId()),n.getAction(),n.getReason(),n.getCreatedAt(),n.getReadAt());}
 

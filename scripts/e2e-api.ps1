@@ -303,6 +303,25 @@ Assert-Status 'Administrador acepta la apelación' (Invoke-Api PATCH "/admin/app
 $other = Connect-Account $otherPhone
 $notices = Invoke-Api GET '/notifications/mine' -Token $other.accessToken
 Assert-True 'Afectado recibe avisos de suspensión y apelación con motivo' ($notices.Status -eq 200 -and @($notices.Body.content | Where-Object { $_.reason }).Count -ge 2)
+$unreadBefore = Invoke-Api GET '/notifications/mine/unread-count' -Token $other.accessToken
+Assert-True 'El conteo de avisos sin leer coincide con los avisos nuevos' ($unreadBefore.Status -eq 200 -and $unreadBefore.Body.count -ge 2 -and $unreadBefore.Body.count -eq @($notices.Body.content | Where-Object { -not $_.readAt }).Count)
+$firstNotice = $notices.Body.content[0]
+$foreignRead = Invoke-Api PATCH "/notifications/$($firstNotice.id)/read" -Token $admin.accessToken
+Assert-Status 'Marcar el aviso de otra persona es 404' $foreignRead 404
+Assert-True 'El rechazo trae el code NOTICE_NOT_FOUND' ($foreignRead.Code -eq 'NOTICE_NOT_FOUND' -and $null -eq $foreignRead.Envelope.data)
+$readOne = Invoke-Api PATCH "/notifications/$($firstNotice.id)/read" -Token $other.accessToken
+Assert-Status 'Marcar un aviso propio como leído' $readOne 200
+Assert-True 'El aviso vuelve con su fecha de lectura' ($readOne.Body.id -eq $firstNotice.id -and $readOne.Body.readAt)
+$readAgain = Invoke-Api PATCH "/notifications/$($firstNotice.id)/read" -Token $other.accessToken
+Assert-True 'Marcarlo otra vez conserva la fecha de lectura' ($readAgain.Status -eq 200 -and $readAgain.Body.readAt -eq $readOne.Body.readAt)
+$unreadAfterOne = Invoke-Api GET '/notifications/mine/unread-count' -Token $other.accessToken
+Assert-True 'El conteo baja en uno' ($unreadAfterOne.Body.count -eq ($unreadBefore.Body.count - 1))
+$readAll = Invoke-Api PATCH '/notifications/mine/read' -Token $other.accessToken
+Assert-Status 'Marcar todos los avisos como leídos' $readAll 200
+Assert-True 'Marcar todos responde con data nula' ($null -eq $readAll.Envelope.data)
+$unreadAfterAll = Invoke-Api GET '/notifications/mine/unread-count' -Token $other.accessToken
+Assert-True 'El conteo queda en cero' ($unreadAfterAll.Status -eq 200 -and $unreadAfterAll.Body.count -eq 0)
+Assert-Status 'El conteo sin sesión es 401' (Invoke-Api GET '/notifications/mine/unread-count') 401
 $history = Invoke-Api GET '/admin/actions?size=100' -Token $admin.accessToken
 Assert-True 'Historial de moderación registra las acciones' ($history.Status -eq 200 -and @($history.Body.content | Where-Object { $_.targetId -eq $otherAccountId }).Count -ge 2)
 

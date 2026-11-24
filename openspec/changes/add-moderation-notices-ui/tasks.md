@@ -29,8 +29,8 @@
 
 ## 5. E2E, documentación y verificación final
 
-- [ ] 5.1 En `scripts/e2e-api.ps1` ampliar el caso de `GET /notifications/mine` con el conteo de no leídos, marcar un aviso (y repetirlo), el `404` de un aviso ajeno y marcar todos; verificar ejecutando el script contra Compose reconstruido
-- [ ] 5.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [x] 5.1 En `scripts/e2e-api.ps1` ampliar el caso de `GET /notifications/mine` con el conteo de no leídos, marcar un aviso (y repetirlo), el `404` de un aviso ajeno y marcar todos; verificar ejecutando el script contra Compose reconstruido
+- [x] 5.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
 - [ ] 5.3 Recorrer en el navegador con las cuentas de `docs/dev-test-users.md`: un moderador oculta la oferta de una cuenta, esa cuenta ve el indicador en la cabecera, abre `/notices`, el aviso pasa a leído y el indicador baja, «Marcar todos como leídos» lo deja en cero, y el enlace del aviso abre `/my-offers` con la oferta y su motivo (verificación manual)
 
 ## Workflow follow-up
