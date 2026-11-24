@@ -48,6 +48,9 @@ describe('authentication route guards', () => {
       }));
     }
 
+    // La cabecera global pide cuántos avisos hay sin leer para su indicador.
+    controller.expectOne('http://localhost:8080/api/notifications/mine/unread-count').flush(apiOk({ count: 0 }));
+
     expect(TestBed.inject(Router).url).toBe('/account');
     expect(harness.routeNativeElement?.textContent).toContain('Mi perfil');
   });

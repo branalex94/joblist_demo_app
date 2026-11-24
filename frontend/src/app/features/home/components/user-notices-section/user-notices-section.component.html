@@ -15,12 +15,27 @@
         <p class="hint">Los avisos más recientes.</p>
         <ul>
           @for (notice of notices(); track notice.id) {
-            <li>
-              <span>{{ notice.reason || notice.action }}</span>
+            <li [class.unread]="notice.readAt === null">
+              <span class="text">
+                <span class="label">
+                  {{ label(notice.targetType, notice.action) }}
+                  @if (notice.readAt === null) {
+                    <app-badge variant="primary">Nuevo</app-badge>
+                  }
+                </span>
+                @if (notice.reason) {
+                  <span class="reason">{{ notice.reason }}</span>
+                }
+              </span>
               <span class="date">{{ notice.createdAt | date: 'mediumDate' }}</span>
             </li>
           }
         </ul>
+        <a
+          class="all"
+          routerLink="/notices"
+          >Ver todos los avisos</a
+        >
       } @else {
         <p>No tienes avisos de moderación.</p>
       }

@@ -23,9 +23,9 @@
 
 ## 4. Frontend: cabecera y dashboard
 
-- [ ] 4.1 En `app-header` agregar el enlace «Avisos» a `/notices` entre «Buscar trabajadores» y «Mi cuenta», con el indicador numérico de `UnreadNoticesService.count` solo cuando es mayor que cero y un texto accesible («3 avisos sin leer»); si el conteo falla se muestra sin indicador; verificar con `app-header.component.spec.ts` (con y sin avisos sin leer, texto accesible, sin sesión no hay enlace ni petición, el fallo no rompe la cabecera) y actualizar el spec de `app-shell` si cuenta enlaces
-- [ ] 4.2 En `user-notices-section` usar `noticeLabel` en lugar de `reason || action`, distinguir nuevos de leídos, mostrar el motivo y agregar el enlace «Ver todos los avisos» a `/notices`; actualizar el comentario del componente que decía que no distingue leídos y apagar el indicador de carga con `finalize()` en lugar de solo `complete`; verificar con `user-notices-section.component.spec.ts` (rótulos, marca de nuevo, enlace, vacío, error y que el error deja de cargar) y con `user-dashboard.component.spec.ts`
-- [ ] 4.3 Formatear con Prettier los archivos de la sección y verificar con `npm run format:check` y `ng test`
+- [x] 4.1 En `app-header` agregar el enlace «Avisos» a `/notices` entre «Buscar trabajadores» y «Mi cuenta», con el indicador numérico de `UnreadNoticesService.count` solo cuando es mayor que cero y un texto accesible («3 avisos sin leer»); si el conteo falla se muestra sin indicador; verificar con `app-header.component.spec.ts` (con y sin avisos sin leer, texto accesible, sin sesión no hay enlace ni petición, el fallo no rompe la cabecera) y actualizar el spec de `app-shell` si cuenta enlaces
+- [x] 4.2 En `user-notices-section` usar `noticeLabel` en lugar de `reason || action`, distinguir nuevos de leídos, mostrar el motivo y agregar el enlace «Ver todos los avisos» a `/notices`; actualizar el comentario del componente que decía que no distingue leídos y apagar el indicador de carga con `finalize()` en lugar de solo `complete`; verificar con `user-notices-section.component.spec.ts` (rótulos, marca de nuevo, enlace, vacío, error y que el error deja de cargar) y con `user-dashboard.component.spec.ts`
+- [x] 4.3 Formatear con Prettier los archivos de la sección y verificar con `npm run format:check` y `ng test`
 
 ## 5. E2E, documentación y verificación final
 

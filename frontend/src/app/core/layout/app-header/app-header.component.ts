@@ -1,10 +1,11 @@
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { SessionService } from '../../auth/session.service';
+import { UnreadNoticesService } from '../../moderation/unread-notices.service';
 import { AdminLinkComponent } from '../../../shared/ui/admin-link/admin-link.component';
 import { LogoutButtonComponent } from '../../../shared/ui/logout-button/logout-button.component';
 
-interface NavLink { label: string; path: string; }
+interface NavLink { label: string; path: string; /** Muestra el indicador de avisos sin leer. */ unread?: boolean; }
 
 /** Enlaces que ve cualquier persona. */
 const PUBLIC_LINKS: readonly NavLink[] = [{ label: 'Oportunidades', path: '/offers' }];
@@ -20,6 +21,7 @@ const MEMBER_LINKS: readonly NavLink[] = [
   { label: 'Mis postulaciones', path: '/my-applications' },
   { label: 'Mi perfil laboral', path: '/job-profile' },
   { label: 'Buscar trabajadores', path: '/workers' },
+  { label: 'Avisos', path: '/notices', unread: true },
   { label: 'Mi cuenta', path: '/account' },
 ];
 
@@ -33,7 +35,14 @@ const MEMBER_LINKS: readonly NavLink[] = [
 })
 export class AppHeaderComponent {
   protected readonly session = inject(SessionService);
+  protected readonly unreadNotices = inject(UnreadNoticesService).count;
   protected readonly publicLinks = PUBLIC_LINKS;
   protected readonly guestLinks = GUEST_LINKS;
   protected readonly memberLinks = MEMBER_LINKS;
+  protected readonly unreadText = unreadNoticesText;
+}
+
+/** Texto accesible del indicador: «1 aviso sin leer», «3 avisos sin leer». */
+export function unreadNoticesText(count: number): string {
+  return count === 1 ? '1 aviso sin leer' : `${count} avisos sin leer`;
 }

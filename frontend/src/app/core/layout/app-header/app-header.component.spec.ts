@@ -3,11 +3,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
-import { apiOk } from '../../http/api-envelope.testing';
+import { apiError, apiOk } from '../../http/api-envelope.testing';
 import { SessionService } from '../../auth/session.service';
 import { AppHeaderComponent } from './app-header.component';
 
 const ME = 'http://localhost:8080/api/me';
+const UNREAD = 'http://localhost:8080/api/notifications/mine/unread-count';
 const account = (roles: string[]) => apiOk({
   id: 1, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles,
 });
@@ -15,7 +16,7 @@ const account = (roles: string[]) => apiOk({
 describe('AppHeaderComponent', () => {
   let controller: HttpTestingController;
 
-  function setup(token: string | null) {
+  function setup(token: string | null, unread: number | 'fails' = 0) {
     TestBed.configureTestingModule({
       imports: [AppHeaderComponent],
       providers: [
@@ -26,6 +27,18 @@ describe('AppHeaderComponent', () => {
     controller = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(AppHeaderComponent);
     fixture.detectChanges();
+    TestBed.flushEffects();
+    if (token) {
+      const request = controller.expectOne(UNREAD);
+      if (unread === 'fails') {
+        request.flush(apiError('INTERNAL_ERROR', 'Error'), { status: 500, statusText: 'Server Error' });
+      } else {
+        request.flush(apiOk({ count: unread }));
+      }
+      fixture.detectChanges();
+    } else {
+      controller.expectNone(UNREAD);
+    }
     return fixture;
   }
 
@@ -59,13 +72,59 @@ describe('AppHeaderComponent', () => {
     fixture.detectChanges();
 
     expect(links(fixture)).toEqual([
-      'Oportunidades', 'Publicar oferta', 'Mis ofertas', 'Mis postulaciones', 'Mi perfil laboral', 'Buscar trabajadores', 'Mi cuenta',
+      'Oportunidades', 'Publicar oferta', 'Mis ofertas', 'Mis postulaciones', 'Mi perfil laboral', 'Buscar trabajadores', 'Avisos', 'Mi cuenta',
     ]);
     expect(hrefs(fixture)).toEqual([
-      '/offers', '/publish-offer', '/my-offers', '/my-applications', '/job-profile', '/workers', '/account',
+      '/offers', '/publish-offer', '/my-offers', '/my-applications', '/job-profile', '/workers', '/notices', '/account',
     ]);
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Cerrar sesión');
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Iniciar sesión');
+  });
+
+  it('shows the unread count next to Avisos with an accessible text', () => {
+    const fixture = setup('token', 3);
+    controller.expectOne(ME).flush(account(['USER']));
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/notices"]') as HTMLElement;
+    expect(link.querySelector('.unread-count')?.textContent?.trim()).toBe('3');
+    expect(link.querySelector('.visually-hidden')?.textContent).toBe('3 avisos sin leer');
+  });
+
+  it('names a single unread notice in the singular', () => {
+    const fixture = setup('token', 1);
+    controller.expectOne(ME).flush(account(['USER']));
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/notices"] .visually-hidden')?.textContent)
+      .toBe('1 aviso sin leer');
+  });
+
+  it('shows Avisos without an indicator when nothing is unread', () => {
+    const fixture = setup('token', 0);
+    controller.expectOne(ME).flush(account(['USER']));
+    fixture.detectChanges();
+
+    const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/notices"]') as HTMLElement;
+    expect(link.textContent?.trim()).toBe('Avisos');
+    expect(link.querySelector('.unread-count')).toBeNull();
+  });
+
+  it('shows Avisos without an indicator or an error when the count fails, and keeps the rest of the navigation', () => {
+    const fixture = setup('token', 'fails');
+    controller.expectOne(ME).flush(account(['USER']));
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('a[href="/notices"] .unread-count')).toBeNull();
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+    expect(links(fixture)).toContain('Mi cuenta');
+  });
+
+  it('has no Avisos link for a visitor', () => {
+    const fixture = setup(null);
+
+    expect(links(fixture)).not.toContain('Avisos');
   });
 
   for (const role of ['ADMIN', 'MODERATOR']) {
