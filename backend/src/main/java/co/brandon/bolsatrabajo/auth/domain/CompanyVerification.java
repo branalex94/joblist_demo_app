@@ -87,6 +87,17 @@ public class CompanyVerification {
         this.reviewedBy = reviewerId;
     }
 
+    /** Retira una verificación vigente; la fila conserva el motivo, quién y cuándo, y la cuenta puede volver a solicitar. */
+    public void revoke(String reviewerId, String reason, Instant now) {
+        if (status != CompanyVerificationStatus.VERIFIED) {
+            throw new IllegalStateException("Only a verified company can be revoked");
+        }
+        this.status = CompanyVerificationStatus.REVOKED;
+        this.reviewReason = reason;
+        this.reviewedAt = now;
+        this.reviewedBy = reviewerId;
+    }
+
     public Long getId() { return id; }
     public UserAccount getAccount() { return account; }
     public String getCompanyName() { return companyName; }

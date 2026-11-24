@@ -19,6 +19,8 @@ Las rutas protegidas reciben `Authorization: Bearer <accessToken>`. El endpoint 
 | GET, PATCH | `/me` | Cuenta activa | Consultar y actualizar su perfil | `200`, `data` `{ id, fullName, phone, phoneVerified, status, roles }` |
 | GET, POST | `/me/company-verification` | Cuenta activa | Consultar o solicitar verificación de empresa. Cuerpo del `POST`: `{ "companyName", "taxId", "checkDigit" }`, con `taxId` solo dígitos (5 a 15, el NIT o RUT sin dígito de verificación) y `checkDigit` un dígito; un valor inválido responde `400 VALIDATION_FAILED` con `details` por campo | `GET` `200` y `POST` `201`, con `data` igual a la solicitud `{ id, accountId, requesterName, companyName, taxId, checkDigit, status, reviewReason, submittedAt, reviewedAt, reviewedBy }` |
 
+**Estados de la verificación de empresa:** `PENDING`, `VERIFIED` (la cuenta tiene el rol `EMPLOYER`), `REJECTED` y `REVOKED` (moderación retiró una verificación vigente: la cuenta pierde el rol `EMPLOYER` y puede volver a solicitar con `POST /me/company-verification`, que reutiliza su fila y la deja en `PENDING`).
+
 `login` y `refresh` no crean un recurso direccionable, por eso responden `200`. `roles` es una lista de textos (por ejemplo `["USER"]`), de modo que el cliente no necesita decodificar el token para conocerlos. Los errores de cada ruta (`409 PHONE_ALREADY_REGISTERED`, `401 INVALID_CREDENTIALS`, `400 VERIFICATION_CODE_INVALID`, `429 VERIFICATION_RESEND_WAIT`, `401 INVALID_REFRESH_TOKEN`…) usan el sobre de [Errores](#errores).
 
 ### Duración de la sesión según el rol
@@ -297,6 +299,7 @@ Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si es
 | `VERIFICATION_REQUEST_NOT_FOUND` | 404 | La solicitud de verificación no existe. |
 | `VERIFICATION_REQUEST_ACTIVE` | 409 | Ya tienes una solicitud de verificación activa. |
 | `VERIFICATION_REQUEST_NOT_PENDING` | 409 | Solo se pueden revisar solicitudes pendientes. |
+| `VERIFICATION_NOT_REVOCABLE` | 409 | Solo se puede revocar una verificación vigente. |
 | `REJECTION_REASON_REQUIRED` | 400 | Indica el motivo del rechazo. |
 
 **Ofertas y categorías**

@@ -35,6 +35,7 @@ public enum ErrorCode {
     VERIFICATION_REQUEST_NOT_FOUND(HttpStatus.NOT_FOUND, "La solicitud de verificación no existe."),
     VERIFICATION_REQUEST_ACTIVE(HttpStatus.CONFLICT, "Ya tienes una solicitud de verificación activa."),
     VERIFICATION_REQUEST_NOT_PENDING(HttpStatus.CONFLICT, "Solo se pueden revisar solicitudes pendientes."),
+    VERIFICATION_NOT_REVOCABLE(HttpStatus.CONFLICT, "Solo se puede revocar una verificación vigente."),
     REJECTION_REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Indica el motivo del rechazo."),
 
     // Ofertas y categorías
