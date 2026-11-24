@@ -1,7 +1,5 @@
 # Spec Delta
 
-> Parte del texto que deja `add-moderation-notices-ui` en estos dos requisitos (avisos nuevos y enlace «Avisos»); se archiva después de él.
-
 ## MODIFIED Requirements
 
 ### Requirement: Dashboard de usuario
