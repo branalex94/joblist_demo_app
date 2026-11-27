@@ -61,7 +61,26 @@ p {
 }
 .actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  align-content: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 360px;
+}
+.field-error,
+.action-error {
+  margin: 4px 0 0;
+  color: #b42318;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.action-error {
+  flex-basis: 100%;
+  text-align: right;
+}
+textarea[aria-invalid='true'] {
+  border-color: #b42318;
 }
 button {
   border: 0;
@@ -74,6 +93,13 @@ button {
 }
 .danger {
   background: #b42318;
+}
+.warn {
+  background: var(--color-primary-dark);
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 @media (max-width: 600px) {
   header,

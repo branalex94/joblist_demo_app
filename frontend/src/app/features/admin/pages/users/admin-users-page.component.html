@@ -16,14 +16,25 @@
 
   <h1>Cuentas de usuario</h1>
   <label
-    >Motivo de suspensión o restauración
+    >Motivo de suspensión, restauración o advertencia
     <textarea
       [value]="reason()"
-      (input)="reason.set($any($event.target).value)"
+      (input)="setReason($any($event.target).value)"
       rows="2"
+      [attr.aria-invalid]="reasonError() ? 'true' : null"
+      [attr.aria-describedby]="reasonError() ? 'reason-error' : null"
       [disabled]="loading() || updatingAccountId() !== null"
     ></textarea>
   </label>
+  @if (reasonError()) {
+    <p
+      id="reason-error"
+      class="field-error"
+      role="alert"
+    >
+      {{ reasonError() }}
+    </p>
+  }
   @if (message()) {
     <p
       class="message"
@@ -44,7 +55,8 @@
           <p>{{ account.phone }} · {{ account.roles.join(', ') }}</p>
           <small
             >{{ account.status }} · teléfono
-            {{ account.phoneVerified ? 'verificado' : 'pendiente' }}</small
+            {{ account.phoneVerified ? 'verificado' : 'pendiente' }} ·
+            <span class="warnings">Advertencias: {{ account.warningCount }}</span></small
           >
           @if (account.suspensionReason) {
             <p>Motivo actual: {{ account.suspensionReason }}</p>
@@ -60,12 +72,29 @@
             </button>
           } @else {
             <button
+              class="warn"
+              [disabled]="loading() || updatingAccountId() !== null"
+              (click)="warn(account)"
+            >
+              {{ updatingAccountId() === account.id ? 'Actualizando…' : 'Advertir' }}
+            </button>
+            <button
               class="danger"
               [disabled]="loading() || updatingAccountId() !== null"
               (click)="action(account, true)"
             >
               {{ updatingAccountId() === account.id ? 'Actualizando…' : 'Suspender' }}
             </button>
+          }
+          @if (actionError(); as failed) {
+            @if (failed.accountId === account.id) {
+              <p
+                class="action-error"
+                role="alert"
+              >
+                {{ failed.message }}
+              </p>
+            }
           }
         </div>
       </article>

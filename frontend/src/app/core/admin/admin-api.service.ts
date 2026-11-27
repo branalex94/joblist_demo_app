@@ -21,7 +21,10 @@ export interface ReportContact { accountId:number; accountName:string; phone:str
 /** Acción sobre el objetivo que se aplica al resolver: de oferta, `HIDE`, `CLOSE` o `REJECT`; de cuenta, `SUSPEND`. */
 export type ReportAction='HIDE'|'CLOSE'|'REJECT'|'SUSPEND';
 interface ReportResolutionBody { decision:string; reason:string; action?:ReportAction; suspendedUntil?:string|null; }
-export interface AdminAccount { id:number; fullName:string; phone:string; phoneVerified:boolean; status:string; roles:string[]; suspendedUntil:string|null; suspensionReason:string|null; }
+/** `warningCount` son las advertencias de la cuenta, contadas por el servidor desde su historial de moderación. */
+export interface AdminAccount { id:number; fullName:string; phone:string; phoneVerified:boolean; status:string; roles:string[]; suspendedUntil:string|null; suspensionReason:string|null; warningCount:number; }
+/** Una acción registrada en el historial de moderación; `actorId` es texto porque puede ser `SYSTEM`. */
+export interface AdminAction { id:number; actorId:string; targetType:string; targetId:number; action:string; reason:string; createdAt:string; }
 export interface AdminCategory { id:number; name:string; active:boolean; }
 
 /** Las acciones de estado devuelven el recurso ya actualizado; las pantallas lo usan en lugar de recargar la lista. */
@@ -46,6 +49,8 @@ export class AdminApiService {
   reportContact(id:number){return this.api.get<ReportContact>(`/admin/reports/${id}/contact`);}
   accounts(){return this.api.getAllPages<AdminAccount>('/admin/accounts');}
   suspendAccount(id:number,reason:string){return this.api.patch<AdminAccount,{suspendedUntil:null;reason:string}>(`/admin/accounts/${id}/suspension`,{suspendedUntil:null,reason});}
+  /** Advierte a la cuenta: registra la acción `WARN` y la devuelve; la cuenta no cambia de estado. */
+  warnAccount(id:number,reason:string){return this.api.post<AdminAction,{reason:string}>(`/admin/accounts/${id}/warnings`,{reason});}
   restoreAccount(id:number,reason:string){return this.api.patch<AdminAccount,{reason:string}>(`/admin/accounts/${id}/restore`,{reason});}
   pendingCompanyVerifications(){return this.api.getAllPages<CompanyVerificationResponse>('/admin/company-verifications/pending');}
   /** Las verificaciones de un estado (todas las páginas), de la más antigua a la más reciente. */

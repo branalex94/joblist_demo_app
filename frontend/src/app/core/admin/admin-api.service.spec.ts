@@ -2,12 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { apiOk, apiPage } from '../http/api-envelope.testing';
-import { AdminAccount, AdminApiService, AdminCategory, AdminOffer, AdminReport, ReportContact } from './admin-api.service';
+import { AdminAccount, AdminAction, AdminApiService, AdminCategory, AdminOffer, AdminReport, ReportContact } from './admin-api.service';
 import { CompanyVerificationResponse } from '../auth/auth-api.service';
 
 const ACCOUNT: AdminAccount = {
   id: 5, fullName: 'Luis Rojas', phone: '+573007654321', phoneVerified: true, status: 'SUSPENDED',
-  roles: ['USER'], suspendedUntil: null, suspensionReason: 'Reportes acumulados',
+  roles: ['USER'], suspendedUntil: null, suspensionReason: 'Reportes acumulados', warningCount: 2,
 };
 
 describe('AdminApiService', () => {
@@ -107,6 +107,33 @@ describe('AdminApiService', () => {
     request.flush(apiOk({ accountId: 8, accountName: 'Dev Empresa', phone: '+573100000003', whatsappUrl: 'https://wa.me/573100000003' }));
 
     expect(result?.phone).toBe('+573100000003');
+  });
+
+  it('keeps the warning count of each account when listing', () => {
+    let result: AdminAccount[] | undefined;
+    service.accounts().subscribe((value) => result = value);
+
+    controller.expectOne((r) => r.url === 'http://localhost:8080/api/admin/accounts').flush(apiPage([ACCOUNT]));
+
+    expect(result?.[0].warningCount).toBe(2);
+  });
+
+  it('warns an account with a POST that carries the reason and returns the registered action', () => {
+    let result: AdminAction | undefined;
+    service.warnAccount(5, 'Lenguaje ofensivo').subscribe((value) => result = value);
+
+    const request = controller.expectOne('http://localhost:8080/api/admin/accounts/5/warnings');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ reason: 'Lenguaje ofensivo' });
+    request.flush(apiOk({
+      id: 901, actorId: '7', targetType: 'USER', targetId: 5, action: 'WARN', reason: 'Lenguaje ofensivo',
+      createdAt: '2026-11-27T12:00:00Z',
+    }), { status: 201, statusText: 'Created' });
+
+    expect(result).toEqual({
+      id: 901, actorId: '7', targetType: 'USER', targetId: 5, action: 'WARN', reason: 'Lenguaje ofensivo',
+      createdAt: '2026-11-27T12:00:00Z',
+    });
   });
 
   it('returns the updated account from a state action', () => {

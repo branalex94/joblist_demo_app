@@ -19,6 +19,7 @@ const NOTICE_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> 
     SUSPENDED_PERMANENT: 'Tu cuenta fue suspendida de forma permanente',
     RESTORED: 'Tu cuenta fue restaurada',
     COMPANY_VERIFICATION_REVOKED: 'Se revocó la verificación de tu empresa',
+    WARN: 'Recibiste una advertencia de moderación',
   },
   REPORT: {
     RESOLVE: 'Tu reporte fue atendido',
