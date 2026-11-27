@@ -19,6 +19,13 @@ context: |
     - Todo endpoint nuevo o modificado declara ApiResponse<T> en la firma del controlador y cumple este contrato desde su diseño; una prueba que recorre todos los endpoints hace fallar el build si alguno devuelve otra forma.
     - Cómo se hace cumplir (usar estos mecanismos, no crear otros): el controlador devuelve ApiResponse.ok(data) o ApiResponse.empty() y los 201 se declaran con @ResponseStatus(CREATED); el timestamp y el path los completa ResponseBodyAdvice, no el controlador. Toda colección se arma con PageResponse.of(Page) sobre una consulta paginada en la base de datos (nunca se pagina en memoria sobre findAll) y con PageRequests.resolve, que aplica el orden por defecto más id y rechaza con 400 un sort fuera de la lista blanca. Todo error es un ApiException con una constante de ErrorCode (estado y code), documentada en docs/api.md. EnvelopeCoverageTest recorre los handlers y ApiResponseShapeContractTest verifica la forma por tipo de respuesta.
     - El frontend lee el sobre solo en ApiHttpService (desenvuelve data; getAllPages para listas completas) y en api-error.interceptor (code, msg, details); los modelos y servicios de core/* y scripts/e2e-api.ps1 se alinean en el mismo change que modifica un endpoint, para que backend y frontend no queden desalineados.
+  Acciones sobre un registro en el frontend (decisión vigente: modal para pedir y confirmar, toast para informar el resultado):
+    - Toda acción que afecte a una fila de un listado o a un registro concreto (advertir, suspender, restaurar, aprobar, rechazar, ocultar, cerrar, revocar, reportar) se ejecuta en un diálogo modal compartido, no con un textarea compartido de la página, ni con una confirmación inline dentro de la tarjeta, ni con un formulario inline. El resultado de la operación se informa con un toast compartido, no con un mensaje fijo de la página.
+    - El modal nombra la acción y el registro (por ejemplo «Advertir a Ana Torres»), explica en una línea la consecuencia, pide el motivo en su propio textarea (obligatorio u opcional según el spec de la acción) y ofrece «Cancelar» y el botón de la acción. Nace sin texto y descarta el motivo al cerrarse. Es accesible: foco atrapado y devuelto al botón que lo abrió, Escape, nombre y descripción accesibles.
+    - Los errores siguen las convenciones de formularios (docs/frontend_conventions.md, puntos 12 y 13) y viven dentro del modal: el error de un campo bajo el campo y el error de la operación junto a los botones. Tras un error el modal sigue abierto con el texto escrito para reintentar; solo se cierra al tener éxito, y no se puede cerrar mientras la petición está en curso.
+    - El toast informa el resultado de una operación: éxito (con role="status") y el fallo de una acción que no tiene modal (con role="alert", que no desaparece solo). Es un servicio y un contenedor únicos, montados fuera del layout para que lo usen también las pantallas administrativas y sobrevivan a una navegación; no roba el foco ni reemplaza los errores de campo. Siguen en la pantalla: el error de carga de un listado, los estados de carga, el contenido persistente (por ejemplo el estado de una solicitud) y los mensajes que explican por qué la persona está en esa pantalla o contienen instrucciones que debe poder releer.
+    - Una acción sin consecuencias y reversible (marcar un aviso como leído) sigue siendo un clic directo, y su resultado, si hace falta informarlo, es un toast.
+    - Estado: el modal y el toast los construye add-action-dialogs (#40) y las pantallas y resultados que ya existen los migra unify-action-feedback (#41); ver docs/orden-de-implementacion.md. Mientras no estén archivados, las pantallas existentes conservan su patrón actual y un change nuevo no lo amplía a pantallas nuevas: diseña sus acciones por registro para el modal y el toast, declara cómo se coordina con #40 y #41 (esperarlos o adoptar el componente cuando exista) y lo anota en su proposal. Cuando existan, el código que se toque con el patrón anterior se migra en el mismo change.
 
 rules:
   proposal:
@@ -37,6 +44,11 @@ rules:
     - >-
       Si el change agrega o modifica endpoints, declarar su impacto en el frontend (modelos, servicios de core/* y
       pantallas), en scripts/e2e-api.ps1 y en docs/api.md, o decir explícitamente que no los afecta.
+    - >-
+      Si el change agrega o modifica una acción sobre una fila o un registro (con motivo o sin él), el proposal declara
+      que usa el modal y el toast compartidos del proyecto (ver el contexto) y su relación con add-action-dialogs
+      (#40) y unify-action-feedback (#41): si depende de ellos, si los espera o si adopta el componente cuando exista.
+      Una excepción se justifica y se declara como alcance.
   specs:
     - >-
       Un estándar, patrón o contrato que el change defina o modifique se escribe como requisito verificable en el
@@ -57,6 +69,12 @@ rules:
       cambie: 401 UNAUTHENTICATED si requiere sesión, 403 si requiere rol, 404 si busca un recurso por id, 400
       INVALID_PARAMETER (o VALIDATION_FAILED en cuerpos) para sort, paginación, tipos o parámetros inválidos, y 409 si
       puede chocar con el estado actual. Un escenario no puede decir «deniega o devuelve»: fija un único resultado.
+    - >-
+      Los escenarios de una acción sobre un registro describen la interacción completa: al elegir la acción se abre el
+      modal con el nombre de la acción y del registro, el motivo es obligatorio u opcional (con su máximo), el error de
+      un campo aparece bajo el campo, el error de la operación aparece dentro del modal sin cerrarlo y con el texto
+      conservado, el modal no se cierra mientras se envía, y al tener éxito se cierra y se muestra un toast con el
+      resultado. No se describe un mensaje fijo de la página como resultado de la acción.
   design:
     - >-
       Antes de decidir, el diseño revisa los estándares, patrones y contratos vigentes que aplican (contexto de este
@@ -76,6 +94,10 @@ rules:
       datos; los ErrorCode que puede emitir (reutilizando los existentes y creando solo los que falten, con su
       estado); y los cambios en el frontend. Si una consulta tiene parámetros opcionales, el diseño indica cómo se
       evita pasar nulos sin tipo a funciones de texto en PostgreSQL.
+    - >-
+      Una acción sobre un registro se diseña con el modal y el toast compartidos (ver el contexto) y la sección
+      «Cumplimiento» lo lista: qué componente de diálogo usa, cómo se informa el resultado y, si el componente aún no
+      existe, cómo se coordina con add-action-dialogs (#40) y unify-action-feedback (#41).
   tasks:
     - >-
       Las tareas incluyen el trabajo necesario para cumplir cada estándar listado en el proposal y el diseño: la
@@ -113,6 +135,12 @@ rules:
       línea, reglas CSS expandidas, sin minificar ni dejar el archivo en una sola línea. Cada sección de tareas que
       cree o modifique uno de esos archivos lo formatea en el mismo commit (npm run format, en frontend), y la
       sección final de verificación ejecuta npm run format:check sin archivos pendientes.
+    - >-
+      Toda tarea que agregue o modifique una acción sobre una fila o un registro la implementa con el modal y el toast
+      compartidos y lo verifica en el spec del componente: se abre con la acción y el registro, valida el motivo con
+      el error bajo el campo, muestra el error de la operación dentro del modal sin perder el texto, bloquea el cierre
+      mientras se envía y, al tener éxito, se cierra y muestra el toast. Ninguna tarea nueva pide el motivo con un
+      textarea compartido de la página ni con una confirmación inline.
 
 operations:
   apply:
@@ -135,6 +163,11 @@ operations:
         (el hook de .claude/settings.json lo hace tras cada Edit o Write; si no corre, ejecutar npm run format en
         frontend) y revisar que el archivo quedó legible: un elemento por línea, sin minificar. No entregar archivos de
         ese tipo sin formatear.
+      - >-
+        Frontend: al escribir o tocar una acción sobre una fila o un registro, usar el modal y el toast compartidos y no
+        el textarea compartido, la confirmación inline ni un mensaje fijo de la página. Si el componente aún no existe
+        (add-action-dialogs, #40), no ampliar el patrón anterior a pantallas nuevas, dejar constancia en el design del
+        change y avisarlo al terminar; si ya existe, migrar en el mismo change lo que se toque.
   archive:
     guidance:
       - >-
