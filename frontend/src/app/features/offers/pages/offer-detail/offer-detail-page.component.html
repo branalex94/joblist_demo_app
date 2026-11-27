@@ -77,23 +77,59 @@
         }
       }
       <div class="apply-action">
-        @if (isAuthenticated()) {
-          <app-button
-            [disabled]="applying()"
-            (click)="apply(item.id)"
-            >{{ applying() ? 'Enviando…' : 'Postularme' }}</app-button
-          >
-        } @else if (item.type !== 'SERVICE') {
-          <a
-            class="login-link"
-            routerLink="/login"
-            >Inicia sesión para postularte</a
-          >
+        @switch (actionState()) {
+          @case ('loading') {
+            <app-loading-state message="Revisando tu postulación…" />
+          }
+          @case ('can-apply') {
+            <app-button
+              [disabled]="applying()"
+              (click)="apply(item.id)"
+              >{{ applying() ? 'Enviando…' : 'Postularme' }}</app-button
+            >
+          }
+          @case ('guest') {
+            <a
+              class="login-link"
+              routerLink="/login"
+              >Inicia sesión para postularte</a
+            >
+          }
+          @case ('owner') {
+            <p class="action-note">Esta es tu oferta.</p>
+            <a
+              class="action-link"
+              [routerLink]="['/offers', item.id, 'applications']"
+              >Ver postulaciones recibidas</a
+            >
+          }
+          @case ('employer') {
+            <p class="action-note">
+              Con una cuenta de empresa no puedes postularte. Las empresas publican ofertas y buscan
+              trabajadores.
+            </p>
+            <a
+              class="action-link"
+              routerLink="/workers"
+              >Buscar trabajadores</a
+            >
+          }
+          @case ('applied') {
+            <p class="action-note applied">
+              Ya te postulaste · Estado: {{ statusLabel(application()!.status) }}
+            </p>
+            <a
+              class="action-link"
+              routerLink="/my-applications"
+              >Mis postulaciones</a
+            >
+          }
+          @case ('unavailable') {
+            <app-error-state message="No pudimos revisar si ya te postulaste a esta oferta." />
+            <app-button (click)="retryLookup(item.id)">Reintentar</app-button>
+          }
         }
       </div>
-      @if (applicationSuccess()) {
-        <p class="success">{{ applicationSuccess() }}</p>
-      }
       @if (applicationError()) {
         <app-error-state [message]="applicationError()!" />
       }

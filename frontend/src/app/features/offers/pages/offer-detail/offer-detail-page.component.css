@@ -50,11 +50,19 @@ app-card p {
   text-decoration: none;
   font-weight: 700;
 }
-.success {
+.action-note {
+  margin: 0 0 10px;
+}
+.action-note.applied {
   padding: 12px;
   border-radius: var(--radius-sm);
   background: #e7f3ec;
   color: var(--color-success);
+}
+.action-link {
+  color: var(--color-primary-dark);
+  font-weight: 700;
+  text-decoration: none;
 }
 .contact-result {
   display: flex;
