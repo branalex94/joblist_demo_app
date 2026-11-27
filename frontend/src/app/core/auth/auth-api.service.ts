@@ -31,6 +31,9 @@ export interface CompanyVerificationRequest {
   checkDigit: string;
 }
 
+/** Estados de la verificación de empresa; `REVOKED` es una verificación vigente que moderación retiró. */
+export type CompanyVerificationStatus = 'PENDING' | 'VERIFIED' | 'REJECTED' | 'REVOKED';
+
 export interface CompanyVerificationResponse {
   id: number;
   accountId: number;
@@ -38,7 +41,7 @@ export interface CompanyVerificationResponse {
   companyName: string;
   taxId: string;
   checkDigit: string;
-  status: 'PENDING' | 'VERIFIED' | 'REJECTED';
+  status: CompanyVerificationStatus;
   reviewReason: string | null;
   submittedAt: string;
   reviewedAt: string | null;

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpParams } from '@angular/common/http';
 import { ApiHttpService } from '../http/api-http.service';
-import { CompanyVerificationResponse } from '../auth/auth-api.service';
+import { CompanyVerificationResponse, CompanyVerificationStatus } from '../auth/auth-api.service';
 import { OfferStatus, OfferType } from '../offers/offers-api.service';
 import { OfferModerationAction } from './offer-moderation';
 import { ReportCategory, ReportTargetType } from '../moderation/report-labels';
@@ -48,6 +48,9 @@ export class AdminApiService {
   suspendAccount(id:number,reason:string){return this.api.patch<AdminAccount,{suspendedUntil:null;reason:string}>(`/admin/accounts/${id}/suspension`,{suspendedUntil:null,reason});}
   restoreAccount(id:number,reason:string){return this.api.patch<AdminAccount,{reason:string}>(`/admin/accounts/${id}/restore`,{reason});}
   pendingCompanyVerifications(){return this.api.getAllPages<CompanyVerificationResponse>('/admin/company-verifications/pending');}
+  /** Las verificaciones de un estado (todas las páginas), de la más antigua a la más reciente. */
+  companyVerifications(status:CompanyVerificationStatus){return this.api.getAllPages<CompanyVerificationResponse>('/admin/company-verifications',new HttpParams().set('status',status));}
+  revokeCompanyVerification(id:number,reason:string){return this.api.patch<CompanyVerificationResponse,{reason:string}>(`/admin/company-verifications/${id}/revocation`,{reason});}
   reviewCompanyVerification(id:number,approved:boolean,reason?:string){
     const body:{approved:boolean;reason?:string}=reason?{approved,reason}:{approved};
     return this.api.patch<CompanyVerificationResponse,{approved:boolean;reason?:string}>(`/admin/company-verifications/${id}`,body);

@@ -177,4 +177,211 @@ describe('AdminCompanyVerificationsPageComponent', () => {
     expect(fixture.componentInstance.message()).toBe('No fue posible cargar las solicitudes pendientes.');
     expect(fixture.componentInstance.loading()).toBeFalse();
   });
+
+  // ---- empresas verificadas y revocación ----------------------------------------------------------------
+
+  const verified = (id: number): CompanyVerificationResponse => ({
+    ...request(id), status: 'VERIFIED', reviewedAt: '2026-10-21T12:00:00Z', reviewedBy: '9',
+  });
+
+  function openVerified(items: CompanyVerificationResponse[]) {
+    const fixture = open([]);
+    fixture.componentInstance.setFilter('VERIFIED');
+    const call = controller.expectOne((r) => r.url === BASE);
+    expect(call.request.params.get('status')).toBe('VERIFIED');
+    call.flush(apiPage(items));
+    fixture.detectChanges();
+    return fixture;
+  }
+  const textOf = (fixture: { nativeElement: unknown }) => (fixture.nativeElement as HTMLElement).textContent ?? '';
+  const buttonWith = (fixture: { nativeElement: unknown }, label: string) =>
+    Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'))
+      .find((item) => item.textContent?.includes(label));
+
+  it('offers the pending and verified filters and starts on the pending ones', () => {
+    const fixture = open([request(1)]);
+
+    expect(fixture.componentInstance.filter()).toBe('PENDING');
+    expect(buttonWith(fixture, 'Pendientes')?.getAttribute('aria-pressed')).toBe('true');
+    expect(buttonWith(fixture, 'Verificadas')?.getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('lists the verified companies without the approve and reject actions', () => {
+    const fixture = openVerified([verified(1), verified(2)]);
+
+    expect(fixture.componentInstance.requests().map((item) => item.id)).toEqual([1, 2]);
+    expect(textOf(fixture)).toContain('Empresa 1');
+    expect(textOf(fixture)).toContain('Verificada el');
+    expect(textOf(fixture)).not.toContain('+57');
+    expect(buttonWith(fixture, 'Aprobar')).toBeUndefined();
+    expect(buttonWith(fixture, 'Rechazar')).toBeUndefined();
+    expect(buttonWith(fixture, 'Revocar verificación')).toBeDefined();
+    expect(buttonWith(fixture, 'Verificadas')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('shows its own empty state when no company is verified', () => {
+    const fixture = openVerified([]);
+
+    expect(textOf(fixture)).toContain('No hay empresas verificadas.');
+  });
+
+  it('shows an error when the verified companies cannot be loaded', () => {
+    const fixture = open([]);
+    fixture.componentInstance.setFilter('VERIFIED');
+    controller.expectOne((r) => r.url === BASE).flush(null, { status: 500, statusText: 'Error' });
+
+    expect(fixture.componentInstance.message()).toBe('No fue posible cargar las empresas verificadas.');
+    expect(fixture.componentInstance.loading()).toBeFalse();
+  });
+
+  it('goes back to the pending requests and clears what was typed', () => {
+    const fixture = openVerified([verified(1)]);
+    fixture.componentInstance.setReason(1, 'texto');
+
+    fixture.componentInstance.setFilter('PENDING');
+    controller.expectOne((r) => r.url === `${BASE}/pending`).flush(apiPage([request(2)]));
+
+    expect(fixture.componentInstance.requests().map((item) => item.id)).toEqual([2]);
+    expect(fixture.componentInstance.reasonOf(1)).toBe('');
+  });
+
+  it('does not change the filter while loading', () => {
+    const fixture = open([]);
+    fixture.componentInstance.setFilter('VERIFIED');
+    const pendingLoad = controller.expectOne((r) => r.url === BASE);
+
+    fixture.componentInstance.setFilter('PENDING');
+
+    controller.expectNone((r) => r.url === `${BASE}/pending`);
+    expect(fixture.componentInstance.filter()).toBe('VERIFIED');
+    pendingLoad.flush(apiPage([]));
+  });
+
+  it('asks for the reason, marks the field, focuses it and sends nothing when revoking without one', () => {
+    const fixture = openVerified([verified(1)]);
+    const page = fixture.componentInstance;
+
+    for (const typed of ['', '   ']) {
+      page.setReason(1, typed);
+      page.askToRevoke(verified(1));
+      fixture.detectChanges();
+
+      expect(page.reasonMissingId()).toBe(1);
+      expect(page.confirmingId()).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.field-error')?.textContent)
+        .toContain('Escribe el motivo de la revocación.');
+      expect((fixture.nativeElement as HTMLElement).querySelector('textarea')?.getAttribute('aria-invalid')).toBe('true');
+    }
+    controller.expectNone(`${BASE}/1/revocation`);
+  });
+
+  it('asks for confirmation explaining the effect before sending anything', () => {
+    const fixture = openVerified([verified(1)]);
+    const page = fixture.componentInstance;
+    page.setReason(1, 'NIT falso');
+
+    page.askToRevoke(verified(1));
+    fixture.detectChanges();
+
+    expect(page.confirmingId()).toBe(1);
+    expect(textOf(fixture)).toContain('perderá el rol de empresa');
+    expect(textOf(fixture)).toContain('ofertas de empleo activas quedarán');
+    expect(buttonWith(fixture, 'Confirmar revocación')).toBeDefined();
+    controller.expectNone(`${BASE}/1/revocation`);
+  });
+
+  it('cancels the confirmation without sending anything', () => {
+    const fixture = openVerified([verified(1)]);
+    const page = fixture.componentInstance;
+    page.setReason(1, 'NIT falso');
+    page.askToRevoke(verified(1));
+
+    page.cancelRevoke();
+
+    expect(page.confirmingId()).toBeNull();
+    controller.expectNone(`${BASE}/1/revocation`);
+  });
+
+  it('revokes with the trimmed reason and removes the company from the list', () => {
+    const fixture = openVerified([verified(1), verified(2)]);
+    const page = fixture.componentInstance;
+    page.setReason(1, '  NIT falso  ');
+    page.askToRevoke(verified(1));
+
+    page.confirmRevoke(verified(1));
+    const call = controller.expectOne(`${BASE}/1/revocation`);
+    expect(call.request.method).toBe('PATCH');
+    expect(call.request.body).toEqual({ reason: 'NIT falso' });
+    expect(page.revokingId()).toBe(1);
+    call.flush(apiOk({ ...verified(1), status: 'REVOKED', reviewReason: 'NIT falso' }));
+
+    expect(page.requests().map((item) => item.id)).toEqual([2]);
+    expect(page.message()).toBe('Verificación revocada.');
+    expect(page.revokingId()).toBeNull();
+    expect(page.confirmingId()).toBeNull();
+  });
+
+  it('does not send a second revocation while one is in progress', () => {
+    const page = openVerified([verified(1), verified(2)]).componentInstance;
+    page.setReason(1, 'NIT falso');
+    page.setReason(2, 'NIT falso');
+    page.confirmRevoke(verified(1));
+
+    page.confirmRevoke(verified(2));
+    page.askToRevoke(verified(2));
+
+    const first = controller.expectOne(`${BASE}/1/revocation`);
+    controller.expectNone(`${BASE}/2/revocation`);
+    first.flush(apiOk({ ...verified(1), status: 'REVOKED' }));
+  });
+
+  for (const [status, code] of [[409, 'VERIFICATION_NOT_REVOCABLE'], [404, 'VERIFICATION_REQUEST_NOT_FOUND']] as const) {
+    it(`explains and removes a company that the server answers with ${code}`, () => {
+      const page = openVerified([verified(1), verified(2)]).componentInstance;
+      page.setReason(1, 'NIT falso');
+
+      page.confirmRevoke(verified(1));
+      controller.expectOne(`${BASE}/1/revocation`).flush(failure(code), { status, statusText: 'Error' });
+
+      expect(page.requests().map((item) => item.id)).toEqual([2]);
+      expect(page.message()).toBe('La verificación ya no estaba vigente.');
+      expect(page.revokingId()).toBeNull();
+    });
+  }
+
+  it('keeps the list, shows the error next to the action and lets the user retry after another error', () => {
+    const fixture = openVerified([verified(1)]);
+    const page = fixture.componentInstance;
+    page.setReason(1, 'NIT falso');
+    page.askToRevoke(verified(1));
+
+    page.confirmRevoke(verified(1));
+    controller.expectOne(`${BASE}/1/revocation`).flush(failure('INTERNAL_ERROR'), { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+
+    expect(page.requests().length).toBe(1);
+    expect(page.revokingId()).toBeNull();
+    expect(page.revokeError()?.id).toBe(1);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.decision .field-error')).not.toBeNull();
+    expect(buttonWith(fixture, 'Revocar verificación')?.disabled).toBeFalse();
+
+    page.askToRevoke(verified(1));
+    page.confirmRevoke(verified(1));
+    controller.expectOne(`${BASE}/1/revocation`).flush(apiOk({ ...verified(1), status: 'REVOKED' }));
+    expect(page.requests().length).toBe(0);
+  });
+
+  it('turns the actions off while a revocation is in progress', () => {
+    const fixture = openVerified([verified(1)]);
+    const page = fixture.componentInstance;
+    page.setReason(1, 'NIT falso');
+    page.askToRevoke(verified(1));
+    page.confirmRevoke(verified(1));
+    fixture.detectChanges();
+
+    expect(buttonWith(fixture, 'Revocando')?.disabled).toBeTrue();
+    expect(buttonWith(fixture, 'Cancelar')?.disabled).toBeTrue();
+    expect((fixture.nativeElement as HTMLElement).querySelector('textarea')?.disabled).toBeTrue();
+    controller.expectOne(`${BASE}/1/revocation`).flush(apiOk({ ...verified(1), status: 'REVOKED' }));
+  });
 });

@@ -118,3 +118,37 @@ textarea.invalid {
     width: 100%;
   }
 }
+.filters {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.filter {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.filter.active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: white;
+}
+.confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #efd1cf;
+  border-radius: 10px;
+  background: var(--color-error-light);
+}
+.confirm p {
+  margin: 0;
+  color: #842f2f;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+.secondary {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}

@@ -137,6 +137,32 @@ describe('AdminApiService', () => {
     expect(result).toEqual([VERIFICATION]);
   });
 
+  it('lists every company verification of a status through the paginated endpoint', () => {
+    let result: CompanyVerificationResponse[] | undefined;
+    service.companyVerifications('VERIFIED').subscribe((value) => result = value);
+
+    const request = controller.expectOne((r) => r.url === 'http://localhost:8080/api/admin/company-verifications');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.params.get('status')).toBe('VERIFIED');
+    expect(request.request.params.get('size')).toBe('100');
+    request.flush(apiPage([{ ...VERIFICATION, status: 'VERIFIED' }]));
+
+    expect(result).toEqual([{ ...VERIFICATION, status: 'VERIFIED' }]);
+  });
+
+  it('revokes a company verification with its reason and returns the revoked request', () => {
+    let result: CompanyVerificationResponse | undefined;
+    service.revokeCompanyVerification(8, 'El NIT resultó falso').subscribe((value) => result = value);
+
+    const request = controller.expectOne('http://localhost:8080/api/admin/company-verifications/8/revocation');
+    expect(request.request.method).toBe('PATCH');
+    expect(request.request.body).toEqual({ reason: 'El NIT resultó falso' });
+    request.flush(apiOk({ ...VERIFICATION, status: 'REVOKED', reviewReason: 'El NIT resultó falso' }));
+
+    expect(result?.status).toBe('REVOKED');
+    expect(result?.reviewReason).toBe('El NIT resultó falso');
+  });
+
   it('reviews a company verification with a reason and returns the updated request', () => {
     let result: CompanyVerificationResponse | undefined;
     service.reviewCompanyVerification(8, false, 'Adjunta datos legibles').subscribe((value) => result = value);

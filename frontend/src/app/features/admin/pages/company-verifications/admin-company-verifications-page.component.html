@@ -16,6 +16,32 @@
   </header>
 
   <h1>Verificación de empresas</h1>
+  <div
+    class="filters"
+    role="group"
+    aria-label="Estado de la verificación"
+  >
+    <button
+      type="button"
+      class="filter"
+      [class.active]="filter() === 'PENDING'"
+      [attr.aria-pressed]="filter() === 'PENDING'"
+      [disabled]="loading()"
+      (click)="setFilter('PENDING')"
+    >
+      Pendientes
+    </button>
+    <button
+      type="button"
+      class="filter"
+      [class.active]="filter() === 'VERIFIED'"
+      [attr.aria-pressed]="filter() === 'VERIFIED'"
+      [disabled]="loading()"
+      (click)="setFilter('VERIFIED')"
+    >
+      Verificadas
+    </button>
+  </div>
   @if (message()) {
     <p
       class="message"
@@ -25,21 +51,35 @@
     </p>
   }
   @if (loading()) {
-    <app-loading-state message="Cargando solicitudes pendientes…" />
+    <app-loading-state
+      [message]="
+        filter() === 'PENDING'
+          ? 'Cargando solicitudes pendientes…'
+          : 'Cargando empresas verificadas…'
+      "
+    />
   }
 
-  <section [attr.aria-busy]="loading() || reviewingId() !== null">
+  <section [attr.aria-busy]="loading() || reviewingId() !== null || revokingId() !== null">
     @for (request of requests(); track request.id) {
       <article>
         <div class="info">
-          <small>Solicitada el {{ request.submittedAt | date: 'medium' }}</small>
+          @if (filter() === 'PENDING') {
+            <small>Solicitada el {{ request.submittedAt | date: 'medium' }}</small>
+          } @else if (request.reviewedAt) {
+            <small>Verificada el {{ request.reviewedAt | date: 'medium' }}</small>
+          }
           <h2>{{ request.companyName }}</h2>
           <p>NIT o RUT {{ formatTaxId(request.taxId, request.checkDigit) }}</p>
           <p>Solicitante: {{ request.requesterName }}</p>
         </div>
         <div class="decision">
-          <label
-            >Motivo <span class="hint">(opcional al aprobar, obligatorio al rechazar)</span>
+          <label>
+            @if (filter() === 'PENDING') {
+              Motivo <span class="hint">(opcional al aprobar, obligatorio al rechazar)</span>
+            } @else {
+              Motivo de la revocación <span class="hint">(obligatorio)</span>
+            }
             <textarea
               rows="2"
               [id]="'reason-' + request.id"
@@ -50,37 +90,93 @@
               "
               [value]="reasonOf(request.id)"
               (input)="setReason(request.id, $any($event.target).value)"
-              [disabled]="loading() || reviewingId() !== null"
+              [disabled]="loading() || reviewingId() !== null || revokingId() !== null"
             ></textarea>
             @if (reasonMissingId() === request.id) {
               <span
                 class="field-error"
                 role="alert"
                 [id]="'reason-error-' + request.id"
-                >Escribe el motivo del rechazo.</span
+                >{{
+                  filter() === 'PENDING'
+                    ? 'Escribe el motivo del rechazo.'
+                    : 'Escribe el motivo de la revocación.'
+                }}</span
               >
             }
           </label>
-          <div class="actions">
-            <button
-              [disabled]="loading() || reviewingId() !== null"
-              (click)="review(request, true)"
+          @if (filter() === 'PENDING') {
+            <div class="actions">
+              <button
+                [disabled]="loading() || reviewingId() !== null"
+                (click)="review(request, true)"
+              >
+                {{ reviewingId() === request.id ? 'Guardando…' : 'Aprobar' }}
+              </button>
+              <button
+                class="danger"
+                [disabled]="loading() || reviewingId() !== null"
+                (click)="review(request, false)"
+              >
+                {{ reviewingId() === request.id ? 'Guardando…' : 'Rechazar' }}
+              </button>
+            </div>
+          } @else if (confirmingId() === request.id) {
+            <div
+              class="confirm"
+              role="group"
+              aria-label="Confirmar la revocación"
             >
-              {{ reviewingId() === request.id ? 'Guardando…' : 'Aprobar' }}
-            </button>
-            <button
-              class="danger"
-              [disabled]="loading() || reviewingId() !== null"
-              (click)="review(request, false)"
+              <p>
+                La empresa perderá el rol de empresa y sus ofertas de empleo activas quedarán
+                inactivas. Podrá volver a solicitar la verificación.
+              </p>
+              <div class="actions">
+                <button
+                  class="danger"
+                  [disabled]="revokingId() !== null"
+                  (click)="confirmRevoke(request)"
+                >
+                  {{ revokingId() === request.id ? 'Revocando…' : 'Confirmar revocación' }}
+                </button>
+                <button
+                  class="secondary"
+                  [disabled]="revokingId() !== null"
+                  (click)="cancelRevoke()"
+                >
+                  Cancelar
+                </button>
+              </div>
+            </div>
+          } @else {
+            <div class="actions">
+              <button
+                class="danger"
+                [disabled]="loading() || revokingId() !== null"
+                (click)="askToRevoke(request)"
+              >
+                Revocar verificación
+              </button>
+            </div>
+          }
+          @if (revokeError()?.id === request.id) {
+            <span
+              class="field-error"
+              role="alert"
+              >{{ revokeError()?.text }}</span
             >
-              {{ reviewingId() === request.id ? 'Guardando…' : 'Rechazar' }}
-            </button>
-          </div>
+          }
         </div>
       </article>
     } @empty {
       @if (!loading()) {
-        <p>No hay solicitudes de verificación pendientes.</p>
+        <p>
+          {{
+            filter() === 'PENDING'
+              ? 'No hay solicitudes de verificación pendientes.'
+              : 'No hay empresas verificadas.'
+          }}
+        </p>
       }
     }
   </section>
