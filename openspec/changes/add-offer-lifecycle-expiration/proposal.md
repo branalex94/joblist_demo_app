@@ -15,6 +15,7 @@ Hoy `INACTIVE` existe en `OfferStatus` pero ningún flujo lleva una oferta a ese
 - Un ban permanente es una suspensión sin fecha de fin; una suspensión con fecha es temporal.
 - Solo se tocan las ofertas `ACTIVE`: una oferta `HIDDEN` de un autor que se suspende conserva `HIDDEN` al restaurar.
 - Una cuenta desactivada que se reactiva restaura sus ofertas igual que tras una suspensión, dentro del plazo.
+- **Causa nueva de inactivación (de `add-company-verification-revocation`, archivado):** revocar la verificación de una empresa ya deja sus ofertas `JOB` activas en `INACTIVE`, con el motivo en `reviewReason` y sin registrar causa ni fecha. Este change debe incluir esas ofertas: la causa registrada distingue «autor suspendido o inactivo» de «verificación revocada». Al volver el autor a `ACTIVE` solo se restauran las de la primera causa. Las de la segunda se recuperan al reverificarse la empresa (que las guarda y pasan a `PENDING_REVIEW`, o se restauran solas si este change lo define) y se cierran pasado el plazo.
 
 ## What Changes
 

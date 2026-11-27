@@ -10,6 +10,7 @@ RF-028 exige registrar las acciones de moderación (ej. "Admin X - rechazó ofer
 - Filtrar por tipo de objetivo, actor y rango de fechas.
 - Paginar el endpoint `/api/admin/actions`.
 - Mostrar nombres legibles (actor y objetivo) en lugar de solo IDs.
+- Rotular en español las acciones que el historial ya registra y la pantalla no conoce: `COMPANY_VERIFICATION_REVOKED` (sobre la cuenta, de `add-company-verification-revocation`) e `INACTIVATED` (sobre cada oferta inactivada por esa revocación), junto con `CONTACT_OPENED` y las que se agreguen antes.
 
 ## Capabilities
 
