@@ -1,0 +1,49 @@
+<div class="toasts">
+  <div
+    class="region"
+    role="status"
+    aria-live="polite"
+  >
+    @for (toast of successes(); track toast.id) {
+      <div
+        class="toast"
+        data-kind="success"
+        (mouseenter)="hold(toast.id)"
+        (mouseleave)="release(toast.id)"
+        (focusin)="hold(toast.id)"
+        (focusout)="release(toast.id)"
+      >
+        <p>{{ toast.text }}</p>
+        <button
+          type="button"
+          class="close"
+          aria-label="Cerrar aviso"
+          (click)="dismiss(toast.id)"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+    }
+  </div>
+  <div
+    class="region"
+    role="alert"
+  >
+    @for (toast of errors(); track toast.id) {
+      <div
+        class="toast"
+        data-kind="error"
+      >
+        <p>{{ toast.text }}</p>
+        <button
+          type="button"
+          class="close"
+          aria-label="Cerrar aviso"
+          (click)="dismiss(toast.id)"
+        >
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
+    }
+  </div>
+</div>
