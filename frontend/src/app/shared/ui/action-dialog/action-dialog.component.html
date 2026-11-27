@@ -1,0 +1,83 @@
+<dialog
+  #dialog
+  class="action-dialog"
+  [attr.aria-labelledby]="titleId"
+  [attr.aria-describedby]="config.description ? descriptionId : null"
+  (cancel)="onCancelEvent($event)"
+  (close)="onClosed()"
+>
+  <form
+    novalidate
+    (submit)="submit($event)"
+  >
+    <h2 [id]="titleId">{{ config.title }}</h2>
+    @if (config.description) {
+      <p
+        class="description"
+        [id]="descriptionId"
+      >
+        {{ config.description }}
+      </p>
+    }
+    @if (config.body) {
+      <div class="body">
+        <ng-container *ngTemplateOutlet="config.body; context: bodyContext" />
+      </div>
+    }
+    @if (config.reason; as reason) {
+      <label class="field">
+        <span
+          >{{ reason.label }}
+          @if (!reason.required) {
+            <span class="hint">(opcional)</span>
+          }
+        </span>
+        <textarea
+          #reasonField
+          rows="4"
+          [value]="reasonText()"
+          [attr.maxlength]="reason.maxLength"
+          [attr.aria-invalid]="reasonError() ? 'true' : null"
+          [attr.aria-describedby]="reasonError() ? reasonErrorId : null"
+          [disabled]="busy()"
+          (input)="onReasonInput($any($event.target).value)"
+        ></textarea>
+      </label>
+      <p class="counter">Quedan {{ remaining() }} caracteres</p>
+      @if (reasonError()) {
+        <p
+          class="field-error"
+          role="alert"
+          [id]="reasonErrorId"
+        >
+          {{ reasonError() }}
+        </p>
+      }
+    }
+    <div class="footer">
+      @if (operationError()) {
+        <p
+          class="operation-error"
+          role="alert"
+        >
+          {{ operationError() }}
+        </p>
+      }
+      <div class="buttons">
+        <app-button
+          #cancelButton
+          variant="secondary"
+          [disabled]="busy()"
+          (click)="cancel()"
+          >Cancelar</app-button
+        >
+        <app-button
+          type="submit"
+          [variant]="config.tone === 'danger' ? 'danger' : 'primary'"
+          [disabled]="busy() || !canConfirm()"
+          >{{ busy() ? 'Enviando…' : config.confirmLabel }}</app-button
+        >
+      </div>
+    </div>
+  </form>
+</dialog>
