@@ -79,6 +79,11 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] 🟡 ¿Poder volver a postularse tras retirar una postulación? Hoy el servidor rechaza el duplicado en cualquier estado (restricción única) y ninguna pantalla permite retirar; permitirlo sería un cambio de producto y de restricción.
 - [ ] 🟡 Rechazar en el servidor las postulaciones a ofertas `SERVICE`: hoy la API las acepta y solo la interfaz deja de ofrecerlas.
 
+### `add-role-based-navigation`
+- [x] La cabecera ofrece los enlaces según el perfil (persona común, empresa, personal de moderación) con una sola consulta de roles (`AccountRolesService`).
+- [ ] 🟡 Unificar la navegación de las pantallas administrativas: hoy cada una repite su propia cabecera y no usa los perfiles de navegación.
+- [ ] 🟡 Que `ReporterAccountService` reutilice `AccountRolesService` en lugar de consultar `GET /me` por su cuenta (hoy hay una consulta por cada servicio).
+
 ### `show-address-to-verified-users`
 - [ ] ⚪ ¿La referencia general (barrio/sector) de personas es pública o solo para usuarios verificados? Recomendación: pública, porque ya no es un dato sensible.
 - [ ] ⚪ ¿La dirección de la empresa es visible también para visitantes anónimos? Recomendación: sí, es información pública.
