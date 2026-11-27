@@ -15,41 +15,16 @@
   </header>
 
   <h1>Cuentas de usuario</h1>
-  <label
-    >Motivo de suspensión, restauración o advertencia
-    <textarea
-      [value]="reason()"
-      (input)="setReason($any($event.target).value)"
-      rows="2"
-      [attr.aria-invalid]="reasonError() ? 'true' : null"
-      [attr.aria-describedby]="reasonError() ? 'reason-error' : null"
-      [disabled]="loading() || updatingAccountId() !== null"
-    ></textarea>
-  </label>
-  @if (reasonError()) {
-    <p
-      id="reason-error"
-      class="field-error"
-      role="alert"
-    >
-      {{ reasonError() }}
-    </p>
-  }
-  @if (message()) {
-    <p
-      class="message"
-      role="status"
-    >
-      {{ message() }}
-    </p>
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" />
   }
   @if (loading()) {
     <app-loading-state message="Cargando cuentas…" />
   }
 
-  <section [attr.aria-busy]="loading() || updatingAccountId() !== null">
+  <section [attr.aria-busy]="loading()">
     @for (account of accounts(); track account.id) {
-      <article>
+      <article [attr.data-account-id]="account.id">
         <div>
           <h2>{{ account.fullName }}</h2>
           <p>{{ account.phone }} · {{ account.roles.join(', ') }}</p>
@@ -65,41 +40,31 @@
         <div class="actions">
           @if (account.status === 'SUSPENDED') {
             <button
-              [disabled]="loading() || updatingAccountId() !== null"
-              (click)="action(account, false)"
+              [disabled]="loading()"
+              (click)="restore(account)"
             >
-              {{ updatingAccountId() === account.id ? 'Actualizando…' : 'Restaurar' }}
+              Restaurar
             </button>
           } @else {
             <button
               class="warn"
-              [disabled]="loading() || updatingAccountId() !== null"
+              [disabled]="loading()"
               (click)="warn(account)"
             >
-              {{ updatingAccountId() === account.id ? 'Actualizando…' : 'Advertir' }}
+              Advertir
             </button>
             <button
               class="danger"
-              [disabled]="loading() || updatingAccountId() !== null"
-              (click)="action(account, true)"
+              [disabled]="loading()"
+              (click)="suspend(account)"
             >
-              {{ updatingAccountId() === account.id ? 'Actualizando…' : 'Suspender' }}
+              Suspender
             </button>
-          }
-          @if (actionError(); as failed) {
-            @if (failed.accountId === account.id) {
-              <p
-                class="action-error"
-                role="alert"
-              >
-                {{ failed.message }}
-              </p>
-            }
           }
         </div>
       </article>
     } @empty {
-      @if (!loading()) {
+      @if (!loading() && !loadError()) {
         <p>No hay cuentas.</p>
       }
     }

@@ -153,6 +153,67 @@
         </app-card>
       </div>
     </section>
+
+    <section class="guide-section">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">04 · Respuesta a una acción</p>
+          <h2>Diálogo y toast</h2>
+        </div>
+        <p>
+          Una acción sobre un registro se pide y se confirma en un diálogo; su resultado se informa
+          con un toast.
+        </p>
+      </div>
+      <app-card>
+        <div class="component-row">
+          <div><strong>Diálogo</strong><small>Cada variante abre el diálogo real</small></div>
+          <div class="button-list">
+            @for (demo of dialogDemos; track demo.id) {
+              <app-button
+                variant="secondary"
+                [attr.title]="demo.note"
+                (click)="openDialog(demo.id)"
+                >{{ demo.label }}</app-button
+              >
+            }
+          </div>
+        </div>
+        <div class="component-row">
+          <div><strong>Toast</strong><small>El éxito se cierra solo; el fallo, no</small></div>
+          <div class="button-list">
+            <app-button
+              variant="secondary"
+              (click)="showSuccessToast()"
+              >Toast de éxito</app-button
+            >
+            <app-button
+              variant="secondary"
+              (click)="showErrorToast()"
+              >Toast de error</app-button
+            >
+          </div>
+        </div>
+      </app-card>
+    </section>
+
+    <ng-template
+      #ownFields
+      let-busy="busy"
+    >
+      <form class="sample-form">
+        <label for="demo-action">Acción sobre el objetivo</label>
+        <select
+          id="demo-action"
+          [disabled]="busy()"
+          (change)="demoAction.set($any($event.target).value)"
+        >
+          <option value="">Elige una acción</option>
+          <option value="HIDE">Ocultar la oferta</option>
+          <option value="CLOSE">Cerrar la oferta</option>
+        </select>
+      </form>
+    </ng-template>
   </main>
   <footer>Bolsa de trabajo · Puerto Asís, Putumayo</footer>
 </div>

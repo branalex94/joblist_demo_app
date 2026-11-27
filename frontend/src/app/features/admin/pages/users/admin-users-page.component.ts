@@ -1,35 +1,29 @@
 import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Observable, finalize } from 'rxjs';
+import { finalize } from 'rxjs';
 import { AdminApiService, AdminAccount } from '../../../../core/admin/admin-api.service';
-import { ApiFailure } from '../../../../core/http/api-failure';
+import { ActionDialogService } from '../../../../core/feedback/action-dialog.service';
+import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
 
-/** El error de una acción, con la cuenta sobre la que se intentó para mostrarlo junto a sus botones. */
-interface ActionError {
-  accountId: number;
-  message: string;
-}
+/** El máximo del motivo que acepta el servidor en las acciones de moderación sobre cuentas. */
+const MAX_REASON_LENGTH = 1000;
 
 @Component({
   selector: 'app-admin-users-page',
   standalone: true,
-  imports: [LogoutButtonComponent, RouterLink, LoadingStateComponent],
+  imports: [LogoutButtonComponent, RouterLink, ErrorStateComponent, LoadingStateComponent],
   templateUrl: './admin-users-page.component.html',
   styleUrl: './admin-users-page.component.css',
 })
 export class AdminUsersPageComponent implements OnInit {
   private readonly api = inject(AdminApiService);
+  private readonly dialogs = inject(ActionDialogService);
   readonly accounts = signal<AdminAccount[]>([]);
-  readonly message = signal('');
-  readonly reason = signal('');
-  /** El error del motivo, bajo el campo. */
-  readonly reasonError = signal('');
-  /** El error de la última acción, junto a los botones de la cuenta afectada. */
-  readonly actionError = signal<ActionError | null>(null);
   readonly loading = signal(true);
-  readonly updatingAccountId = signal<number | null>(null);
+  /** El error de carga del listado se queda en la pantalla; el resultado de una acción lo informa un toast. */
+  readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.load();
@@ -37,57 +31,86 @@ export class AdminUsersPageComponent implements OnInit {
 
   load(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     this.api.accounts().pipe(finalize(() => this.loading.set(false))).subscribe({
       next: (items) => this.accounts.set(items),
-      error: () => this.message.set('No fue posible cargar las cuentas.'),
+      error: () => this.loadError.set('No fue posible cargar las cuentas.'),
     });
   }
 
-  setReason(value: string): void {
-    this.reason.set(value);
-    if (value.trim()) this.reasonError.set('');
+  /** Advertir registra la acción y no cambia la cuenta: se suma una advertencia a su conteo sin pedir la lista. */
+  warn(account: AdminAccount): void {
+    this.dialogs
+      .open({
+        title: `Advertir a ${account.fullName}`,
+        description: 'La persona recibirá un aviso con este motivo.',
+        confirmLabel: 'Advertir',
+        reason: {
+          label: 'Motivo de la advertencia',
+          required: true,
+          maxLength: MAX_REASON_LENGTH,
+          missingMessage: 'Escribe el motivo de la advertencia.',
+        },
+        run: ({ reason }) => this.api.warnAccount(account.id, reason),
+        successMessage: () => `Se advirtió a ${account.fullName}.`,
+        returnFocus: () => this.firstButtonOfRow(account.id),
+      })
+      .subscribe(() =>
+        this.accounts.update((items) =>
+          items.map((item) => (item.id === account.id ? { ...item, warningCount: item.warningCount + 1 } : item)),
+        ),
+      );
   }
 
-  /** Suspende o restaura la cuenta; la respuesta trae la cuenta ya actualizada. */
-  action(account: AdminAccount, suspend: boolean): void {
-    this.perform(account, 'Escribe el motivo de la acción.', (reason) =>
-      suspend ? this.api.suspendAccount(account.id, reason) : this.api.restoreAccount(account.id, reason),
-      'Cuenta actualizada.', 'No fue posible actualizar la cuenta.', (updated) =>
-        this.accounts.update((items) => items.map((item) => item.id === updated.id ? updated : item)));
+  suspend(account: AdminAccount): void {
+    this.dialogs
+      .open({
+        title: `Suspender a ${account.fullName}`,
+        description: 'La cuenta perderá el acceso y se cerrarán sus sesiones.',
+        confirmLabel: 'Suspender',
+        tone: 'danger',
+        reason: {
+          label: 'Motivo de la suspensión',
+          required: true,
+          maxLength: MAX_REASON_LENGTH,
+          missingMessage: 'Escribe el motivo de la suspensión.',
+        },
+        run: ({ reason }) => this.api.suspendAccount(account.id, reason),
+        successMessage: () => `Se suspendió a ${account.fullName}.`,
+        returnFocus: () => this.firstButtonOfRow(account.id),
+      })
+      .subscribe((updated) => this.replace(updated));
+  }
+
+  restore(account: AdminAccount): void {
+    this.dialogs
+      .open({
+        title: `Restaurar a ${account.fullName}`,
+        description: 'La cuenta recuperará el acceso.',
+        confirmLabel: 'Restaurar',
+        reason: {
+          label: 'Motivo de la restauración',
+          required: true,
+          maxLength: MAX_REASON_LENGTH,
+          missingMessage: 'Escribe el motivo de la restauración.',
+        },
+        run: ({ reason }) => this.api.restoreAccount(account.id, reason),
+        successMessage: () => `Se restauró a ${account.fullName}.`,
+        returnFocus: () => this.firstButtonOfRow(account.id),
+      })
+      .subscribe((updated) => this.replace(updated));
+  }
+
+  /** La respuesta trae la cuenta ya actualizada: reemplaza a la de la lista sin volver a pedirla. */
+  private replace(updated: AdminAccount): void {
+    this.accounts.update((items) => items.map((item) => (item.id === updated.id ? updated : item)));
   }
 
   /**
-   * Advierte a la cuenta. La respuesta es la acción registrada y no la cuenta: se suma una advertencia a su conteo sin
-   * volver a pedir la lista; el servidor sigue siendo la fuente y el conteo se corrige al recargar.
+   * Suspender o restaurar cambia los botones de la fila, así que el control que abrió el diálogo ya no existe al
+   * cerrarlo: el foco va al primer botón de la fila de esa cuenta.
    */
-  warn(account: AdminAccount): void {
-    this.perform(account, 'Escribe el motivo de la advertencia.', (reason) => this.api.warnAccount(account.id, reason),
-      'Advertencia registrada.', 'No fue posible registrar la advertencia.', () =>
-        this.accounts.update((items) => items.map((item) =>
-          item.id === account.id ? { ...item, warningCount: item.warningCount + 1 } : item)));
-  }
-
-  private perform<T>(account: AdminAccount, missingReason: string, request: (reason: string) => Observable<T>,
-      success: string, failure: string, apply: (result: T) => void): void {
-    const reason = this.reason().trim();
-    if (!reason) {
-      this.reasonError.set(missingReason);
-      return;
-    }
-    if (this.updatingAccountId() !== null) return;
-
-    this.reasonError.set('');
-    this.actionError.set(null);
-    this.message.set('');
-    this.updatingAccountId.set(account.id);
-    request(reason).pipe(finalize(() => this.updatingAccountId.set(null))).subscribe({
-      next: (result) => {
-        apply(result);
-        this.message.set(success);
-        this.reason.set('');
-      },
-      error: (error: unknown) =>
-        this.actionError.set({ accountId: account.id, message: error instanceof ApiFailure ? error.message : failure }),
-    });
+  private firstButtonOfRow(accountId: number): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`article[data-account-id="${accountId}"] button`);
   }
 }

@@ -29,4 +29,29 @@ Antes de implementar cualquier funcionalidad:
     - **Error general** (red, permisos, conflicto o cualquier `code` que no corresponda a un campo): se muestra junto al botón de envío, inmediatamente encima de él.
     - Los mensajes de error usan `role="alert"` y el de éxito del envío se muestra en el mismo lugar que el error general.
 
+14. Las acciones sobre una fila de un listado o sobre un registro concreto (advertir, suspender, restaurar, aprobar, rechazar, ocultar, cerrar, revocar, reportar) se piden y se confirman en un **diálogo modal** y su resultado se informa con un **toast**. No se piden con un `textarea` compartido de la página, ni con una confirmación inline dentro de la tarjeta, ni con un formulario inline. El comportamiento está especificado en el spec `action-feedback` y se usa así:
+
+    ```ts
+    this.dialogs
+      .open({
+        title: `Advertir a ${account.fullName}`,
+        description: 'La persona recibirá un aviso con este motivo.',
+        confirmLabel: 'Advertir',
+        reason: { label: 'Motivo de la advertencia', required: true, maxLength: 1000, missingMessage: 'Escribe el motivo de la advertencia.' },
+        run: ({ reason }) => this.api.warnAccount(account.id, reason),
+        successMessage: () => `Se advirtió a ${account.fullName}.`,
+        returnFocus: () => this.firstButtonOfRow(account.id),
+      })
+      .subscribe((result) => { /* aplica el resultado a la lista */ });
+    ```
+
+    - **El diálogo** (`ActionDialogService.open`) nombra la acción y el registro, explica la consecuencia en una línea, pide el motivo en su propio campo (obligatorio u opcional, con su máximo) y ofrece «Cancelar» y el botón de la acción. Nace sin texto y descarta el motivo al cerrarse. Los campos propios de la acción (una fecha, una categoría) se pasan como un `TemplateRef` que declara la pantalla, para enlazarlos a sus propias señales, y `canConfirm` indica si son válidos. Una confirmación sin motivo es la misma configuración sin `reason`.
+    - **Lo difícil lo resuelve el diálogo, no la pantalla:** apaga «Enviando…» con `finalize()` (punto 12), bloquea Escape y «Cancelar» mientras se envía, conserva lo escrito si la operación falla y solo se cierra al tener éxito. La pantalla no lleva estado de «acción en curso».
+    - **Los errores** siguen el punto 13 y viven dentro del diálogo: el error del campo bajo el campo y el error de la operación junto a los botones, con `role="alert"`.
+    - **El foco:** el diálogo da el foco inicial al campo del motivo (o a «Cancelar» si no hay campo) y al cerrarse lo devuelve al control que lo abrió. Si ese control ya no existe (la acción cambió los botones de la fila o la quitó del listado) pasa a lo que devuelva `returnFocus` y, a falta de él, al `h1` de la pantalla.
+    - **El toast** (`ToastService`) informa el resultado de una operación: el éxito se anuncia con `role="status"` y se cierra solo, el fallo de una acción sin diálogo con `role="alert"` y se queda hasta que la persona lo cierra. Su contenedor está en la raíz de la aplicación, fuera del layout, y sobrevive a una navegación. No roba el foco ni reemplaza los errores de campo.
+    - **Qué se queda en la pantalla:** el error de carga de un listado, los estados de carga, los errores de campo, el contenido persistente (por ejemplo el estado de una solicitud) y los mensajes que explican por qué la persona está allí o que traen instrucciones que debe poder releer.
+    - **Cuándo no se usa un diálogo:** una acción reversible y sin consecuencias (marcar un aviso como leído) es un clic directo, con un toast si hace falta informarla.
+    - Los formularios de página completa (publicar una oferta, mi cuenta, el perfil laboral) siguen el punto 13 hasta que `unify-action-feedback` migre su mensaje de resultado al toast. Hasta entonces, una pantalla nueva no amplía el patrón anterior (`openspec/config.yaml`).
+
 Prioridad: mantener la consistencia y la mantenibilidad del proyecto por encima de minimizar la cantidad de archivos o escribir la menor cantidad de código posible.
