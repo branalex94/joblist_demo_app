@@ -23,7 +23,7 @@ Escalera de sanciones automáticas por disparo (*trigger*):
 - Al vencer una suspensión temporal, restaurar la cuenta (ya existe `restoreExpiredSuspension`) sin bajar el nivel.
 - Registrar cada sanción como `SYSTEM` en el historial y avisar al usuario con el motivo (8H).
 - Permitir apelar cualquier nivel. Si se acepta la apelación, revertir la sanción y bajar un nivel.
-- La advertencia automática reutiliza la acción `WARN` de `add-user-warnings`.
+- La advertencia automática reutiliza la acción `WARN` de `add-user-warnings` (#15, archivado): ya existen la acción `WARN` en el historial, el aviso `USER` / `WARN` y el conteo `warningCount`, calculado desde el historial. Este change **decide si una advertencia manual avanza el nivel de sanción** y de dónde sale el nivel; #15 no lo definió a propósito.
 
 ## Capabilities
 

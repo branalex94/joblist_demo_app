@@ -110,8 +110,11 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] ⚪ `add-moderation-notices-ui` y `add-admin-moderation-history-ui` deben rotular la acción `SENT_TO_REVIEW` (actor `SYSTEM`); `add-automatic-temporary-suspension` cuenta ahora también los `RESOLVED` que salen de la cascada.
 
 ### `add-user-warnings`
-- [ ] ⚪ ¿Una advertencia manual cuenta como un escalón de la escalera? Recomendación: sí.
-- [ ] ⚪ ¿El usuario debe confirmar que leyó la advertencia antes de seguir publicando?
+- [x] ⚪ Una advertencia es solo el evento: acción `WARN`, aviso, historial y conteo; las advertencias salen del historial, sin columna ni migración.
+- [x] ⚪ ¿El usuario debe confirmar que leyó la advertencia? Decidido que no: no se bloquea nada; el aviso ya guarda `readAt`.
+- [ ] 🟡 ¿Una advertencia manual cuenta como un escalón de la escalera? Es de `add-automatic-temporary-suspension` (#17), que define el nivel de sanción. Recomendación: sí.
+- [ ] ⚪ Advertir también al resolver un reporte de usuario (una acción `WARN` junto a `SUSPEND` en el panel de reportes). Hoy solo se advierte desde «Cuentas».
+- [ ] ⚪ Un índice del historial por tipo y objetivo para contar advertencias sin recorrerlo; lo trae `add-admin-moderation-history-ui` (#18) cuando filtre por tipo de objetivo.
 
 ### `add-admin-metrics`
 - [ ] ⚪ Lista definitiva de métricas (propuesta en el proposal).

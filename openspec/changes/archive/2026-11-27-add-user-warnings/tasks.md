@@ -23,7 +23,7 @@
 
 - [x] 4.1 En `scripts/e2e-api.ps1` agregar la advertencia: un moderador advierte a una cuenta (201, `WARN`), la cuenta sigue activa y puede iniciar sesión, `GET /admin/accounts` informa `warningCount` 1, el historial registra la acción, la persona recibe el aviso, una segunda advertencia sube el conteo a 2, un motivo vacío da `400 VALIDATION_FAILED`, un moderador no advierte a un administrador (`403 ADMIN_WARNING_FORBIDDEN`) y suspender y restaurar devuelven `warningCount`; verificar ejecutando el script contra Compose reconstruido
 - [x] 4.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
-- [ ] 4.3 Recorrer en el navegador con las cuentas de `docs/dev-test-users.md`: un moderador abre «Cuentas», escribe un motivo, advierte a una cuenta y ve «Advertencias: 1»; sin motivo ve el error bajo el campo; la cuenta advertida ve en «Mis avisos» «Recibiste una advertencia de moderación» con el motivo; una cuenta suspendida solo ofrece «Restaurar»; y un moderador que intenta advertir a un administrador ve el error junto a las acciones (verificación manual)
+- [x] 4.3 Recorrer en el navegador con las cuentas de `docs/dev-test-users.md`: un moderador abre «Cuentas», escribe un motivo, advierte a una cuenta y ve «Advertencias: 1»; sin motivo ve el error bajo el campo; la cuenta advertida ve en «Mis avisos» «Recibiste una advertencia de moderación» con el motivo; una cuenta suspendida solo ofrece «Restaurar»; y un moderador que intenta advertir a un administrador ve el error junto a las acciones (verificación manual)
 
 ## Workflow follow-up
 
