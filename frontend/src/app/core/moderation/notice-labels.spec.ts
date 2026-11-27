@@ -4,7 +4,7 @@ import { GENERIC_NOTICE_LABEL, isOfferNotice, noticeLabel } from './notice-label
 const EMITTED: ReadonlyArray<readonly [string, string]> = [
   ['OFFER', 'APPROVE'], ['OFFER', 'REJECT'], ['OFFER', 'HIDE'], ['OFFER', 'RESTORE'], ['OFFER', 'CLOSE'],
   ['OFFER', 'SENT_TO_REVIEW'],
-  ['USER', 'SUSPENDED'], ['USER', 'SUSPENDED_PERMANENT'], ['USER', 'RESTORED'],
+  ['USER', 'SUSPENDED'], ['USER', 'SUSPENDED_PERMANENT'], ['USER', 'RESTORED'], ['USER', 'COMPANY_VERIFICATION_REVOKED'],
   ['REPORT', 'RESOLVE'], ['REPORT', 'DISMISS'],
 ];
 
@@ -21,6 +21,7 @@ describe('notice labels', () => {
     expect(noticeLabel('OFFER', 'HIDE')).toBe('Tu oferta fue ocultada');
     expect(noticeLabel('OFFER', 'SENT_TO_REVIEW')).toBe('Tu oferta pasó a revisión');
     expect(noticeLabel('USER', 'SUSPENDED')).toBe('Tu cuenta fue suspendida');
+    expect(noticeLabel('USER', 'COMPANY_VERIFICATION_REVOKED')).toBe('Se revocó la verificación de tu empresa');
     expect(noticeLabel('REPORT', 'RESOLVE')).toBe('Tu reporte fue atendido');
     expect(noticeLabel('REPORT', 'DISMISS')).toBe('Tu reporte fue descartado');
   });

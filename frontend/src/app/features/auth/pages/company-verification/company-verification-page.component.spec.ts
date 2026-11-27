@@ -39,6 +39,72 @@ describe('CompanyVerificationPageComponent', () => {
     expect(page.form.getRawValue()).toEqual({ companyName: 'Comercial del Valle', taxId: '900123456', checkDigit: '7' });
   });
 
+  function openWith(verification: object) {
+    const fixture = TestBed.createComponent(CompanyVerificationPageComponent);
+    fixture.detectChanges();
+    controller.expectOne('http://localhost:8080/api/me').flush(apiOk({
+      id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],
+    }));
+    controller.expectOne('http://localhost:8080/api/me/company-verification').flush(apiOk(verification));
+    fixture.detectChanges();
+    return fixture;
+  }
+  const REVOKED = {
+    id: 8, accountId: 42, requesterName: 'Ana Torres', companyName: 'Comercial del Valle', taxId: '900123456',
+    checkDigit: '7', status: 'REVOKED', reviewReason: 'El NIT resultó falso', submittedAt: '2026-10-20T12:00:00Z',
+    reviewedAt: '2026-10-22T13:00:00Z', reviewedBy: '1',
+  };
+
+  it('shows a revoked verification with its reason and lets the person ask again with the form', () => {
+    const fixture = openWith(REVOKED);
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    expect(text).toContain('Verificación revocada');
+    expect(text).toContain('Motivo de la revocación');
+    expect(text).toContain('El NIT resultó falso');
+    expect(text).toContain('ofertas que tenías activas quedaron inactivas');
+    expect((fixture.nativeElement as HTMLElement).querySelector('form')).not.toBeNull();
+    expect(fixture.componentInstance.form.getRawValue())
+      .toEqual({ companyName: 'Comercial del Valle', taxId: '900123456', checkDigit: '7' });
+  });
+
+  it('sends the new request after a revocation and shows it as in review', () => {
+    const fixture = openWith(REVOKED);
+    const page = fixture.componentInstance;
+    page.form.setValue({ companyName: 'Comercial del Valle SAS', taxId: '900654321', checkDigit: '3' });
+
+    page.submit();
+    expect(page.submitting()).toBeTrue();
+    const call = controller.expectOne('http://localhost:8080/api/me/company-verification');
+    expect(call.request.method).toBe('POST');
+    call.flush(apiOk({ ...REVOKED, companyName: 'Comercial del Valle SAS', taxId: '900654321', checkDigit: '3',
+      status: 'PENDING', reviewReason: null, reviewedAt: null, reviewedBy: null }));
+    fixture.detectChanges();
+
+    expect(page.submitting()).toBeFalse();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('En revisión');
+    expect((fixture.nativeElement as HTMLElement).querySelector('form')).toBeNull();
+  });
+
+  it('turns the submitting indicator off after a failed request so the person can try again', () => {
+    const fixture = openWith(REVOKED);
+    const page = fixture.componentInstance;
+
+    page.submit();
+    controller.expectOne('http://localhost:8080/api/me/company-verification')
+      .flush(apiError('INTERNAL_ERROR', 'Falló el envío.'), { status: 500, statusText: 'Error' });
+
+    expect(page.submitting()).toBeFalse();
+    expect(page.errorMessage()).toBe('Falló el envío.');
+  });
+
+  it('does not show the form for a current verification', () => {
+    const fixture = openWith({ ...REVOKED, status: 'VERIFIED', reviewReason: null });
+
+    expect((fixture.nativeElement as HTMLElement).querySelector('form')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Motivo de la revocación');
+  });
+
   function openEmptyForm() {
     const fixture = TestBed.createComponent(CompanyVerificationPageComponent);
     fixture.detectChanges();

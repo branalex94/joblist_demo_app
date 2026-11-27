@@ -1,3 +1,4 @@
+import { finalize } from 'rxjs';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AccountApiService } from '../../../../core/auth/account-api.service';
@@ -50,7 +51,7 @@ export class CompanyVerificationPageComponent implements OnInit {
         this.verificationApi.getOwn().subscribe({
           next: (verification) => {
             this.verification.set(verification);
-            if (verification.status === 'REJECTED') {
+            if (verification.status === 'REJECTED' || verification.status === 'REVOKED') {
               this.form.setValue({ companyName: verification.companyName, taxId: verification.taxId, checkDigit: verification.checkDigit });
             }
           },
@@ -70,23 +71,22 @@ export class CompanyVerificationPageComponent implements OnInit {
     this.successMessage.set(null);
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.submitting.set(true);
-    this.verificationApi.requestVerification(this.form.getRawValue()).subscribe({
+    this.verificationApi.requestVerification(this.form.getRawValue()).pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: (verification) => {
         this.verification.set(verification);
         this.successMessage.set('La solicitud quedó pendiente de revisión.');
       },
       error: (error: unknown) => this.showError(error, 'No fue posible enviar la solicitud.'),
-      complete: () => this.submitting.set(false),
     });
   }
 
   labelFor(status: CompanyVerificationResponse['status']): string {
-    return { PENDING: 'En revisión', VERIFIED: 'Verificada', REJECTED: 'Requiere ajustes' }[status];
+    return { PENDING: 'En revisión', VERIFIED: 'Verificada', REJECTED: 'Requiere ajustes', REVOKED: 'Verificación revocada' }[status];
   }
 
   variantFor(status: CompanyVerificationResponse['status']): BadgeVariant {
     const variants: Record<CompanyVerificationResponse['status'], BadgeVariant> = {
-      PENDING: 'warning', VERIFIED: 'success', REJECTED: 'danger',
+      PENDING: 'warning', VERIFIED: 'success', REJECTED: 'danger', REVOKED: 'danger',
     };
     return variants[status];
   }

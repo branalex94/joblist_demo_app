@@ -25,13 +25,22 @@
         <p class="detail">NIT o RUT: {{ formatTaxId(current.taxId, current.checkDigit) }}</p>
         @if (current.reviewReason) {
           <div class="review-note">
-            <strong>Respuesta de revisión</strong>
+            <strong>{{
+              current.status === 'REVOKED' ? 'Motivo de la revocación' : 'Respuesta de revisión'
+            }}</strong>
             <p>{{ current.reviewReason }}</p>
           </div>
         }
         @if (current.status === 'PENDING') {
           <p class="muted">
             Tu solicitud está en la cola de revisión. Te avisaremos cuando haya una decisión.
+          </p>
+        }
+        @if (current.status === 'REVOKED') {
+          <p class="muted">
+            Moderación revocó la verificación de tu empresa. Mientras no vuelvas a ser verificada no
+            puedes publicar ofertas de empleo, y las ofertas que tenías activas quedaron inactivas.
+            Puedes volver a solicitar la verificación con el formulario de abajo.
           </p>
         }
         @if (current.status === 'VERIFIED') {
@@ -48,7 +57,10 @@
       }
 
       @if (
-        currentAccount.phoneVerified && (!verification() || verification()?.status === 'REJECTED')
+        currentAccount.phoneVerified &&
+        (!verification() ||
+          verification()?.status === 'REJECTED' ||
+          verification()?.status === 'REVOKED')
       ) {
         @if (successMessage()) {
           <p class="success-message">{{ successMessage() }}</p>
