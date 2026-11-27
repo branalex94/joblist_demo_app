@@ -19,7 +19,7 @@
 ## 4. Verificación final
 
 - [x] 4.1 Ejecutar la suite del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas; el backend no cambia, pero ejecutar `scripts/e2e-api.ps1` contra Compose para confirmar que `GET /me` y los flujos siguen igual
-- [ ] 4.2 Recorrer en el navegador con las cuentas de `docs/dev-test-users.md`: una persona común ve la cabecera completa, una empresa no ve «Mis postulaciones» ni «Mi perfil laboral», un moderador y un administrador ven solo «Oportunidades», «Moderación», «Avisos», «Mi cuenta» y «Cerrar sesión», y al cerrar sesión e iniciar con otra cuenta cambia la cabecera sin recargar (verificación manual)
+- [x] 4.2 Recorrer en el navegador con las cuentas de `docs/dev-test-users.md`: una persona común ve la cabecera completa, una empresa no ve «Mis postulaciones» ni «Mi perfil laboral», un moderador y un administrador ven solo «Oportunidades», «Moderación», «Avisos», «Mi cuenta» y «Cerrar sesión», y al cerrar sesión e iniciar con otra cuenta cambia la cabecera sin recargar (verificación manual)
 
 ## Workflow follow-up
 
