@@ -21,20 +21,20 @@
 
 ## 4. Frontend: pantalla de moderación
 
-- [ ] 4.1 Ampliar `CompanyVerificationResponse.status` con `REVOKED` y `AdminApiService` con `companyVerifications(status)` y `revokeCompanyVerification(id, reason)` (alineando sus specs); verificar con `admin-api.service.spec.ts` (rutas, métodos, cuerpo y parámetros, y la página desenvuelta)
-- [ ] 4.2 En `admin-company-verifications-page` agregar el selector «Pendientes» / «Verificadas», cargar según el estado, y en las verificadas la acción «Revocar verificación» con el campo de motivo obligatorio y el paso de confirmación inline que explica el efecto, con el error de campo bajo el campo («Escribe el motivo de la revocación.») y el general junto al botón, `finalize()` en cada llamada y la acción deshabilitada en curso; manejar `409 VERIFICATION_NOT_REVOCABLE` retirando la empresa; verificar con el spec del componente (cambiar de filtro, lista y vacío «No hay empresas verificadas.», revocar con y sin motivo, la confirmación, el envío con motivo recortado, éxito retira la empresa, `409` la retira con su explicación, un fallo conserva la lista y deja reintentar, el indicador se apaga tras un error)
-- [ ] 4.3 Formatear con Prettier los archivos de la sección y verificar con `npm run format:check`, `ng test` y `ng build`
+- [x] 4.1 Ampliar `CompanyVerificationResponse.status` con `REVOKED` y `AdminApiService` con `companyVerifications(status)` y `revokeCompanyVerification(id, reason)` (alineando sus specs); verificar con `admin-api.service.spec.ts` (rutas, métodos, cuerpo y parámetros, y la página desenvuelta)
+- [x] 4.2 En `admin-company-verifications-page` agregar el selector «Pendientes» / «Verificadas», cargar según el estado, y en las verificadas la acción «Revocar verificación» con el campo de motivo obligatorio y el paso de confirmación inline que explica el efecto, con el error de campo bajo el campo («Escribe el motivo de la revocación.») y el general junto al botón, `finalize()` en cada llamada y la acción deshabilitada en curso; manejar `409 VERIFICATION_NOT_REVOCABLE` retirando la empresa; verificar con el spec del componente (cambiar de filtro, lista y vacío «No hay empresas verificadas.», revocar con y sin motivo, la confirmación, el envío con motivo recortado, éxito retira la empresa, `409` la retira con su explicación, un fallo conserva la lista y deja reintentar, el indicador se apaga tras un error)
+- [x] 4.3 Formatear con Prettier los archivos de la sección y verificar con `npm run format:check`, `ng test` y `ng build`
 
 ## 5. Frontend: pantalla de la empresa y avisos
 
-- [ ] 5.1 En `company-verification-page` rotular `REVOKED` como «Verificación revocada» (variante `danger`), mostrar el motivo y reutilizar el formulario de reenvío de `REJECTED`; verificar con el spec del componente (estado, motivo, formulario disponible y envío que pasa a «En revisión»)
-- [ ] 5.2 Agregar a `core/moderation/notice-labels.ts` el rótulo `USER` / `COMPANY_VERIFICATION_REVOKED` («Se revocó la verificación de tu empresa») y a la lista de combinaciones emitidas de su spec; verificar con `notice-labels.spec.ts`
-- [ ] 5.3 Formatear con Prettier los archivos de la sección y verificar con `npm run format:check`, `ng test` y `ng build`
+- [x] 5.1 En `company-verification-page` rotular `REVOKED` como «Verificación revocada» (variante `danger`), mostrar el motivo y reutilizar el formulario de reenvío de `REJECTED`; verificar con el spec del componente (estado, motivo, formulario disponible y envío que pasa a «En revisión»)
+- [x] 5.2 Agregar a `core/moderation/notice-labels.ts` el rótulo `USER` / `COMPANY_VERIFICATION_REVOKED` («Se revocó la verificación de tu empresa») y a la lista de combinaciones emitidas de su spec; verificar con `notice-labels.spec.ts`
+- [x] 5.3 Formatear con Prettier los archivos de la sección y verificar con `npm run format:check`, `ng test` y `ng build`
 
 ## 6. E2E y verificación final
 
-- [ ] 6.1 En `scripts/e2e-api.ps1` agregar la revocación: la empresa verificada con una oferta `JOB` activa es revocada (200, `REVOKED`), su oferta deja de ser pública, no puede publicar un empleo (`403`), recibe el aviso, la acción queda en el historial, un segundo intento da `409 VERIFICATION_NOT_REVOCABLE`, vuelve a solicitar (201) y moderación la aprueba; verificar ejecutando el script contra Compose reconstruido
-- [ ] 6.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
+- [x] 6.1 En `scripts/e2e-api.ps1` agregar la revocación: la empresa verificada con una oferta `JOB` activa es revocada (200, `REVOKED`), su oferta deja de ser pública, no puede publicar un empleo (`403`), recibe el aviso, la acción queda en el historial, un segundo intento da `409 VERIFICATION_NOT_REVOCABLE`, vuelve a solicitar (201) y moderación la aprueba; verificar ejecutando el script contra Compose reconstruido
+- [x] 6.2 Ejecutar la suite completa del backend (`EnvelopeCoverageTest` incluida) y la del frontend (`ng test`, `ng build` y `npm run format:check`) sin pruebas omitidas, y comprobar que ningún controlador devuelve `Page`, `List`, `void` ni `ResponseEntity` sin `ApiResponse`
 - [ ] 6.3 Recorrer en el navegador con las cuentas de `docs/dev-test-users.md`: un moderador abre «Verificadas», revoca la verificación de la empresa de prueba con motivo y confirma; la empresa ve el aviso, «Verificación revocada» y sus ofertas `JOB` con estado inactivo y el motivo; vuelve a solicitar, moderación aprueba, la empresa guarda una oferta y vuelve a revisión (verificación manual)
 
 ## Workflow follow-up

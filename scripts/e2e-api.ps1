@@ -393,6 +393,59 @@ Assert-Status 'Oferta cerrada deja de ser pública' (Invoke-Api GET "/offers/$of
 Assert-Status 'Cierre de sesión' (Invoke-Api POST '/auth/logout' @{ refreshToken = $worker.refreshToken }) 200
 Assert-Status 'Refresh token revocado ya no sirve' (Invoke-Api POST '/auth/refresh' @{ refreshToken = $worker.refreshToken }) 401
 
+Write-Host "`n== Revocación de la verificación de una empresa" -ForegroundColor Cyan
+# Empresa aparte: la revocación le quita el rol y no debe afectar a la empresa de los demás flujos.
+$revokedPhone = New-VerifiedAccount 'E2E Empresa Revocada' '7'
+$revokedCompany = Connect-Account $revokedPhone
+$revokedRequest = Invoke-Api POST '/me/company-verification' @{ companyName = "Revocada E2E $runId"; taxId = "901$runId"; checkDigit = '3' } $revokedCompany.accessToken
+Assert-Status 'La empresa a revocar solicita la verificación' $revokedRequest 201
+$revokedVerificationId = $revokedRequest.Body.id
+Assert-Status 'Moderación aprueba la empresa a revocar' (Invoke-Api PATCH "/admin/company-verifications/$revokedVerificationId" @{ approved = $true; reason = 'NIT consultado' } $admin.accessToken) 200
+$revokedCompany = (Invoke-Api POST '/auth/refresh' @{ refreshToken = $revokedCompany.refreshToken }).Body
+$revokedOffer = Invoke-Api POST '/offers' $offerBody $revokedCompany.accessToken
+Assert-Status 'La empresa verificada publica un empleo' $revokedOffer 201
+$revokedOfferId = $revokedOffer.Body.id
+Assert-Status 'Moderación aprueba el empleo' (Invoke-Api PATCH "/admin/offers/$revokedOfferId/review" @{ approved = $true; reason = 'Cumple las reglas' } $admin.accessToken) 200
+Assert-Status 'El empleo activo es público' (Invoke-Api GET "/offers/$revokedOfferId") 200
+
+$verifiedList = Invoke-Api GET '/admin/company-verifications?status=VERIFIED&size=100' -Token $admin.accessToken
+Assert-Status 'Moderación lista las verificaciones vigentes' $verifiedList 200
+Assert-True 'La empresa aparece entre las verificadas' (@($verifiedList.Body.content | Where-Object { $_.id -eq $revokedVerificationId }).Count -eq 1)
+Assert-Status 'Un estado desconocido en el listado de verificaciones es rechazado' (Invoke-Api GET '/admin/company-verifications?status=ZZZ' -Token $admin.accessToken) 400
+Assert-Status 'Revocar sin motivo es rechazado' (Invoke-Api PATCH "/admin/company-verifications/$revokedVerificationId/revocation" @{} $admin.accessToken) 400
+Assert-Status 'Una cuenta sin rol administrativo no revoca' (Invoke-Api PATCH "/admin/company-verifications/$revokedVerificationId/revocation" @{ reason = 'Prueba' } $worker.accessToken) 401, 403
+
+$revocation = Invoke-Api PATCH "/admin/company-verifications/$revokedVerificationId/revocation" @{ reason = 'El NIT resultó falso' } $admin.accessToken
+Assert-Status 'Moderación revoca la verificación' $revocation 200
+Assert-True 'La verificación queda REVOKED con su motivo' ($revocation.Body.status -eq 'REVOKED' -and $revocation.Body.reviewReason -eq 'El NIT resultó falso') "estado: $($revocation.Body.status)"
+$secondRevocation = Invoke-Api PATCH "/admin/company-verifications/$revokedVerificationId/revocation" @{ reason = 'Otra vez' } $admin.accessToken
+Assert-Status 'Revocar una verificación ya revocada es rechazado' $secondRevocation 409
+Assert-True 'El rechazo trae el code VERIFICATION_NOT_REVOCABLE' ($secondRevocation.Code -eq 'VERIFICATION_NOT_REVOCABLE' -and $null -eq $secondRevocation.Envelope.data)
+
+Assert-Status 'La oferta de la empresa revocada deja de ser pública' (Invoke-Api GET "/offers/$revokedOfferId") 404
+$revokedOwnOffers = Invoke-Api GET '/offers/mine?size=100' -Token $revokedCompany.accessToken
+Assert-True 'La empresa ve su oferta INACTIVE con el motivo' (@($revokedOwnOffers.Body.content | Where-Object { $_.id -eq $revokedOfferId -and $_.status -eq 'INACTIVE' -and $_.reviewReason -eq 'El NIT resultó falso' }).Count -eq 1)
+$revokedMe = Invoke-Api GET '/me' -Token $revokedCompany.accessToken
+Assert-True 'La cuenta pierde el rol EMPLOYER' (@($revokedMe.Body.roles) -notcontains 'EMPLOYER') "roles: $(@($revokedMe.Body.roles) -join ', ')"
+$blockedJob = Invoke-Api POST '/offers' $offerBody $revokedCompany.accessToken
+Assert-Status 'La empresa revocada no publica empleos' $blockedJob 403
+Assert-True 'El rechazo trae el code VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB' ($blockedJob.Code -eq 'VERIFIED_COMPANY_REQUIRED_TO_PUBLISH_JOB')
+Assert-Status 'La empresa revocada no edita la oferta inactiva' (Invoke-Api PATCH "/offers/$revokedOfferId" $offerBody $revokedCompany.accessToken) 403
+
+$revokedNotices = Invoke-Api GET '/notifications/mine' -Token $revokedCompany.accessToken
+Assert-True 'La empresa recibe el aviso de revocación con motivo' (@($revokedNotices.Body.content | Where-Object { $_.targetType -eq 'USER' -and $_.action -eq 'COMPANY_VERIFICATION_REVOKED' -and $_.reason -eq 'El NIT resultó falso' }).Count -eq 1)
+$revocationHistory = Invoke-Api GET '/admin/actions?size=100' -Token $admin.accessToken
+Assert-True 'El historial registra la revocación' (@($revocationHistory.Body.content | Where-Object { $_.action -eq 'COMPANY_VERIFICATION_REVOKED' }).Count -ge 1)
+Assert-True 'El historial registra la inactivación de la oferta' (@($revocationHistory.Body.content | Where-Object { $_.action -eq 'INACTIVATED' -and $_.targetId -eq $revokedOfferId }).Count -eq 1)
+
+$resubmission = Invoke-Api POST '/me/company-verification' @{ companyName = "Revocada E2E $runId"; taxId = "901$runId"; checkDigit = '3' } $revokedCompany.accessToken
+Assert-Status 'La empresa vuelve a solicitar la verificación' $resubmission 201
+Assert-Status 'Moderación aprueba de nuevo la empresa' (Invoke-Api PATCH "/admin/company-verifications/$revokedVerificationId" @{ approved = $true; reason = 'Documentos corregidos' } $admin.accessToken) 200
+$revokedCompany = (Invoke-Api POST '/auth/refresh' @{ refreshToken = $revokedCompany.refreshToken }).Body
+$recovered = Invoke-Api PATCH "/offers/$revokedOfferId" $offerBody $revokedCompany.accessToken
+Assert-Status 'La empresa reverificada guarda la oferta inactiva' $recovered 200
+Assert-True 'La oferta guardada vuelve a revisión' ($recovered.Body.status -eq 'PENDING_REVIEW') "estado: $($recovered.Body.status)"
+
 if ($VerifyPersistence) {
     Write-Host "`n== Persistencia tras reiniciar el stack" -ForegroundColor Cyan
     Invoke-Compose down
