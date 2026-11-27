@@ -9,6 +9,7 @@ La sección 8E distingue suspensión temporal y permanente. El backend acepta `s
 - En el diálogo de suspensión, elegir entre temporal (con duración o fecha de fin) y permanente.
 - Mostrar en el listado de usuarios el tipo de suspensión y la fecha de fin.
 - Validar en el backend que la fecha de fin sea futura.
+- El diálogo de suspensión usa `ActionDialogService` (`add-action-dialogs`, #40, archivado): la duración o la fecha de fin son campos propios del diálogo (`body` y `canConfirm`) junto al motivo, y el resultado se informa con un toast.
 
 ## Capabilities
 

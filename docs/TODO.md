@@ -84,6 +84,12 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] 🟡 Unificar la navegación de las pantallas administrativas: hoy cada una repite su propia cabecera y no usa los perfiles de navegación.
 - [ ] 🟡 Que `ReporterAccountService` reutilice `AccountRolesService` en lugar de consultar `GET /me` por su cuenta (hoy hay una consulta por cada servicio).
 
+### `add-action-dialogs`
+- [x] Modal para pedir y confirmar una acción sobre un registro y toast para informar el resultado; servicio con configuración y `<dialog>` nativo, sin dependencias.
+- [ ] 🟡 Migrar el resto de pantallas y de mensajes de resultado al patrón: `unify-action-feedback` (#41).
+- [ ] ⚪ Animaciones de entrada y salida del diálogo y del toast: `add-ui-transitions` (#31).
+- [ ] ⚪ ¿Mostrar con toast los errores inesperados de cualquier petición (red caída, 500) desde el interceptor? Hoy cada pantalla decide cómo muestra un fallo de carga.
+
 ### `show-address-to-verified-users`
 - [ ] ⚪ ¿La referencia general (barrio/sector) de personas es pública o solo para usuarios verificados? Recomendación: pública, porque ya no es un dato sensible.
 - [ ] ⚪ ¿La dirección de la empresa es visible también para visitantes anónimos? Recomendación: sí, es información pública.

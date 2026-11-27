@@ -25,7 +25,7 @@ context: |
     - Los errores siguen las convenciones de formularios (docs/frontend_conventions.md, puntos 12 y 13) y viven dentro del modal: el error de un campo bajo el campo y el error de la operación junto a los botones. Tras un error el modal sigue abierto con el texto escrito para reintentar; solo se cierra al tener éxito, y no se puede cerrar mientras la petición está en curso.
     - El toast informa el resultado de una operación: éxito (con role="status") y el fallo de una acción que no tiene modal (con role="alert", que no desaparece solo). Es un servicio y un contenedor únicos, montados fuera del layout para que lo usen también las pantallas administrativas y sobrevivan a una navegación; no roba el foco ni reemplaza los errores de campo. Siguen en la pantalla: el error de carga de un listado, los estados de carga, el contenido persistente (por ejemplo el estado de una solicitud) y los mensajes que explican por qué la persona está en esa pantalla o contienen instrucciones que debe poder releer.
     - Una acción sin consecuencias y reversible (marcar un aviso como leído) sigue siendo un clic directo, y su resultado, si hace falta informarlo, es un toast.
-    - Estado: el modal y el toast los construye add-action-dialogs (#40) y las pantallas y resultados que ya existen los migra unify-action-feedback (#41); ver docs/orden-de-implementacion.md. Mientras no estén archivados, las pantallas existentes conservan su patrón actual y un change nuevo no lo amplía a pantallas nuevas: diseña sus acciones por registro para el modal y el toast, declara cómo se coordina con #40 y #41 (esperarlos o adoptar el componente cuando exista) y lo anota en su proposal. Cuando existan, el código que se toque con el patrón anterior se migra en el mismo change.
+    - Estado: el modal y el toast ya existen (add-action-dialogs, #40: ActionDialogService, ToastService y app-toast-host; ver el punto 14 de docs/frontend_conventions.md, el spec action-feedback y el catálogo de /design-guide). Un change nuevo los usa directamente para toda acción por registro. Las pantallas y los resultados que aún usan el patrón anterior los migra unify-action-feedback (#41): mientras no esté archivado no se amplía el patrón anterior a pantallas nuevas y, cuando un change toque una pantalla que lo use, la migra en el mismo change. /admin/users es la pantalla de referencia.
 
 rules:
   proposal:
@@ -164,10 +164,10 @@ operations:
         frontend) y revisar que el archivo quedó legible: un elemento por línea, sin minificar. No entregar archivos de
         ese tipo sin formatear.
       - >-
-        Frontend: al escribir o tocar una acción sobre una fila o un registro, usar el modal y el toast compartidos y no
-        el textarea compartido, la confirmación inline ni un mensaje fijo de la página. Si el componente aún no existe
-        (add-action-dialogs, #40), no ampliar el patrón anterior a pantallas nuevas, dejar constancia en el design del
-        change y avisarlo al terminar; si ya existe, migrar en el mismo change lo que se toque.
+        Frontend: al escribir o tocar una acción sobre una fila o un registro, usar ActionDialogService (el modal) y
+        ToastService (el resultado) y no el textarea compartido, la confirmación inline ni un mensaje fijo de la página.
+        Si el código que se toca todavía usa el patrón anterior, migrarlo en el mismo change (la pantalla de referencia
+        es /admin/users y las variantes están en /design-guide).
   archive:
     guidance:
       - >-

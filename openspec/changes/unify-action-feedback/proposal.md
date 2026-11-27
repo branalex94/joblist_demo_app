@@ -67,6 +67,7 @@ Ninguna.
 - Frontend: las pantallas de la tabla, `app-report-action` y sus specs. La parte más pesada son las pruebas: cada flujo hoy se prueba contra un campo inline y un mensaje de la página, y pasa a probarse a través del diálogo y del servicio de toast.
 - Documentación: `docs/frontend_conventions.md` (el patrón ya lo documenta #40; aquí se actualizan los ejemplos y se retira lo que describa el patrón anterior).
 - Relaciones: **depende de `add-action-dialogs` (#40)**. Toca las mismas pantallas que `add-list-pagination-and-filters` (#39), que migra los mismos listados a páginas con filtros: **no los hagas en paralelo**; se coordina cuál va primero para no resolver los mismos archivos dos veces. Conviene antes de `add-temporary-suspension-ui` (#16), `add-admin-appeals-ui` (#26) y `add-company-verification-documents` (#38), que traen acciones nuevas y deberían nacer ya con el patrón. Se coordina con `localize-domain-labels` (#30), que cambia los textos de varias de estas pantallas.
+- **La API final de #40 (archivado):** `ActionDialogService.open(config)` con `reason` (obligatorio u opcional), `body` (un `TemplateRef` que se enlaza con `let-busy="busy"`), `canConfirm` (una señal), `returnFocus`, `run` y `successMessage`; devuelve un `Observable` que emite el resultado una vez y completa sin emitir al cancelar. `ToastService` aporta `success` y `error`. `/admin/users` es la pantalla de referencia y `/design-guide` el catálogo de variantes.
 
 ### Estándares que aplican, definen o modifican
 

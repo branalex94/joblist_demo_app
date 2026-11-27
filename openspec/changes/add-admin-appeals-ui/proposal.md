@@ -9,6 +9,7 @@ Las apelaciones (8G) llegan al backend y existen `GET /api/admin/appeals/queue` 
 - Agregar la página `admin/appeals` con la cola de apelaciones abiertas: apelante, objetivo (cuenta u oferta), explicación y fecha.
 - Mostrar el contexto: motivo original de la suspensión o el rechazo.
 - Aceptar o rechazar con motivo obligatorio.
+- La decisión se toma en el diálogo de acción (`ActionDialogService`, `add-action-dialogs` #40, archivado), con el motivo obligatorio, y su resultado se informa con un toast.
 
 ## Capabilities
 

@@ -56,6 +56,7 @@ Ninguna.
 - Infraestructura: el Nginx del frontend (`frontend/nginx.conf`) y Spring no tienen hoy límites de carga configurados y los valores por defecto (1 MB) son menores que un PDF común: hay que fijar `client_max_body_size` y `spring.servlet.multipart.*` coherentes con el máximo elegido. Documentarlo en `docs/deploy-render.md`.
 - Documentación y scripts: `docs/api.md`, `docs/deploy-render.md`, `docs/dev-test-users.md` (cuentas de prueba con documentos) y `scripts/e2e-api.ps1` (PowerShell 5.1 no arma `multipart/form-data` por sí solo: el script construye el cuerpo a mano con un PDF mínimo).
 - Relaciones: depende de #4, #5 y `add-company-verification-revocation` (todos archivados; reutiliza la misma fila de solicitud y el reenvío tras rechazo o revocación). Conviene antes de la Ola 6 (abrir al público) y se coordina con `support-per-entity-deployment` (modo por entidad y almacenamiento) y con `add-admin-moderation-history-ui` (rótulo `DOCUMENT_OPENED`).
+- Frontend de moderación: aprobar, rechazar y revocar con motivo usan el diálogo y el toast compartidos (`ActionDialogService`, `add-action-dialogs` #40, archivado). «Ver documento» es una descarga y no pasa por el diálogo.
 
 ## Configuración para producción
 
