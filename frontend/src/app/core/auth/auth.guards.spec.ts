@@ -39,9 +39,9 @@ describe('authentication route guards', () => {
     const harness = await RouterTestingHarness.create();
 
     await harness.navigateByUrl('/account');
-    // La página de cuenta lee el perfil; el enlace «Moderación» y la cabecera (para «Mis postulaciones») lo consultan también.
+    // La página de cuenta lee el perfil y la cabecera consulta los roles de la cuenta, una vez.
     const profileRequests = controller.match('http://localhost:8080/api/me');
-    expect(profileRequests.length).toBe(3);
+    expect(profileRequests.length).toBe(2);
     for (const call of profileRequests) {
       call.flush(apiOk({
         id: 42, fullName: 'Ana Torres', phone: '+573001234567', phoneVerified: true, status: 'ACTIVE', roles: ['USER'],

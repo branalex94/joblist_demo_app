@@ -1,52 +1,41 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AccountRolesService } from '../../auth/account-roles.service';
 import { SessionService } from '../../auth/session.service';
-import { ReporterAccountService } from '../../moderation/reporter-account.service';
 import { UnreadNoticesService } from '../../moderation/unread-notices.service';
-import { AdminLinkComponent } from '../../../shared/ui/admin-link/admin-link.component';
 import { LogoutButtonComponent } from '../../../shared/ui/logout-button/logout-button.component';
+import { COMMON_MEMBER_LINKS, NAV_PROFILES, NavLink, resolveNavProfile } from './nav-profiles';
 
-interface NavLink { label: string; path: string; /** Muestra el indicador de avisos sin leer. */ unread?: boolean; /** No es para cuentas de empresa: se oculta mientras no se sepa que la cuenta no lo es. */ notEmployer?: boolean; }
-
-/** Enlaces que ve cualquier persona. */
-const PUBLIC_LINKS: readonly NavLink[] = [{ label: 'Oportunidades', path: '/offers' }];
-/** Enlaces de quien no tiene sesión. */
-const GUEST_LINKS: readonly NavLink[] = [
-  { label: 'Iniciar sesión', path: '/login' },
-  { label: 'Crear cuenta', path: '/register' },
-];
-/** Enlaces de quien tiene sesión; «Moderación» y «Cerrar sesión» los aportan sus propios componentes. */
-const MEMBER_LINKS: readonly NavLink[] = [
-  { label: 'Publicar oferta', path: '/publish-offer' },
-  { label: 'Mis ofertas', path: '/my-offers' },
-  { label: 'Mis postulaciones', path: '/my-applications', notEmployer: true },
-  { label: 'Mi perfil laboral', path: '/job-profile' },
-  { label: 'Buscar trabajadores', path: '/workers' },
-  { label: 'Avisos', path: '/notices', unread: true },
-  { label: 'Mi cuenta', path: '/account' },
-];
-
-/** Cabecera de navegación global: la marca, los enlaces según la sesión, «Moderación» según el rol y «Cerrar sesión». */
+/** Cabecera de navegación global: la marca, los enlaces del perfil de la persona y «Cerrar sesión» si hay sesión. */
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [RouterLink, AdminLinkComponent, LogoutButtonComponent],
+  imports: [RouterLink, LogoutButtonComponent],
   templateUrl: './app-header.component.html',
   styleUrl: './app-header.component.css',
 })
 export class AppHeaderComponent {
   protected readonly session = inject(SessionService);
+  private readonly accountRoles = inject(AccountRolesService);
   protected readonly unreadNotices = inject(UnreadNoticesService).count;
-  protected readonly publicLinks = PUBLIC_LINKS;
-  protected readonly guestLinks = GUEST_LINKS;
-  protected readonly memberLinks = MEMBER_LINKS;
-  private readonly account = inject(ReporterAccountService);
-  /**
-   * Los enlaces que no son para empresas se muestran cuando se sabe que la cuenta no es de empresa; si la consulta de
-   * la cuenta falla se muestran, como a cualquier persona. Es solo navegación: el servidor decide.
-   */
-  protected readonly showNotEmployerLinks = computed(() => this.account.state() !== 'loading' && !this.account.isEmployer());
   protected readonly unreadText = unreadNoticesText;
+
+  /**
+   * Los enlaces del perfil de la persona. Sin sesión, los del visitante; con sesión, los comunes mientras llegan los
+   * roles (la cabecera no queda vacía ni muestra enlaces que luego tendría que quitar), los de una persona común si
+   * la cuenta no se pudo leer (sin mostrar un error) y los del perfil que resuelven los roles cuando se conocen.
+   */
+  protected readonly links = computed<readonly NavLink[]>(() => {
+    if (this.session.isAuthenticated() === null) return NAV_PROFILES.guest;
+    switch (this.accountRoles.state()) {
+      case 'loading':
+        return COMMON_MEMBER_LINKS;
+      case 'unavailable':
+        return NAV_PROFILES.member;
+      default:
+        return NAV_PROFILES[resolveNavProfile(true, this.accountRoles.roles())];
+    }
+  });
 }
 
 /** Texto accesible del indicador: «1 aviso sin leer», «3 avisos sin leer». */

@@ -6,31 +6,21 @@
       >Bolsa de trabajo <span>Puerto Asís</span></a
     >
     <nav aria-label="Navegación principal">
-      @for (link of publicLinks; track link.path) {
-        <a [routerLink]="link.path">{{ link.label }}</a>
+      @for (link of links(); track link.path) {
+        <a [routerLink]="link.path"
+          >{{ link.label }}
+          @if (link.unread && unreadNotices() > 0) {
+            <span
+              class="unread-count"
+              aria-hidden="true"
+              >{{ unreadNotices() }}</span><span class="visually-hidden">{{
+              unreadText(unreadNotices())
+            }}</span>
+          }
+        </a>
       }
       @if (session.isAuthenticated()) {
-        @for (link of memberLinks; track link.path) {
-          @if (!link.notEmployer || showNotEmployerLinks()) {
-            <a [routerLink]="link.path"
-              >{{ link.label }}
-              @if (link.unread && unreadNotices() > 0) {
-                <span
-                  class="unread-count"
-                  aria-hidden="true"
-                  >{{ unreadNotices() }}</span><span class="visually-hidden">{{
-                  unreadText(unreadNotices())
-                }}</span>
-              }
-            </a>
-          }
-        }
-        <app-admin-link />
         <app-logout-button />
-      } @else {
-        @for (link of guestLinks; track link.path) {
-          <a [routerLink]="link.path">{{ link.label }}</a>
-        }
       }
     </nav>
   </div>
