@@ -6,13 +6,16 @@ import java.util.Set;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import co.brandon.bolsatrabajo.auth.dto.AccountManagementResponse;
@@ -72,6 +75,14 @@ public class AdminModerationController {
     public ApiResponse<AccountManagementResponse> restore(Authentication auth, @PathVariable long id,
             @Valid @RequestBody ModerationActionRequest request) {
         return ApiResponse.ok(moderation.restoreAccount(auth.getName(), id, request.reason()));
+    }
+
+    /** Una advertencia es un registro nuevo (una cuenta puede tener muchas): responde 201 con la acción registrada. */
+    @PostMapping("/accounts/{id}/warnings")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<ModerationActionResponse> warn(Authentication auth, @PathVariable long id,
+            @Valid @RequestBody ModerationActionRequest request) {
+        return ApiResponse.created(moderation.warnAccount(auth.getName(), id, request.reason()));
     }
 
     @PatchMapping("/reports/{id}/resolution")

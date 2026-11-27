@@ -10,7 +10,6 @@ import org.springframework.transaction.annotation.Transactional;
 import co.brandon.bolsatrabajo.common.error.ApiException;
 import co.brandon.bolsatrabajo.common.error.ErrorCode;
 import co.brandon.bolsatrabajo.applications.application.ApplicationClosureService;
-import co.brandon.bolsatrabajo.auth.application.AccountAdministrationService;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
@@ -38,13 +37,14 @@ public class ModerationService {
     private final ApplicationClosureService applicationClosure;
     private final ReportTargetSummaries targets;
     private final OfferReportsCascade reportsCascade;
+    private final AccountAdministrationService accountView;
     private final Clock clock;
     public ModerationService(UserAccountRepository accounts, JobOfferRepository offers, ModerationReportRepository reports,
             ModerationAppealRepository appeals, ModerationActionRepository actions, ModerationNoticeRepository notices,
             RefreshTokenRepository sessions, ApplicationClosureService applicationClosure, ReportTargetSummaries targets,
-            OfferReportsCascade reportsCascade, Clock clock) {
+            OfferReportsCascade reportsCascade, AccountAdministrationService accountView, Clock clock) {
         this.accounts=accounts; this.offers=offers; this.reports=reports; this.appeals=appeals; this.actions=actions;
-        this.notices=notices; this.sessions=sessions; this.applicationClosure=applicationClosure; this.targets=targets; this.reportsCascade=reportsCascade; this.clock=clock;
+        this.notices=notices; this.sessions=sessions; this.applicationClosure=applicationClosure; this.targets=targets; this.reportsCascade=reportsCascade; this.accountView=accountView; this.clock=clock;
     }
 
     @Transactional
@@ -67,14 +67,36 @@ public class ModerationService {
         account.suspend(now,until,normalized); sessions.revokeAllBySubject(String.valueOf(accountId));
         actions.save(new ModerationAction(actor,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now,until));
         notice(account,"USER",String.valueOf(accountId),"SUSPENDED",normalized,now);
-        return AccountAdministrationService.response(account);
+        return accountView.response(account);
     }
 
     @Transactional
     public AccountManagementResponse restoreAccount(String actor,long accountId,String reason) {
         String normalized=requiredReason(reason); UserAccount account=findAccount(accountId); Instant now=clock.instant(); account.setStatus(AccountStatus.ACTIVE,now);
         audit(actor,"USER",String.valueOf(accountId),"RESTORED",normalized,now); notice(account,"USER",String.valueOf(accountId),"RESTORED",normalized,now);
-        return AccountAdministrationService.response(account);
+        return accountView.response(account);
+    }
+
+    /**
+     * Advierte a una cuenta: deja la acción `WARN` en el historial y avisa a la persona con el motivo, en una sola
+     * transacción. No cambia el estado de la cuenta ni cierra sus sesiones. Las advertencias de una cuenta son estas
+     * acciones del historial: no hay otra fuente.
+     */
+    @Transactional
+    public ModerationActionResponse warnAccount(String actor,long accountId,String reason) {
+        String normalized=requiredReason(reason); UserAccount account=findAccount(accountId); Instant now=clock.instant();
+        protectAdministratorFromWarning(actor,account);
+        ModerationAction saved=actions.save(new ModerationAction(actor,"USER",String.valueOf(accountId),"WARN",normalized,now));
+        notice(account,"USER",String.valueOf(accountId),"WARN",normalized,now);
+        return ModerationActionResponse.of(saved);
+    }
+
+    /**
+     * Solo un administrador advierte a otro. A diferencia de la suspensión, advertir no quita acceso, así que no hay
+     * regla de «última cuenta administradora activa» ni bloqueos de escritura. El rol del actor se lee de la base de datos.
+     */
+    private void protectAdministratorFromWarning(String actor,UserAccount target) {
+        if (target.getRoles().contains(AccountRole.ADMIN) && !isAdministrator(actor)) throw new ApiException(ErrorCode.ADMIN_WARNING_FORBIDDEN);
     }
 
     /**
@@ -125,7 +147,7 @@ public class ModerationService {
     public Page<ModerationAppealResponse> appealQueue(Pageable pageable){return appeals.findAllByStatus("OPEN",pageable).map(ModerationService::appealResponse);}
 
     @Transactional(readOnly=true)
-    public Page<ModerationActionResponse> actionHistory(Pageable pageable){return actions.findAll(pageable).map(a->new ModerationActionResponse(a.getId(),a.getActorId(),ModerationTargetType.valueOf(a.getTargetType()),Long.parseLong(a.getTargetId()),a.getAction(),a.getReason(),a.getCreatedAt()));}
+    public Page<ModerationActionResponse> actionHistory(Pageable pageable){return actions.findAll(pageable).map(ModerationActionResponse::of);}
 
     @Transactional(readOnly=true)
     public Page<ReportManagementResponse> reportQueue(Pageable pageable){Page<ModerationReport> page=reports.findAllByStatus(ReportStatus.OPEN,pageable); var summaries=targets.forReports(page.getContent()); return page.map(r->reportResponse(r,summaries.get(r.getId())));}

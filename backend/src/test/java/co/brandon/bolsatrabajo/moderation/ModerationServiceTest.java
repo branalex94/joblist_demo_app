@@ -26,6 +26,7 @@ import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
 import co.brandon.bolsatrabajo.auth.persistence.RefreshTokenRepository;
 import co.brandon.bolsatrabajo.auth.persistence.UserAccountRepository;
+import co.brandon.bolsatrabajo.moderation.application.AccountAdministrationService;
 import co.brandon.bolsatrabajo.moderation.application.ModerationService;
 import co.brandon.bolsatrabajo.moderation.application.OfferReportsCascade;
 import co.brandon.bolsatrabajo.moderation.application.ReportTargetSummaries;
@@ -53,11 +54,12 @@ class ModerationServiceTest {
     @Mock private ModerationActionRepository actions;
     @Mock private ModerationNoticeRepository notices;
     @Mock private RefreshTokenRepository sessions;
+    @Mock private AccountAdministrationService accountView;
     private ModerationService service;
 
     @BeforeEach void setUp() {
         service = new ModerationService(accounts, offers, reports, appeals, actions, notices, sessions,
-                applicationClosure, targets, reportsCascade, Clock.fixed(NOW, ZoneOffset.UTC));
+                applicationClosure, targets, reportsCascade, accountView, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test void suspensionRevokesRefreshSessionsAndRecordsReasonForAuditAndNotice() {
@@ -338,6 +340,153 @@ class ModerationServiceTest {
         verifyNoInteractions(sessions, actions, notices);
     }
 
+    // ---- advertencias -------------------------------------------------------------------------------------
+
+    /** El historial asigna el identificador al guardar; la prueba lo imita. */
+    private void savedActionsGetIds() {
+        when(actions.save(any(ModerationAction.class))).thenAnswer(invocation -> {
+            ModerationAction saved = invocation.getArgument(0);
+            org.springframework.test.util.ReflectionTestUtils.setField(saved, "id", 901L);
+            return saved;
+        });
+    }
+
+    @Test void warningAnAccountRecordsTheActionAndTheNoticeWithTheTrimmedReason() {
+        UserAccount account = account(55L, AccountStatus.ACTIVE, AccountRole.USER);
+        when(accounts.findById(55L)).thenReturn(Optional.of(account));
+        savedActionsGetIds();
+
+        var response = service.warnAccount("7", 55L, "  Lenguaje ofensivo en una oferta  ");
+
+        verify(actions).save(argThat((ModerationAction action) -> action.getActorId().equals("7")
+                && action.getTargetType().equals("USER") && action.getTargetId().equals("55")
+                && action.getAction().equals("WARN") && action.getReason().equals("Lenguaje ofensivo en una oferta")
+                && action.getCreatedAt().equals(NOW) && action.getSuspensionUntil() == null));
+        verify(notices).save(argThat((ModerationNotice notice) -> notice.getRecipient() == account
+                && notice.getTargetType().equals("USER") && notice.getTargetId().equals("55")
+                && notice.getAction().equals("WARN") && notice.getReason().equals("Lenguaje ofensivo en una oferta")));
+        assertThat(response.id()).isEqualTo(901L);
+        assertThat(response.actorId()).isEqualTo("7");
+        assertThat(response.targetId()).isEqualTo(55L);
+        assertThat(response.action()).isEqualTo("WARN");
+        assertThat(response.reason()).isEqualTo("Lenguaje ofensivo en una oferta");
+        assertThat(response.createdAt()).isEqualTo(NOW);
+    }
+
+    @Test void warningDoesNotChangeTheAccountNorRevokeItsSessions() {
+        UserAccount account = account(55L, AccountStatus.ACTIVE, AccountRole.USER);
+        when(accounts.findById(55L)).thenReturn(Optional.of(account));
+        savedActionsGetIds();
+
+        service.warnAccount("7", 55L, "Primera advertencia");
+
+        verify(account, never()).suspend(any(), any(), any());
+        verify(account, never()).setStatus(any(), any());
+        verifyNoInteractions(sessions);
+    }
+
+    @Test void aSuspendedAccountCanBeWarned() {
+        UserAccount account = account(55L, AccountStatus.SUSPENDED, AccountRole.USER);
+        when(accounts.findById(55L)).thenReturn(Optional.of(account));
+        savedActionsGetIds();
+
+        assertThat(service.warnAccount("7", 55L, "Antes de restaurar").action()).isEqualTo("WARN");
+
+        verify(notices).save(any(ModerationNotice.class));
+    }
+
+    @Test void aModeratorCannotWarnAnAdministratorAndNothingIsSaved() {
+        UserAccount target = account(55L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        UserAccount moderator = account(7L, AccountStatus.ACTIVE, AccountRole.MODERATOR);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findWithRolesById(7L)).thenReturn(Optional.of(moderator));
+
+        assertThatThrownBy(() -> service.warnAccount("7", 55L, "Motivo"))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ADMIN_WARNING_FORBIDDEN));
+
+        verifyNoInteractions(actions, notices, sessions);
+    }
+
+    @Test void anActorThatCannotBeResolvedCannotWarnAnAdministrator() {
+        UserAccount target = account(55L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findWithRolesById(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.warnAccount("99", 55L, "Motivo"))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ADMIN_WARNING_FORBIDDEN));
+        assertThatThrownBy(() -> service.warnAccount("SYSTEM", 55L, "Motivo"))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ADMIN_WARNING_FORBIDDEN));
+
+        verifyNoInteractions(actions, notices);
+    }
+
+    @Test void anAdministratorCanWarnAnotherEvenWhenItIsTheOnlyActiveOne() {
+        UserAccount target = account(55L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        UserAccount actor = account(7L, AccountStatus.ACTIVE, AccountRole.ADMIN);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        when(accounts.findWithRolesById(7L)).thenReturn(Optional.of(actor));
+        savedActionsGetIds();
+
+        service.warnAccount("7", 55L, "Uso indebido de la cuenta");
+
+        verify(actions).save(any(ModerationAction.class));
+        // La regla de la última administradora y sus bloqueos son de la suspensión, no de una advertencia.
+        verify(accounts, never()).findAllByRoleAndStatusForUpdate(any(), any());
+    }
+
+    @Test void aModeratorCanWarnAModeratorOrACompanyAccount() {
+        for (AccountRole role : new AccountRole[] { AccountRole.MODERATOR, AccountRole.EMPLOYER }) {
+            UserAccount target = account(55L, AccountStatus.ACTIVE, role);
+            when(accounts.findById(55L)).thenReturn(Optional.of(target));
+            savedActionsGetIds();
+
+            assertThat(service.warnAccount("7", 55L, "Advertencia").action()).isEqualTo("WARN");
+        }
+        verify(accounts, never()).findWithRolesById(anyLong());
+    }
+
+    @Test void warningANonAdministratorNeverLooksUpTheActor() {
+        UserAccount target = account(55L, AccountStatus.ACTIVE, AccountRole.USER);
+        when(accounts.findById(55L)).thenReturn(Optional.of(target));
+        savedActionsGetIds();
+
+        service.warnAccount("7", 55L, "Advertencia");
+
+        verify(accounts, never()).findWithRolesById(anyLong());
+    }
+
+    @Test void warningAnUnknownAccountIsAccountNotFoundAndNothingIsSaved() {
+        when(accounts.findById(55L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.warnAccount("7", 55L, "Motivo"))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.ACCOUNT_NOT_FOUND));
+
+        verifyNoInteractions(actions, notices);
+    }
+
+    @Test void aBlankReasonRegistersNothing() {
+        assertThatThrownBy(() -> service.warnAccount("7", 55L, "   "))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REASON_REQUIRED));
+        assertThatThrownBy(() -> service.warnAccount("7", 55L, null))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.REASON_REQUIRED));
+
+        verifyNoInteractions(actions, notices);
+    }
+
+    @Test void theHistoryReturnsTheSameObjectAWarningReturns() {
+        UserAccount account = account(55L, AccountStatus.ACTIVE, AccountRole.USER);
+        when(accounts.findById(55L)).thenReturn(Optional.of(account));
+        savedActionsGetIds();
+        var warned = service.warnAccount("7", 55L, "Motivo");
+        ModerationAction stored = new ModerationAction("7", "USER", "55", "WARN", "Motivo", NOW);
+        org.springframework.test.util.ReflectionTestUtils.setField(stored, "id", 901L);
+        var pageable = org.springframework.data.domain.PageRequest.of(0, 20);
+        when(actions.findAll(pageable)).thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(stored), pageable, 1));
+
+        assertThat(service.actionHistory(pageable).getContent()).singleElement().isEqualTo(warned);
+    }
+
+
     private static UserAccount account(long id, AccountStatus status, AccountRole role) {
         UserAccount account = mock(UserAccount.class);
         lenient().when(account.getId()).thenReturn(id);
@@ -447,7 +596,7 @@ class ModerationServiceTest {
     @Test void theReadDateHasTheDatabasePrecisionSoRepeatingTheCallAnswersTheSameInstant() {
         Instant withNanos = NOW.plusNanos(123_456_789);
         ModerationService precise = new ModerationService(accounts, offers, reports, appeals, actions, notices, sessions,
-                applicationClosure, targets, reportsCascade, Clock.fixed(withNanos, ZoneOffset.UTC));
+                applicationClosure, targets, reportsCascade, accountView, Clock.fixed(withNanos, ZoneOffset.UTC));
         UserAccount account = recipient(5L);
         ModerationNotice notice = noticeOf(account, 40L, null);
         when(notices.findByIdAndRecipient_Id(40L, 5L)).thenReturn(Optional.of(notice));

@@ -896,4 +896,241 @@ class ModerationContractTest extends ApiContractIntegrationTest {
         expectError(send(patch("/api/notifications/mine/read"), null), 401, "UNAUTHENTICATED",
                 "/api/notifications/mine/read");
     }
+
+    // ---- advertencias a cuentas ---------------------------------------------------------------------------
+
+    private static String warnPath(long accountId) {
+        return "/api/admin/accounts/" + accountId + "/warnings";
+    }
+
+    private static String warnBody(String reason) {
+        return """
+                {"reason":"%s"}""".formatted(reason);
+    }
+
+    @Test
+    void warningAnAccountIs201WithTheRegisteredActionAndTheAccountStaysAsItWas() throws Exception {
+        String moderator = moderatorToken();
+        String target = tokenOf(verifiedAccount());
+        long targetId = accountId(target);
+        long moderatorId = accountId(moderator);
+
+        expectOk(json(post(warnPath(targetId)), moderator, warnBody("Lenguaje ofensivo")), 201, warnPath(targetId))
+                .andExpect(jsonPath("$.data.id").isNumber())
+                .andExpect(jsonPath("$.data.actorId").value(String.valueOf(moderatorId)))
+                .andExpect(jsonPath("$.data.targetType").value("USER"))
+                .andExpect(jsonPath("$.data.targetId").value(targetId))
+                .andExpect(jsonPath("$.data.action").value("WARN"))
+                .andExpect(jsonPath("$.data.reason").value("Lenguaje ofensivo"))
+                .andExpect(jsonPath("$.data.createdAt").isNotEmpty())
+                .andExpect(jsonPath("$.status").doesNotExist())
+                .andExpect(jsonPath("$.statusCode").doesNotExist())
+                .andExpect(jsonPath("$.error").doesNotExist());
+
+        assertThat(jdbc.queryForObject("select status from user_accounts where id = ?", String.class, targetId))
+                .isEqualTo("ACTIVE");
+        expectOk(send(get("/api/me"), target), 200, "/api/me");
+    }
+
+    @Test
+    void eachWarningIsItsOwnAction() throws Exception {
+        String moderator = moderatorToken();
+        long targetId = accountId(tokenOf(verifiedAccount()));
+
+        long first = dataOf(json(post(warnPath(targetId)), moderator, warnBody("Primera"))).get("id").asLong();
+        long second = dataOf(json(post(warnPath(targetId)), moderator, warnBody("Segunda"))).get("id").asLong();
+
+        assertThat(second).isNotEqualTo(first);
+        assertThat(jdbc.queryForObject("""
+                select count(*) from moderation_actions where target_type = 'USER' and target_id = ? and action = 'WARN'""",
+                Long.class, String.valueOf(targetId))).isEqualTo(2L);
+    }
+
+    @Test
+    void aSuspendedAccountCanBeWarnedAndStaysSuspended() throws Exception {
+        String admin = adminToken();
+        long targetId = accountId(tokenOf(verifiedAccount()));
+        json(patch("/api/admin/accounts/" + targetId + "/suspension"), admin, """
+                {"suspendedUntil":null,"reason":"Reportes acumulados"}""");
+
+        expectOk(json(post(warnPath(targetId)), admin, warnBody("Antes de restaurar")), 201, warnPath(targetId))
+                .andExpect(jsonPath("$.data.action").value("WARN"));
+
+        assertThat(jdbc.queryForObject("select status from user_accounts where id = ?", String.class, targetId))
+                .isEqualTo("SUSPENDED");
+    }
+
+    @Test
+    void theHistoryRecordsTheWarningWithTheModeratorAsActor() throws Exception {
+        String moderator = moderatorToken();
+        long moderatorId = accountId(moderator);
+        long targetId = accountId(tokenOf(verifiedAccount()));
+        json(post(warnPath(targetId)), moderator, warnBody("Aviso por spam"));
+
+        expectOk(send(get("/api/admin/actions?size=100"), moderator), 200, "/api/admin/actions")
+                .andExpect(jsonPath("$.data.content[?(@.action=='WARN' && @.targetId==" + targetId + ")]",
+                        org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.data.content[?(@.action=='WARN' && @.targetId==" + targetId + ")].actorId")
+                        .value(String.valueOf(moderatorId)))
+                .andExpect(jsonPath("$.data.content[?(@.action=='WARN' && @.targetId==" + targetId + ")].reason")
+                        .value("Aviso por spam"));
+    }
+
+    @Test
+    void theWarnedAccountReceivesAnUnreadNoticeWithTheReason() throws Exception {
+        String target = tokenOf(verifiedAccount());
+        json(post(warnPath(accountId(target))), moderatorToken(), warnBody("Contenido inapropiado"));
+
+        expectOk(send(get("/api/notifications/mine?size=100"), target), 200, "/api/notifications/mine")
+                .andExpect(jsonPath("$.data.content.length()").value(1))
+                .andExpect(jsonPath("$.data.content[0].targetType").value("USER"))
+                .andExpect(jsonPath("$.data.content[0].action").value("WARN"))
+                .andExpect(jsonPath("$.data.content[0].reason").value("Contenido inapropiado"))
+                .andExpect(jsonPath("$.data.content[0].readAt").isEmpty());
+        expectOk(send(get("/api/notifications/mine/unread-count"), target), 200, "/api/notifications/mine/unread-count")
+                .andExpect(jsonPath("$.data.count").value(1));
+    }
+
+    @Test
+    void anInvalidReasonIs400WithTheFieldAndNothingIsRegistered() throws Exception {
+        String moderator = moderatorToken();
+        long targetId = accountId(tokenOf(verifiedAccount()));
+
+        for (String body : new String[] { "{}", warnBody("   "), warnBody("x".repeat(1001)) }) {
+            expectError(json(post(warnPath(targetId)), moderator, body), 400, "VALIDATION_FAILED", warnPath(targetId))
+                    .andExpect(jsonPath("$.details[?(@.field=='reason')]").isNotEmpty());
+        }
+        assertThat(jdbc.queryForObject("""
+                select count(*) from moderation_actions where target_type = 'USER' and target_id = ? and action = 'WARN'""",
+                Long.class, String.valueOf(targetId))).isZero();
+    }
+
+    @Test
+    void warningAnUnknownAccountIs404AndABadIdentifierIs400() throws Exception {
+        String moderator = moderatorToken();
+
+        expectError(json(post(warnPath(999999999L)), moderator, warnBody("Motivo")), 404, "ACCOUNT_NOT_FOUND",
+                warnPath(999999999L));
+        expectError(json(post("/api/admin/accounts/abc/warnings"), moderator, warnBody("Motivo")), 400,
+                "INVALID_PARAMETER", "/api/admin/accounts/abc/warnings");
+    }
+
+    @Test
+    void warningNeedsAnAdministrativeRoleAndASession() throws Exception {
+        long targetId = accountId(tokenOf(verifiedAccount()));
+
+        expectError(json(post(warnPath(targetId)), tokenOf(verifiedAccount()), warnBody("Motivo")), 403,
+                "ACCESS_DENIED", warnPath(targetId));
+        expectError(json(post(warnPath(targetId)), null, warnBody("Motivo")), 401, "UNAUTHENTICATED", warnPath(targetId));
+    }
+
+    @Test
+    void onlyAnAdministratorWarnsAnotherAdministrator() throws Exception {
+        String administrator = adminToken();
+        long administratorId = accountId(administrator);
+
+        expectError(json(post(warnPath(administratorId)), moderatorToken(), warnBody("Motivo")), 403,
+                "ADMIN_WARNING_FORBIDDEN", warnPath(administratorId));
+        assertThat(jdbc.queryForObject("""
+                select count(*) from moderation_actions where target_type = 'USER' and target_id = ? and action = 'WARN'""",
+                Long.class, String.valueOf(administratorId))).isZero();
+
+        expectOk(json(post(warnPath(administratorId)), adminToken(), warnBody("Uso indebido")), 201,
+                warnPath(administratorId)).andExpect(jsonPath("$.data.action").value("WARN"));
+    }
+
+    @Test
+    void anAdministratorCanWarnTheOnlyActiveAdministratorBecauseWarningDoesNotRemoveAccess() throws Exception {
+        String administrator = adminToken();
+        long administratorId = accountId(administrator);
+
+        expectOk(json(post(warnPath(administratorId)), administrator, warnBody("Advertencia a mí mismo")), 201,
+                warnPath(administratorId));
+        expectOk(send(get("/api/me"), administrator), 200, "/api/me");
+    }
+
+    // ---- conteo de advertencias en las cuentas ------------------------------------------------------------
+
+    private static final String ACCOUNTS = "/api/admin/accounts?sort=id,desc&size=100";
+
+    private void warn(String actor, long accountId, String reason) throws Exception {
+        expectOk(json(post(warnPath(accountId)), actor, warnBody(reason)), 201, warnPath(accountId));
+    }
+
+    @Test
+    void theAccountListReportsTheWarningCountOfEachAccount() throws Exception {
+        String moderator = moderatorToken();
+        long clean = accountId(tokenOf(verifiedAccount()));
+        long warned = accountId(tokenOf(verifiedAccount()));
+        warn(moderator, warned, "Primera");
+        warn(moderator, warned, "Segunda");
+        warn(moderator, warned, "Tercera");
+
+        expectOk(send(get(ACCOUNTS), moderator), 200, "/api/admin/accounts")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + clean + ")].warningCount").value(0))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + warned + ")].warningCount").value(3))
+                .andExpect(jsonPath("$.data.page.size").value(100))
+                .andExpect(jsonPath("$.data.pageable").doesNotExist());
+    }
+
+    @Test
+    void theCountIgnoresOtherActionsAndTheWarningsOfOtherAccounts() throws Exception {
+        String admin = adminToken();
+        long target = accountId(tokenOf(verifiedAccount()));
+        long other = accountId(tokenOf(verifiedAccount()));
+        warn(admin, target, "Una sola");
+        warn(admin, other, "Otra cuenta");
+        warn(admin, other, "Otra cuenta, otra vez");
+        json(patch("/api/admin/accounts/" + target + "/suspension"), admin, """
+                {"suspendedUntil":null,"reason":"Suspensión"}""");
+        json(patch("/api/admin/accounts/" + target + "/restore"), admin, REASON);
+
+        expectOk(send(get(ACCOUNTS), admin), 200, "/api/admin/accounts")
+                .andExpect(jsonPath("$.data.content[?(@.id==" + target + ")].warningCount").value(1))
+                .andExpect(jsonPath("$.data.content[?(@.id==" + other + ")].warningCount").value(2));
+    }
+
+    @Test
+    void suspendingAndRestoringAnAccountReturnItsWarningCount() throws Exception {
+        String admin = adminToken();
+        long target = accountId(tokenOf(verifiedAccount()));
+        warn(admin, target, "Primera");
+        warn(admin, target, "Segunda");
+        String suspension = "/api/admin/accounts/" + target + "/suspension";
+        String restore = "/api/admin/accounts/" + target + "/restore";
+
+        expectOk(json(patch(suspension), admin, """
+                {"suspendedUntil":null,"reason":"Reportes acumulados"}"""), 200, suspension)
+                .andExpect(jsonPath("$.data.warningCount").value(2));
+        expectOk(json(patch(restore), admin, REASON), 200, restore)
+                .andExpect(jsonPath("$.data.warningCount").value(2));
+    }
+
+    @Test
+    void anAccountListedAfterAWarningHasTheSameObjectAsTheOneSuspendReturns() throws Exception {
+        String admin = adminToken();
+        long target = accountId(tokenOf(verifiedAccount()));
+        warn(admin, target, "Primera");
+        JsonNode suspended = dataOf(json(patch("/api/admin/accounts/" + target + "/suspension"), admin, """
+                {"suspendedUntil":null,"reason":"Reportes acumulados"}"""));
+        JsonNode listed = null;
+        for (JsonNode item : dataOf(send(get(ACCOUNTS), admin)).get("content")) {
+            if (item.get("id").asLong() == target) {
+                listed = item;
+            }
+        }
+
+        assertThat(listed).isNotNull();
+        assertThat(suspended.propertyNames()).containsExactlyElementsOf(listed.propertyNames());
+        assertThat(listed.propertyNames()).contains("warningCount");
+    }
+
+    @Test
+    void theAccountListRejectsAnInvalidSortAndNeedsAnAdministrativeRoleAndASession() throws Exception {
+        expectError(send(get("/api/admin/accounts?sort=otro"), moderatorToken()), 400, "INVALID_PARAMETER",
+                "/api/admin/accounts");
+        expectError(send(get("/api/admin/accounts"), tokenOf(verifiedAccount())), 403, "ACCESS_DENIED",
+                "/api/admin/accounts");
+        expectError(send(get("/api/admin/accounts"), null), 401, "UNAUTHENTICATED", "/api/admin/accounts");
+    }
 }

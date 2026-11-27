@@ -155,9 +155,10 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 
 | Método | Ruta | Acceso | Uso |
 |---|---|---|---|
-| GET | `/admin/accounts` | Moderador o administrador | Listar cuentas y su estado; paginado, con `roles` como lista de textos |
-| PATCH | `/admin/accounts/{id}/suspension` | Moderador o administrador | Suspensión temporal (`suspendedUntil`) o permanente (`null`), con motivo. Ver [protección de cuentas administradoras](#protección-de-cuentas-administradoras) |
-| PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo. Responde `200` con la cuenta actualizada |
+| GET | `/admin/accounts` | Moderador o administrador | Listar cuentas y su estado; paginado, con `roles` como lista de textos y `warningCount` (cuántas advertencias tiene la cuenta, contadas desde las acciones `WARN` de su historial y sin otra fuente; 0 si nunca fue advertida). Orden por defecto `id` ascendente; `sort` admite `createdAt` e `id`. Errores: `401` `UNAUTHENTICATED`, `403` `ACCESS_DENIED`, `400` `INVALID_PARAMETER` (`sort` o paginación inválidos) |
+| PATCH | `/admin/accounts/{id}/suspension` | Moderador o administrador | Suspensión temporal (`suspendedUntil`) o permanente (`null`), con motivo. Responde `200` con la cuenta, con `warningCount`. Ver [protección de cuentas administradoras](#protección-de-cuentas-administradoras) |
+| PATCH | `/admin/accounts/{id}/restore` | Moderador o administrador | Restaurar cuenta con motivo. Responde `200` con la cuenta actualizada (el mismo objeto del listado, con `warningCount`) |
+| POST | `/admin/accounts/{id}/warnings` | Moderador o administrador | Advertir a una cuenta. Cuerpo `{ "reason": "..." }` (obligatorio, hasta 1000 caracteres). En una sola transacción registra la acción `WARN` sobre `USER` en el historial y avisa a la persona con un aviso `USER` / `WARN` y el motivo; no cambia el estado de la cuenta ni cierra sus sesiones. Responde `201` con la acción registrada `{ id, actorId, targetType, targetId, action, reason, createdAt }` (el mismo objeto de `GET /admin/actions`). Una cuenta puede recibir varias advertencias y una suspendida también. Errores: `401` `UNAUTHENTICATED`, `403` `ACCESS_DENIED`, `403` `ADMIN_WARNING_FORBIDDEN` (el destino es administrador y quien actúa no), `404` `ACCOUNT_NOT_FOUND`, `400` `VALIDATION_FAILED` (motivo ausente, en blanco o de más de 1000 caracteres) y `400` `INVALID_PARAMETER` (identificador no numérico). Ver [protección de cuentas administradoras](#protección-de-cuentas-administradoras) |
 | GET | `/admin/company-verifications/pending` | Moderador o administrador | Solicitudes de verificación de empresa pendientes; paginado, de la más antigua a la más reciente. Cada solicitud incluye `requesterName` (nombre del solicitante) y nunca su teléfono |
 | PATCH | `/admin/company-verifications/{verificationId}` | Moderador o administrador | Cuerpo `{ "approved": true\|false, "reason": "..." }`; aprobar otorga el rol `EMPLOYER`. Responde `200` con la solicitud actualizada |
 | GET | `/admin/company-verifications?status=` | Moderador o administrador | Verificaciones de un estado (`PENDING` por defecto, `VERIFIED`, `REJECTED` o `REVOKED`, sin distinguir mayúsculas); paginado, de la más antigua a la más reciente. Mismo objeto que `/pending`, sin teléfonos. Errores: `401`, `403` `ACCESS_DENIED`, `400` `INVALID_PARAMETER` (estado desconocido, `sort` o paginación inválidos) |
@@ -175,6 +176,8 @@ Los reportantes no se exponen a las personas reportadas. La decisión y el motiv
 | Quien actúa no es administrador (por ejemplo, un moderador) | `403` — la cuenta no cambia y sus sesiones no se revocan |
 | El destino es la única cuenta administradora activa | `409` — la cuenta sigue activa |
 | Un administrador suspende a otro y queda al menos un administrador activo | Se aplica como en cualquier otra cuenta |
+
+`POST /admin/accounts/{id}/warnings` aplica solo la primera regla: una cuenta `ADMIN` la advierte únicamente un administrador (`403` `ADMIN_WARNING_FORBIDDEN`, con el rol de quien actúa leído de la base de datos). Advertir no quita acceso, así que no hay regla de la última cuenta administradora activa y un administrador puede advertir incluso a la única activa.
 
 Dos administradores que se suspendan a la vez siendo los únicos activos se serializan: como máximo una suspensión se aplica. La suspensión permanente automática por reincidencia (cinco reportes válidos tras una suspensión temporal) **no se aplica** a cuentas administradoras; sus reportes quedan abiertos para revisión manual.
 
@@ -352,6 +355,7 @@ Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si es
 | `REASON_REQUIRED` | 400 | Indica el motivo. |
 | `SUSPENSION_END_INVALID` | 400 | La fecha de fin de la suspensión debe ser futura. |
 | `ADMIN_SUSPENSION_FORBIDDEN` | 403 | Solo un administrador puede suspender a otro administrador. |
+| `ADMIN_WARNING_FORBIDDEN` | 403 | Solo un administrador puede advertir a otro administrador. |
 | `LAST_ACTIVE_ADMIN` | 409 | No se puede suspender a la última cuenta administradora activa. |
 | `NOTICE_NOT_FOUND` | 404 | El aviso no existe. |
 | `APPEAL_NOT_FOUND` | 404 | La apelación no existe. |

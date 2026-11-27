@@ -1,4 +1,4 @@
-package co.brandon.bolsatrabajo.auth.api;
+package co.brandon.bolsatrabajo.moderation.api;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import co.brandon.bolsatrabajo.auth.application.AccountAdministrationService;
+import co.brandon.bolsatrabajo.moderation.application.AccountAdministrationService;
 import co.brandon.bolsatrabajo.auth.dto.AccountManagementResponse;
 import co.brandon.bolsatrabajo.common.web.ApiResponse;
 import co.brandon.bolsatrabajo.common.web.PageRequests;

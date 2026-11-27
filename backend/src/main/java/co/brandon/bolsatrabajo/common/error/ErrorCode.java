@@ -84,6 +84,7 @@ public enum ErrorCode {
     REASON_REQUIRED(HttpStatus.BAD_REQUEST, "Indica el motivo."),
     SUSPENSION_END_INVALID(HttpStatus.BAD_REQUEST, "La fecha de fin de la suspensión debe ser futura."),
     ADMIN_SUSPENSION_FORBIDDEN(HttpStatus.FORBIDDEN, "Solo un administrador puede suspender a otro administrador."),
+    ADMIN_WARNING_FORBIDDEN(HttpStatus.FORBIDDEN, "Solo un administrador puede advertir a otro administrador."),
     LAST_ACTIVE_ADMIN(HttpStatus.CONFLICT, "No se puede suspender a la última cuenta administradora activa."),
     NOTICE_NOT_FOUND(HttpStatus.NOT_FOUND, "El aviso no existe."),
     APPEAL_NOT_FOUND(HttpStatus.NOT_FOUND, "La apelación no existe."),

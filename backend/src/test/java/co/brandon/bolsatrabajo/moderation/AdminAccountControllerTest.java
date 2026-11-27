@@ -1,4 +1,4 @@
-package co.brandon.bolsatrabajo.auth;
+package co.brandon.bolsatrabajo.moderation;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -21,8 +21,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import co.brandon.bolsatrabajo.auth.api.AdminAccountController;
-import co.brandon.bolsatrabajo.auth.application.AccountAdministrationService;
+import co.brandon.bolsatrabajo.moderation.api.AdminAccountController;
+import co.brandon.bolsatrabajo.moderation.application.AccountAdministrationService;
 import co.brandon.bolsatrabajo.auth.domain.AccountRole;
 import co.brandon.bolsatrabajo.auth.domain.AccountStatus;
 import co.brandon.bolsatrabajo.auth.domain.UserAccount;
@@ -74,7 +74,7 @@ class AdminAccountControllerTest {
     void moderatorAndAdminCanListAccounts() throws Exception {
         when(administration.all(any(Pageable.class))).thenAnswer(call -> new PageImpl<>(
                 List.of(new AccountManagementResponse(7L, "Ana Torres", "+573001234567", true, AccountStatus.ACTIVE,
-                        List.of("USER"), null, null)), call.<Pageable>getArgument(0), 1));
+                        List.of("USER"), null, null, 2L)), call.<Pageable>getArgument(0), 1));
         for (String role : List.of("MODERATOR", "ADMIN")) {
             mockMvc.perform(get("/api/admin/accounts").header("Authorization", bearer(role)))
                     .andExpect(status().isOk())
@@ -82,6 +82,7 @@ class AdminAccountControllerTest {
                     .andExpect(jsonPath("$.data.content[0].id").value(7))
                     .andExpect(jsonPath("$.data.content[0].status").value("ACTIVE"))
                     .andExpect(jsonPath("$.data.content[0].roles[0]").value("USER"))
+                    .andExpect(jsonPath("$.data.content[0].warningCount").value(2))
                     .andExpect(jsonPath("$.data.page.totalElements").value(1))
                     .andExpect(jsonPath("$.data.page.size").value(20));
         }
