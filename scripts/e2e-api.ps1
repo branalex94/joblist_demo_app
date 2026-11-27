@@ -206,6 +206,15 @@ $applicationId = $application.Body.id
 $duplicate = Invoke-Api POST '/applications' @{ offerId = $offerId } $worker.accessToken
 Assert-Status 'Postulación duplicada es rechazada' $duplicate 409
 Assert-True 'El error trae el sobre con el code estable' ($duplicate.Code -eq 'ALREADY_APPLIED' -and $null -eq $duplicate.Envelope.data -and $null -ne $duplicate.Envelope.msg)
+$ownForOffer = Invoke-Api GET "/applications/mine?offerId=$offerId&size=1" -Token $worker.accessToken
+Assert-Status 'El filtro offerId devuelve la postulación propia a la oferta' $ownForOffer 200
+Assert-True 'El filtro trae esa única postulación' ($ownForOffer.Body.page.totalElements -eq 1 -and @($ownForOffer.Body.content)[0].id -eq $applicationId -and @($ownForOffer.Body.content)[0].offerId -eq $offerId)
+$noneForOffer = Invoke-Api GET "/applications/mine?offerId=$offerId&size=1" -Token $other.accessToken
+Assert-Status 'El filtro sin postulación responde una página vacía' $noneForOffer 200
+Assert-True 'La página vacía trae content vacío y totalElements 0' (@($noneForOffer.Body.content).Count -eq 0 -and $noneForOffer.Body.page.totalElements -eq 0)
+Assert-Status 'Un offerId no numérico es rechazado' (Invoke-Api GET '/applications/mine?offerId=abc' -Token $worker.accessToken) 400
+Assert-Status 'Un offerId menor que 1 es rechazado' (Invoke-Api GET '/applications/mine?offerId=0' -Token $worker.accessToken) 400
+Assert-Status 'El filtro sin sesión es rechazado' (Invoke-Api GET "/applications/mine?offerId=$offerId") 401
 $received = Invoke-Api GET "/offers/$offerId/applications" -Token $company.accessToken
 Assert-Status 'Empresa titular ve sus postulaciones' $received 200
 Assert-True 'Listado de postulaciones sin teléfono y con contacto habilitado para la empresa verificada' (-not ($received.Raw -match [regex]::Escape($workerPhone)) -and @($received.Body.content)[0].contactAvailable)
@@ -380,6 +389,12 @@ $acceptedApplicant = Connect-Account $acceptedApplicantPhone
 $acceptedApplication = Invoke-Api POST '/applications' @{ offerId = $offerId } $acceptedApplicant.accessToken
 Assert-Status 'Otra persona se postula a la oferta' $acceptedApplication 201
 Assert-Status 'La empresa acepta esa postulación' (Invoke-Api PATCH "/applications/$($acceptedApplication.Body.id)/status" @{ status = 'ACCEPTED' } $company.accessToken) 200
+$acceptedDuplicate = Invoke-Api POST '/applications' @{ offerId = $offerId } $acceptedApplicant.accessToken
+Assert-Status 'Volver a postularse con una postulación aceptada es rechazado' $acceptedDuplicate 409
+Assert-True 'El rechazo trae el code ALREADY_APPLIED' ($acceptedDuplicate.Code -eq 'ALREADY_APPLIED' -and $null -eq $acceptedDuplicate.Envelope.data)
+$ownApplication = Invoke-Api POST '/applications' @{ offerId = $offerId } $company.accessToken
+Assert-Status 'La autora no se postula a su propia oferta' $ownApplication 409
+Assert-True 'El rechazo trae el code CANNOT_APPLY_TO_OWN_OFFER y no el de empresa' ($ownApplication.Code -eq 'CANNOT_APPLY_TO_OWN_OFFER')
 Assert-Status 'Titular cierra la oferta' (Invoke-Api POST "/offers/$offerId/close" -Token $company.accessToken) 200
 Assert-Status 'Cerrar de nuevo la oferta cerrada es rechazado' (Invoke-Api POST "/offers/$offerId/close" -Token $company.accessToken) 409
 $workerApplications = Invoke-Api GET '/applications/mine' -Token $worker.accessToken
@@ -407,6 +422,10 @@ Assert-Status 'La empresa verificada publica un empleo' $revokedOffer 201
 $revokedOfferId = $revokedOffer.Body.id
 Assert-Status 'Moderación aprueba el empleo' (Invoke-Api PATCH "/admin/offers/$revokedOfferId/review" @{ approved = $true; reason = 'Cumple las reglas' } $admin.accessToken) 200
 Assert-Status 'El empleo activo es público' (Invoke-Api GET "/offers/$revokedOfferId") 200
+$employerApplies = Invoke-Api POST '/applications' @{ offerId = $revokedOfferId } $company.accessToken
+Assert-Status 'Una empresa verificada no se postula a la oferta de otra empresa' $employerApplies 403
+Assert-True 'El rechazo trae el code EMPLOYER_CANNOT_APPLY y data nula' ($employerApplies.Code -eq 'EMPLOYER_CANNOT_APPLY' -and $null -eq $employerApplies.Envelope.data)
+Assert-True 'Esa empresa no queda con una postulación creada' ((Invoke-Api GET "/applications/mine?offerId=$revokedOfferId" -Token $company.accessToken).Body.page.totalElements -eq 0)
 
 $verifiedList = Invoke-Api GET '/admin/company-verifications?status=VERIFIED&size=100' -Token $admin.accessToken
 Assert-Status 'Moderación lista las verificaciones vigentes' $verifiedList 200
