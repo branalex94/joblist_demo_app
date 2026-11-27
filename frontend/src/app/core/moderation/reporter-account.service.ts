@@ -20,10 +20,16 @@ export class ReporterAccountService {
   private readonly account = inject(AccountApiService);
   private readonly stateSignal = signal<ReporterState>('loading');
   private readonly accountIdSignal = signal<number | null>(null);
+  private readonly employerSignal = signal(false);
   private subscription?: Subscription;
 
   readonly state: Signal<ReporterState> = this.stateSignal.asReadonly();
   readonly accountId: Signal<number | null> = this.accountIdSignal.asReadonly();
+  /**
+   * `true` solo cuando se sabe que la cuenta tiene el rol `EMPLOYER` (rol de `GET /me`): falso sin sesión, mientras
+   * carga y si la consulta falla. El servidor decide (`EMPLOYER_CANNOT_APPLY`); esto solo evita ofrecer la acción.
+   */
+  readonly isEmployer: Signal<boolean> = this.employerSignal.asReadonly();
 
   constructor() {
     // Depende de «hay sesión», no del token: renovar el token no vuelve a consultar la cuenta.
@@ -37,6 +43,7 @@ export class ReporterAccountService {
   private sync(hasSession: boolean): void {
     this.subscription?.unsubscribe();
     this.accountIdSignal.set(null);
+    this.employerSignal.set(false);
     if (!hasSession) {
       this.stateSignal.set('guest');
       return;
@@ -45,6 +52,7 @@ export class ReporterAccountService {
     this.subscription = this.account.getProfile().subscribe({
       next: (profile) => {
         this.accountIdSignal.set(profile.id);
+        this.employerSignal.set(profile.roles.includes('EMPLOYER'));
         this.stateSignal.set(profile.phoneVerified && profile.status === 'ACTIVE' ? 'verified' : 'unverified');
       },
       error: () => this.stateSignal.set('unavailable'),

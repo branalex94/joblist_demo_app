@@ -32,6 +32,29 @@ describe('ApplicationsApiService', () => {
     expect(total).toBe(8);
   });
 
+  it('asks for the own application to one offer with a single-item page and returns it', () => {
+    let result: ApplicantApplication | null | undefined;
+    service.mineForOffer(9).subscribe((value) => result = value);
+
+    const request = controller.expectOne((r) => r.url === 'http://localhost:8080/api/applications/mine');
+    expect(request.request.params.get('offerId')).toBe('9');
+    expect(request.request.params.get('page')).toBe('0');
+    expect(request.request.params.get('size')).toBe('1');
+    request.flush(apiOk({ content: [APPLICATION], page: { size: 1, number: 0, totalElements: 1, totalPages: 1 } }));
+
+    expect(result).toEqual(APPLICATION);
+  });
+
+  it('returns null from mineForOffer when the page is empty', () => {
+    let result: ApplicantApplication | null | undefined;
+    service.mineForOffer(9).subscribe((value) => result = value);
+
+    controller.expectOne((r) => r.url === 'http://localhost:8080/api/applications/mine')
+      .flush(apiOk({ content: [], page: { size: 1, number: 0, totalElements: 0, totalPages: 0 } }));
+
+    expect(result).toBeNull();
+  });
+
   it('returns the created application from apply', () => {
     let result: ApplicantApplication | undefined;
     service.apply(9).subscribe((value) => result = value);

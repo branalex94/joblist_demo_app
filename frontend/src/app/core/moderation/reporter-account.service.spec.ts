@@ -98,5 +98,39 @@ describe('ReporterAccountService', () => {
 
     expect(service.state()).toBe('unavailable');
     expect(service.accountId()).toBeNull();
+    expect(service.isEmployer()).toBeFalse();
+  });
+
+  it('knows the account is an employer only when the roles of the account include EMPLOYER', () => {
+    const service = setup('token-a');
+    expect(service.isEmployer()).toBeFalse();
+
+    controller.expectOne(ME).flush(profile({ roles: ['USER', 'EMPLOYER'] }));
+
+    expect(service.isEmployer()).toBeTrue();
+  });
+
+  it('is not an employer with only the user role or with administrative roles without EMPLOYER', () => {
+    const service = setup('token-a');
+    controller.expectOne(ME).flush(profile({ roles: ['USER'] }));
+    expect(service.isEmployer()).toBeFalse();
+
+    token.set(null);
+    TestBed.flushEffects();
+    token.set('token-b');
+    TestBed.flushEffects();
+    controller.expectOne(ME).flush(profile({ roles: ['ADMIN', 'MODERATOR'] }));
+    expect(service.isEmployer()).toBeFalse();
+  });
+
+  it('is not an employer without a session and forgets the role when the session ends', () => {
+    const service = setup('token-a');
+    controller.expectOne(ME).flush(profile({ roles: ['EMPLOYER'] }));
+    expect(service.isEmployer()).toBeTrue();
+
+    token.set(null);
+    TestBed.flushEffects();
+
+    expect(service.isEmployer()).toBeFalse();
   });
 });

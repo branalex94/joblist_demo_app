@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpParams } from '@angular/common/http';
+import { map } from 'rxjs';
 import { ApiHttpService } from '../http/api-http.service';
 import { Page } from '../models/page.model';
 
@@ -22,6 +23,11 @@ export class ApplicationsApiService {
   /** Las `size` postulaciones propias más recientes, con el total; para el dashboard. */
   mineRecent(size: number) {
     return this.api.get<Page<ApplicantApplication>>('/applications/mine', new HttpParams().set('page', 0).set('size', size));
+  }
+  /** La postulación propia a una oferta, o `null` si la persona no se ha postulado (una página vacía no es un error). */
+  mineForOffer(offerId: number) {
+    const params = new HttpParams().set('offerId', offerId).set('page', 0).set('size', 1);
+    return this.api.get<Page<ApplicantApplication>>('/applications/mine', params).pipe(map((page) => page.content[0] ?? null));
   }
   forOffer(offerId: number) { return this.api.getAllPages<EmployerApplication>(`/offers/${offerId}/applications`); }
   updateStatus(applicationId: number, status: ApplicationStatus) {
