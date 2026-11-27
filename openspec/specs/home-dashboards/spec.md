@@ -52,15 +52,27 @@ El dashboard público SHALL ofrecer un buscador de palabras clave, las categorí
 - **THEN** la sección muestra un estado de carga con texto contextual y `aria-busy`
 
 ### Requirement: Dashboard de usuario
-El dashboard de usuario SHALL mostrar, cada una en su propia sección: las ofertas propias más recientes con su estado, las postulaciones propias más recientes con su estado, el estado del perfil laboral, los avisos de moderación más recientes y los accesos rápidos a publicar una oferta, verificar la empresa y buscar trabajadores. Cada sección SHALL cargar de forma independiente, con su estado de carga, su estado vacío y su error, y la falla de una NO SHALL impedir mostrar las demás.
+El dashboard de usuario SHALL mostrar, cada una en su propia sección: las ofertas propias más recientes con su estado, las postulaciones propias más recientes con su estado, el estado del perfil laboral, los avisos de moderación más recientes y los accesos rápidos a publicar una oferta, verificar la empresa y buscar trabajadores. La sección de postulaciones propias SHALL NOT mostrarse a una cuenta con rol `EMPLOYER`. Cada sección SHALL cargar de forma independiente, con su estado de carga, su estado vacío y su error, y la falla de una NO SHALL impedir mostrar las demás.
 
 #### Scenario: Mis ofertas
 - **WHEN** la persona tiene ofertas
 - **THEN** la sección lista las cinco más recientes con su título y estado, el total de ofertas y un enlace a `/my-offers` para verlas todas
 
 #### Scenario: Mis postulaciones
-- **WHEN** la persona tiene postulaciones
+- **WHEN** una persona sin rol `EMPLOYER` tiene postulaciones
 - **THEN** la sección lista las cinco más recientes con el título de la oferta y su estado, el total y un enlace a `/my-applications`
+
+#### Scenario: Cuenta de empresa
+- **WHEN** una persona con rol `EMPLOYER` abre el dashboard
+- **THEN** no ve la sección de postulaciones, la interfaz no consulta `GET /api/applications/mine` y las demás secciones se muestran con normalidad
+
+#### Scenario: Aún no se sabe si es empresa
+- **WHEN** el dashboard aún está consultando la cuenta de la persona
+- **THEN** la sección de postulaciones no se muestra ni consulta sus datos hasta saber que la cuenta no es de empresa
+
+#### Scenario: No se pudo saber el rol
+- **WHEN** falla `GET /api/me` al abrir el dashboard
+- **THEN** la sección de postulaciones se muestra como a cualquier persona
 
 #### Scenario: Sin ofertas ni postulaciones
 - **WHEN** la persona no tiene ofertas, o no tiene postulaciones
@@ -95,15 +107,23 @@ El dashboard de usuario SHALL mostrar, cada una en su propia sección: las ofert
 - **THEN** cada sección muestra su propio estado de carga con texto contextual y se rellena cuando llegan sus datos, sin esperar a las demás
 
 ### Requirement: Navegación global
-La interfaz SHALL envolver las pantallas de la persona usuaria (`/`, `/offers`, `/offers/{id}`, `/publish-offer`, `/offers/edit/{id}`, `/my-offers`, `/offers/{id}/applications`, `/my-applications`, `/workers`, `/job-profile`, `/account`, `/company-verification` y `/notices`) en un layout con una cabecera común, y esas pantallas NO SHALL repetir su propia cabecera. Las pantallas de autenticación y las administrativas conservan la suya.
+La interfaz SHALL envolver las pantallas de la persona usuaria (`/`, `/offers`, `/offers/{id}`, `/publish-offer`, `/offers/edit/{id}`, `/my-offers`, `/offers/{id}/applications`, `/my-applications`, `/workers`, `/job-profile`, `/account`, `/company-verification` y `/notices`) en un layout con una cabecera común, y esas pantallas NO SHALL repetir su propia cabecera. Las pantallas de autenticación y las administrativas conservan la suya. La cabecera NO SHALL ofrecer «Mis postulaciones» a una cuenta con rol `EMPLOYER`.
 
 #### Scenario: Cabecera sin sesión
 - **WHEN** una persona sin sesión abre una pantalla con el layout
 - **THEN** la cabecera ofrece la marca (que abre `/`), «Oportunidades», «Iniciar sesión» y «Crear cuenta», y no ofrece enlaces que exigen sesión ni «Cerrar sesión»
 
 #### Scenario: Cabecera con sesión
-- **WHEN** una persona con sesión abre una pantalla con el layout
+- **WHEN** una persona con sesión y sin rol `EMPLOYER` abre una pantalla con el layout
 - **THEN** la cabecera ofrece la marca, «Oportunidades», «Publicar oferta», «Mis ofertas», «Mis postulaciones», «Mi perfil laboral», «Buscar trabajadores», «Avisos», «Mi cuenta» y «Cerrar sesión»
+
+#### Scenario: Cabecera de una cuenta de empresa
+- **WHEN** una persona con rol `EMPLOYER` abre una pantalla con el layout
+- **THEN** la cabecera ofrece los mismos enlaces que a cualquier persona con sesión, salvo «Mis postulaciones»
+
+#### Scenario: Aún no se sabe si es empresa
+- **WHEN** la cabecera aún está consultando la cuenta de la persona
+- **THEN** «Mis postulaciones» no se ofrece hasta saber que la cuenta no es de empresa; si falla `GET /api/me`, se ofrece
 
 #### Scenario: Indicador de avisos sin leer
 - **WHEN** una persona con sesión tiene avisos sin leer según `GET /api/notifications/mine/unread-count`
