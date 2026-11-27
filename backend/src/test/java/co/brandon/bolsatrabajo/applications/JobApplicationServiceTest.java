@@ -60,7 +60,7 @@ class JobApplicationServiceTest {
     void activeVerifiedApplicantCanApplyToActiveOffer() {
         UserAccount applicant = account(11L, true);
         JobOffer offer = activeOffer(90L, account(22L, true));
-        when(accounts.findById(11L)).thenReturn(Optional.of(applicant));
+        when(accounts.findWithRolesById(11L)).thenReturn(Optional.of(applicant));
         when(offers.findById(90L)).thenReturn(Optional.of(offer));
         when(applications.existsByOffer_IdAndApplicant_Id(90L, 11L)).thenReturn(false);
         when(applications.save(any(JobApplication.class))).thenAnswer(invocation -> {
@@ -80,7 +80,7 @@ class JobApplicationServiceTest {
     @Test
     void duplicateApplicationIsRejectedWithoutCreatingAnotherRecord() {
         UserAccount applicant = account(11L, true);
-        when(accounts.findById(11L)).thenReturn(Optional.of(applicant));
+        when(accounts.findWithRolesById(11L)).thenReturn(Optional.of(applicant));
         when(offers.findById(90L)).thenReturn(Optional.of(activeOffer(90L, account(22L, true))));
         when(applications.existsByOffer_IdAndApplicant_Id(90L, 11L)).thenReturn(true);
 
@@ -91,16 +91,98 @@ class JobApplicationServiceTest {
     @Test
     void applicationToPendingOfferAndUnverifiedAccountAreRejected() {
         UserAccount applicant = account(11L, true);
-        when(accounts.findById(11L)).thenReturn(Optional.of(applicant));
+        when(accounts.findWithRolesById(11L)).thenReturn(Optional.of(applicant));
         JobOffer pending = new JobOffer(account(22L, true), category(), OfferType.JOB, "Auxiliar",
                 "Descripción", "Atender clientes", "Puerto Asís", null, null, null, NOW);
         when(offers.findById(90L)).thenReturn(Optional.of(pending));
         assertConflict(() -> service.apply("11", new CreateApplicationRequest(90L)), ErrorCode.OFFER_NOT_AVAILABLE);
 
-        when(accounts.findById(11L)).thenReturn(Optional.of(account(11L, false)));
+        when(accounts.findWithRolesById(11L)).thenReturn(Optional.of(account(11L, false)));
         assertThatThrownBy(() -> service.apply("11", new CreateApplicationRequest(90L)))
                 .satisfies(ApiErrorAssertions.code(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_APPLY));
         verify(applications, never()).save(any());
+    }
+
+    @Test
+    void employerAccountCannotApplyAndNothingIsSaved() {
+        UserAccount employer = account(11L, true);
+        employer.grantRole(co.brandon.bolsatrabajo.auth.domain.AccountRole.EMPLOYER, NOW);
+        when(accounts.findWithRolesById(11L)).thenReturn(Optional.of(employer));
+        when(offers.findById(90L)).thenReturn(Optional.of(activeOffer(90L, account(22L, true))));
+
+        assertThatThrownBy(() -> service.apply("11", new CreateApplicationRequest(90L)))
+                .satisfies(ApiErrorAssertions.code(ErrorCode.EMPLOYER_CANNOT_APPLY));
+        verify(applications, never()).save(any());
+    }
+
+    @Test
+    void accountsWithoutTheEmployerRoleCanApplyEvenWithModerationRoles() {
+        for (var role : new co.brandon.bolsatrabajo.auth.domain.AccountRole[] {
+                co.brandon.bolsatrabajo.auth.domain.AccountRole.ADMIN,
+                co.brandon.bolsatrabajo.auth.domain.AccountRole.MODERATOR }) {
+            UserAccount applicant = account(11L, true);
+            applicant.grantRole(role, NOW);
+            when(accounts.findWithRolesById(11L)).thenReturn(Optional.of(applicant));
+            when(offers.findById(90L)).thenReturn(Optional.of(activeOffer(90L, account(22L, true))));
+            when(applications.save(any(JobApplication.class))).thenAnswer(invocation -> {
+                JobApplication saved = invocation.getArgument(0);
+                ReflectionTestUtils.setField(saved, "id", 101L);
+                return saved;
+            });
+
+            assertThat(service.apply("11", new CreateApplicationRequest(90L)).status())
+                    .isEqualTo(ApplicationStatus.SUBMITTED);
+        }
+    }
+
+    @Test
+    void ownerWithEmployerRoleGetsTheOwnOfferErrorAndNotTheEmployerOne() {
+        UserAccount owner = account(22L, true);
+        owner.grantRole(co.brandon.bolsatrabajo.auth.domain.AccountRole.EMPLOYER, NOW);
+        when(accounts.findWithRolesById(22L)).thenReturn(Optional.of(owner));
+        when(offers.findById(90L)).thenReturn(Optional.of(activeOffer(90L, owner)));
+
+        assertConflict(() -> service.apply("22", new CreateApplicationRequest(90L)), ErrorCode.CANNOT_APPLY_TO_OWN_OFFER);
+        verify(applications, never()).save(any());
+    }
+
+    @Test
+    void employerFacingAClosedOfferGetsTheOfferErrorFirst() {
+        UserAccount employer = account(11L, true);
+        employer.grantRole(co.brandon.bolsatrabajo.auth.domain.AccountRole.EMPLOYER, NOW);
+        JobOffer closed = activeOffer(90L, account(22L, true));
+        closed.close(NOW);
+        when(accounts.findWithRolesById(11L)).thenReturn(Optional.of(employer));
+        when(offers.findById(90L)).thenReturn(Optional.of(closed));
+
+        assertConflict(() -> service.apply("11", new CreateApplicationRequest(90L)), ErrorCode.OFFER_NOT_AVAILABLE);
+    }
+
+    @Test
+    void withAnOfferIdOnlyTheFilteredQueryIsUsed() {
+        UserAccount applicant = account(11L, true);
+        JobApplication application = new JobApplication(activeOffer(90L, account(22L, true)), applicant, NOW);
+        ReflectionTestUtils.setField(application, "id", 101L);
+        Pageable pageable = PageRequest.of(0, 1);
+        when(accounts.findById(11L)).thenReturn(Optional.of(applicant));
+        when(applications.findAllByApplicant_IdAndOffer_Id(11L, 90L, pageable))
+                .thenReturn(new PageImpl<>(java.util.List.of(application), pageable, 1));
+
+        var page = service.ownApplications("11", 90L, pageable);
+
+        assertThat(page.getContent()).singleElement().satisfies(item -> assertThat(item.offerId()).isEqualTo(90L));
+        verify(applications, never()).findAllByApplicant_Id(any(), any());
+    }
+
+    @Test
+    void withoutAnOfferIdOnlyTheCompleteQueryIsUsed() {
+        UserAccount applicant = account(11L, true);
+        Pageable pageable = PageRequest.of(0, 20);
+        when(accounts.findById(11L)).thenReturn(Optional.of(applicant));
+        when(applications.findAllByApplicant_Id(11L, pageable)).thenReturn(new PageImpl<>(java.util.List.of(), pageable, 0));
+
+        assertThat(service.ownApplications("11", null, pageable).getContent()).isEmpty();
+        verify(applications, never()).findAllByApplicant_IdAndOffer_Id(any(), any(), any());
     }
 
     @Test
@@ -113,7 +195,7 @@ class JobApplicationServiceTest {
         when(applications.findAllByApplicant_Id(11L, pageable))
                 .thenReturn(new PageImpl<>(java.util.List.of(application), pageable, 6));
 
-        var page = service.ownApplications("11", pageable);
+        var page = service.ownApplications("11", null, pageable);
 
         assertThat(page.getTotalElements()).isEqualTo(6);
         assertThat(page.getNumber()).isEqualTo(1);

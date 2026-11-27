@@ -55,8 +55,8 @@ La búsqueda pública de ofertas devuelve DTOs sin teléfono ni dirección. Los 
 
 | Método | Ruta | Acceso | Uso |
 |---|---|---|---|
-| POST | `/applications` | Postulante activo con teléfono verificado | Postularse a una oferta disponible; cuerpo `{ "offerId": 123 }`. Responde `201` con la postulación `{ id, offerId, offerTitle, status, appliedAt }` |
-| GET | `/applications/mine` | Titular | Historial de postulaciones; paginado, de la más reciente a la más antigua. Mismo objeto que devuelve `POST /applications` |
+| POST | `/applications` | Postulante activo con teléfono verificado | Postularse a una oferta disponible; cuerpo `{ "offerId": 123 }`. Responde `201` con la postulación `{ id, offerId, offerTitle, status, appliedAt }`. Las reglas se evalúan en este orden y la primera que falla responde: cuenta activa con teléfono verificado (`403` `ACCOUNT_NOT_ELIGIBLE_TO_APPLY`), oferta existente (`404` `OFFER_NOT_FOUND`), oferta activa (`409` `OFFER_NOT_AVAILABLE`), oferta propia (`409` `CANNOT_APPLY_TO_OWN_OFFER`), **cuenta de empresa** (`403` `EMPLOYER_CANNOT_APPLY`, cuenta con el rol `EMPLOYER`, leído de la cuenta y no del token) y postulación duplicada en cualquier estado (`409` `ALREADY_APPLIED`). Una postulación hecha antes de verificar la empresa se conserva |
+| GET | `/applications/mine` | Titular | Historial de postulaciones; paginado, de la más reciente a la más antigua (orden por defecto `appliedAt` descendente con `id` de desempate; `sort` admite `appliedAt` e `id`). Mismo objeto que devuelve `POST /applications`. Filtro opcional `offerId`: devuelve solo la postulación de la persona a esa oferta (página con 0 o 1 elementos; el orden y la lista blanca no cambian). Errores: `401` `UNAUTHENTICATED`, `400` `INVALID_PARAMETER` con `offerId` no numérico o menor que 1 |
 | GET | `/offers/{offerId}/applications` | Empresa titular de la oferta | Ver postulantes, sin sus teléfonos; paginado, de la más reciente a la más antigua. Cada postulación lleva `applicantId` (id numérico de la cuenta postulante, para reportarla). Una cuenta que no es titular recibe `404` `OFFER_NOT_FOUND` |
 | PATCH | `/applications/{applicationId}/status` | Empresa titular | Actualizar estado del proceso; responde `200` con la postulación `{ id, offerId, offerTitle, applicantId, applicantName, status, appliedAt, contactAvailable }`. Transiciones admitidas: `SUBMITTED` a `IN_REVIEW`, `ACCEPTED` o `REJECTED`, e `IN_REVIEW` a `ACCEPTED` o `REJECTED`; cualquier otra, incluido pedir `CLOSED` o cambiar una postulación `CLOSED`, es `409` `APPLICATION_STATUS_INVALID` |
 | GET | `/applications/{applicationId}/contact` | Empresa verificada titular | Revelar el teléfono y el enlace de WhatsApp solo para esa postulación; `200` con `data` `{ phone, whatsappUrl }` (`https://wa.me/<número en dígitos E.164 sin +>?text=<mensaje con el título de la oferta>`). Errores: `401`, `403` `VERIFIED_COMPANY_REQUIRED`, `404` `APPLICATION_NOT_FOUND`, `400` `INVALID_PARAMETER` |
@@ -330,6 +330,7 @@ Cada `code` que la API puede emitir. La prueba `ErrorCatalogDocTest` falla si es
 | `ALREADY_APPLIED` | 409 | Ya te postulaste a esta oferta. |
 | `CANNOT_APPLY_TO_OWN_OFFER` | 409 | No puedes postularte a tu propia oferta. |
 | `OFFER_NOT_AVAILABLE` | 409 | La oferta no está disponible para postulaciones. |
+| `EMPLOYER_CANNOT_APPLY` | 403 | Una cuenta de empresa no puede postularse a ofertas. |
 | `ACCOUNT_NOT_ELIGIBLE_TO_APPLY` | 403 | Necesitas una cuenta activa con teléfono verificado para postularte. |
 | `VERIFIED_COMPANY_REQUIRED` | 403 | Necesitas una cuenta de empresa verificada vigente para ver el contacto del postulante. |
 | `APPLICATION_STATUS_INVALID` | 409 | El estado de la postulación no permite este cambio. |

@@ -63,6 +63,7 @@ public enum ErrorCode {
     ALREADY_APPLIED(HttpStatus.CONFLICT, "Ya te postulaste a esta oferta."),
     CANNOT_APPLY_TO_OWN_OFFER(HttpStatus.CONFLICT, "No puedes postularte a tu propia oferta."),
     OFFER_NOT_AVAILABLE(HttpStatus.CONFLICT, "La oferta no está disponible para postulaciones."),
+    EMPLOYER_CANNOT_APPLY(HttpStatus.FORBIDDEN, "Una cuenta de empresa no puede postularse a ofertas."),
     ACCOUNT_NOT_ELIGIBLE_TO_APPLY(HttpStatus.FORBIDDEN,
             "Necesitas una cuenta activa con teléfono verificado para postularte."),
     VERIFIED_COMPANY_REQUIRED(HttpStatus.FORBIDDEN,

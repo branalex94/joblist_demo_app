@@ -1,5 +1,6 @@
 package co.brandon.bolsatrabajo.applications.api;
 
+import java.util.List;
 import java.util.Set;
 
 import org.springframework.data.domain.Pageable;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,6 +23,9 @@ import co.brandon.bolsatrabajo.applications.dto.ApplicantContactResponse;
 import co.brandon.bolsatrabajo.applications.dto.CreateApplicationRequest;
 import co.brandon.bolsatrabajo.applications.dto.EmployerApplicationResponse;
 import co.brandon.bolsatrabajo.applications.dto.UpdateApplicationStatusRequest;
+import co.brandon.bolsatrabajo.common.error.ApiErrorDetail;
+import co.brandon.bolsatrabajo.common.error.ApiException;
+import co.brandon.bolsatrabajo.common.error.ErrorCode;
 import co.brandon.bolsatrabajo.common.web.ApiResponse;
 import co.brandon.bolsatrabajo.common.web.PageRequests;
 import co.brandon.bolsatrabajo.common.web.PageResponse;
@@ -46,8 +51,12 @@ public class JobApplicationController {
 
     @GetMapping("/mine")
     public ApiResponse<PageResponse<ApplicantApplicationResponse>> mine(Authentication authentication,
-            Pageable pageable) {
-        return ApiResponse.ok(PageResponse.of(applications.ownApplications(authentication.getName(),
+            @RequestParam(required = false) Long offerId, Pageable pageable) {
+        if (offerId != null && offerId < 1) {
+            throw new ApiException(ErrorCode.INVALID_PARAMETER, ErrorCode.INVALID_PARAMETER.defaultMessage(),
+                    List.of(new ApiErrorDetail("offerId", "INVALID_VALUE", "El identificador de la oferta debe ser un número positivo.")));
+        }
+        return ApiResponse.ok(PageResponse.of(applications.ownApplications(authentication.getName(), offerId,
                 PageRequests.resolve(pageable, Sort.by(Sort.Direction.DESC, "appliedAt"), SORTABLE))));
     }
 

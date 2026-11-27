@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
 
 import co.brandon.bolsatrabajo.ApiContractIntegrationTest;
 import co.brandon.bolsatrabajo.applications.domain.ApplicationStatus;
@@ -53,6 +54,43 @@ class JobApplicationRepositoryIntegrationTest extends ApiContractIntegrationTest
 
         assertThat(applications.findAllByOffer_IdAndStatusIn(offer, List.of(ApplicationStatus.CLOSED)))
                 .extracting(JobApplication::getId).containsExactly(closed);
+    }
+
+    @Test
+    void theFilteredQueryReturnsOnlyThatPersonsApplicationToThatOffer() throws Exception {
+        long author = accountId(verifiedAccount());
+        long offer = serviceOffer(author);
+        long otherOffer = serviceOffer(author);
+        long applicant = accountId(verifiedAccount());
+        long mine = application(offer, applicant, "SUBMITTED");
+        application(otherOffer, applicant, "SUBMITTED");
+        application(offer, accountId(verifiedAccount()), "SUBMITTED");
+
+        assertThat(applications.findAllByApplicant_IdAndOffer_Id(applicant, offer, PageRequest.of(0, 1)).getContent())
+                .extracting(JobApplication::getId).containsExactly(mine);
+    }
+
+    @Test
+    void theFilteredQueryIsEmptyWhenThePersonNeverApplied() throws Exception {
+        long offer = serviceOffer(accountId(verifiedAccount()));
+        application(offer, accountId(verifiedAccount()), "SUBMITTED");
+
+        var page = applications.findAllByApplicant_IdAndOffer_Id(accountId(verifiedAccount()), offer, PageRequest.of(0, 1));
+
+        assertThat(page.getContent()).isEmpty();
+        assertThat(page.getTotalElements()).isZero();
+    }
+
+    @Test
+    void theFilteredQueryFindsAnAcceptedApplicationOnAClosedOffer() throws Exception {
+        long author = accountId(verifiedAccount());
+        long offer = serviceOffer(author);
+        long applicant = accountId(verifiedAccount());
+        long accepted = application(offer, applicant, "ACCEPTED");
+        jdbc.update("update job_offers set status = 'CLOSED' where id = ?", offer);
+
+        assertThat(applications.findAllByApplicant_IdAndOffer_Id(applicant, offer, PageRequest.of(0, 1)).getContent())
+                .extracting(JobApplication::getId).containsExactly(accepted);
     }
 
     // ---- datos --------------------------------------------------------------------------------------------

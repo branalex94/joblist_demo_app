@@ -14,6 +14,8 @@ import co.brandon.bolsatrabajo.applications.domain.JobApplication;
 public interface JobApplicationRepository extends JpaRepository<JobApplication, Long> {
     boolean existsByOffer_IdAndApplicant_Id(Long offerId, Long applicantId);
     Page<JobApplication> findAllByApplicant_Id(Long applicantId, Pageable pageable);
+    /** Las postulaciones de una persona a una oferta (0 o 1 por la restricción única); ambos parámetros siempre llevan valor. */
+    Page<JobApplication> findAllByApplicant_IdAndOffer_Id(Long applicantId, Long offerId, Pageable pageable);
     Page<JobApplication> findAllByOffer_IdAndOffer_Author_Id(Long offerId, Long authorId, Pageable pageable);
     Optional<JobApplication> findByIdAndOffer_Author_Id(Long id, Long authorId);
 

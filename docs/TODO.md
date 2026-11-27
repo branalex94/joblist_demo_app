@@ -74,6 +74,11 @@ Implementado: Flyway con `V1__baseline.sql`, `ddl-auto=validate` y `SchemaMigrat
 - [ ] 🟡 Aprobar una oferta `JOB` de una cuenta sin el rol `EMPLOYER` (por ejemplo, una oferta en `PENDING_REVIEW` de una empresa revocada) debería rechazarse.
 - [ ] 🟡 `add-offer-lifecycle-expiration` (#32) debe incluir las ofertas `INACTIVE` por revocación de la verificación (restaurar al reverificarse y cerrar al pasar el plazo).
 
+### `fix-offer-apply-eligibility`
+- [x] Una cuenta de empresa no se postula a ninguna oferta (`403 EMPLOYER_CANNOT_APPLY`, leído de la cuenta) y no ve «Mis postulaciones» en la interfaz.
+- [ ] 🟡 ¿Poder volver a postularse tras retirar una postulación? Hoy el servidor rechaza el duplicado en cualquier estado (restricción única) y ninguna pantalla permite retirar; permitirlo sería un cambio de producto y de restricción.
+- [ ] 🟡 Rechazar en el servidor las postulaciones a ofertas `SERVICE`: hoy la API las acepta y solo la interfaz deja de ofrecerlas.
+
 ### `show-address-to-verified-users`
 - [ ] ⚪ ¿La referencia general (barrio/sector) de personas es pública o solo para usuarios verificados? Recomendación: pública, porque ya no es un dato sensible.
 - [ ] ⚪ ¿La dirección de la empresa es visible también para visitantes anónimos? Recomendación: sí, es información pública.

@@ -48,7 +48,7 @@ public class JobApplicationService {
 
     @Transactional
     public ApplicantApplicationResponse apply(String subject, CreateApplicationRequest request) {
-        UserAccount applicant = findApplicant(subject);
+        UserAccount applicant = findApplicantWithRoles(subject);
         if (applicant.getStatus() != AccountStatus.ACTIVE || !applicant.isPhoneVerified()) {
             throw new ApiException(ErrorCode.ACCOUNT_NOT_ELIGIBLE_TO_APPLY);
         }
@@ -59,6 +59,10 @@ public class JobApplicationService {
         }
         if (offer.getAuthor().getId().equals(applicant.getId())) {
             throw new ApiException(ErrorCode.CANNOT_APPLY_TO_OWN_OFFER);
+        }
+        // El rol sale de la cuenta y no del token: verificar o revocar la empresa surte efecto al instante.
+        if (applicant.isEmployer()) {
+            throw new ApiException(ErrorCode.EMPLOYER_CANNOT_APPLY);
         }
         if (applications.existsByOffer_IdAndApplicant_Id(offer.getId(), applicant.getId())) {
             throw new ApiException(ErrorCode.ALREADY_APPLIED);
@@ -73,10 +77,13 @@ public class JobApplicationService {
     }
 
     @Transactional(readOnly = true)
-    public Page<ApplicantApplicationResponse> ownApplications(String subject, Pageable pageable) {
+    public Page<ApplicantApplicationResponse> ownApplications(String subject, Long offerId, Pageable pageable) {
         UserAccount applicant = findApplicant(subject);
-        return applications.findAllByApplicant_Id(applicant.getId(), pageable)
-                .map(JobApplicationService::response);
+        // Dos consultas distintas: el parámetro opcional nunca llega nulo a PostgreSQL.
+        Page<JobApplication> page = offerId == null
+                ? applications.findAllByApplicant_Id(applicant.getId(), pageable)
+                : applications.findAllByApplicant_IdAndOffer_Id(applicant.getId(), offerId, pageable);
+        return page.map(JobApplicationService::response);
     }
 
     @Transactional(readOnly = true)
@@ -114,6 +121,15 @@ public class JobApplicationService {
                 .orElseThrow(() -> new ApiException(ErrorCode.APPLICATION_NOT_FOUND));
         String phone = application.getApplicant().getPhone();
         return new ApplicantContactResponse(phone, whatsApp.link(phone, application.getOffer().getTitle()));
+    }
+
+    private UserAccount findApplicantWithRoles(String subject) {
+        try {
+            return accounts.findWithRolesById(Long.parseLong(subject))
+                    .orElseThrow(() -> new ApiException(ErrorCode.ACCOUNT_NOT_FOUND));
+        } catch (NumberFormatException exception) {
+            throw new ApiException(ErrorCode.ACCOUNT_NOT_FOUND);
+        }
     }
 
     private UserAccount findApplicant(String subject) {

@@ -369,4 +369,122 @@ class ApplicationsContractTest extends ApiContractIntegrationTest {
         expectError(json(post("/api/applications"), tokenOf(verifiedAccount()), """
                 {"offerId":%d}""".formatted(scenario.offerId())), 409, "OFFER_NOT_AVAILABLE", "/api/applications");
     }
+
+    // ---- una cuenta de empresa no se postula --------------------------------------------------------------
+
+    @Test
+    void anEmployerAccountCannotApplyToAnotherCompanysOffer() throws Exception {
+        Scenario scenario = activeOffer();
+        String employer = tokenOf(employerAccount());
+
+        expectError(json(post("/api/applications"), employer, """
+                {"offerId":%d}""".formatted(scenario.offerId())), 403, "EMPLOYER_CANNOT_APPLY", "/api/applications")
+                .andExpect(jsonPath("$.data").value((Object) null));
+        expectOk(send(get("/api/applications/mine"), employer), 200, "/api/applications/mine")
+                .andExpect(jsonPath("$.data.content").isEmpty());
+    }
+
+    @Test
+    void theRoleIsReadFromTheAccountSoATokenIssuedBeforeVerifyingTheCompanyIsRejectedToo() throws Exception {
+        Scenario scenario = activeOffer();
+        String phone = verifiedAccount();
+        String tokenBeforeVerifying = tokenOf(phone);
+        jdbc.update("insert into account_roles (account_id, role) select id, 'EMPLOYER' from user_accounts where phone = ?",
+                phone);
+
+        expectError(json(post("/api/applications"), tokenBeforeVerifying, """
+                {"offerId":%d}""".formatted(scenario.offerId())), 403, "EMPLOYER_CANNOT_APPLY", "/api/applications");
+    }
+
+    @Test
+    void theSameAccountAppliesAgainOnceItsVerificationIsRevoked() throws Exception {
+        Scenario scenario = activeOffer();
+        String phone = verifiedAccount();
+        String token = tokenOf(phone);
+        long verificationId = dataOf(json(post("/api/me/company-verification"), token, """
+                {"companyName":"Empresa que se postula","taxId":"900765432","checkDigit":"1"}""")).get("id").asLong();
+        json(patch("/api/admin/company-verifications/" + verificationId), scenario.admin(), """
+                {"approved":true,"reason":"Documentos válidos"}""");
+
+        expectError(json(post("/api/applications"), token, """
+                {"offerId":%d}""".formatted(scenario.offerId())), 403, "EMPLOYER_CANNOT_APPLY", "/api/applications");
+        json(patch("/api/admin/company-verifications/" + verificationId + "/revocation"), scenario.admin(), """
+                {"reason":"El NIT resultó falso"}""");
+
+        expectOk(json(post("/api/applications"), token, """
+                {"offerId":%d}""".formatted(scenario.offerId())), 201, "/api/applications")
+                .andExpect(jsonPath("$.data.status").value("SUBMITTED"));
+    }
+
+    @Test
+    void theOwnerKeepsGettingTheOwnOfferErrorAndNotTheEmployerOne() throws Exception {
+        Scenario scenario = activeOffer();
+
+        expectError(json(post("/api/applications"), scenario.employer(), """
+                {"offerId":%d}""".formatted(scenario.offerId())), 409, "CANNOT_APPLY_TO_OWN_OFFER", "/api/applications");
+    }
+
+    // ---- filtro por oferta de las postulaciones propias ---------------------------------------------------
+
+    @Test
+    void ownApplicationsCanBeFilteredByOffer() throws Exception {
+        Scenario first = activeOffer();
+        Scenario second = activeOffer();
+        String applicant = tokenOf(verifiedAccount());
+        long firstApplication = apply(applicant, first.offerId()).get("id").asLong();
+        apply(applicant, second.offerId());
+
+        expectOk(send(get("/api/applications/mine?offerId=" + first.offerId()), applicant), 200,
+                "/api/applications/mine")
+                .andExpect(jsonPath("$.data.content.length()").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(firstApplication))
+                .andExpect(jsonPath("$.data.content[0].offerId").value(first.offerId()))
+                .andExpect(jsonPath("$.data.page.totalElements").value(1));
+        expectOk(send(get("/api/applications/mine"), applicant), 200, "/api/applications/mine")
+                .andExpect(jsonPath("$.data.page.totalElements").value(2));
+    }
+
+    @Test
+    void theFilterIsAnEmptyPageWhenThePersonNeverApplied() throws Exception {
+        Scenario scenario = activeOffer();
+
+        expectOk(send(get("/api/applications/mine?offerId=" + scenario.offerId()), tokenOf(verifiedAccount())), 200,
+                "/api/applications/mine")
+                .andExpect(jsonPath("$.data.content").isEmpty())
+                .andExpect(jsonPath("$.data.page.totalElements").value(0));
+    }
+
+    @Test
+    void anInvalidOfferIdFilterIs400AndNoSessionIs401() throws Exception {
+        String applicant = tokenOf(verifiedAccount());
+
+        expectError(send(get("/api/applications/mine?offerId=abc"), applicant), 400, "INVALID_PARAMETER",
+                "/api/applications/mine");
+        expectError(send(get("/api/applications/mine?offerId=0"), applicant), 400, "INVALID_PARAMETER",
+                "/api/applications/mine").andExpect(jsonPath("$.details[0].field").value("offerId"));
+        expectError(send(get("/api/applications/mine?offerId=1"), null), 401, "UNAUTHENTICATED",
+                "/api/applications/mine");
+    }
+
+    // ---- reglas del servidor que fija la interfaz ---------------------------------------------------------
+
+    @Test
+    void applyingAgainIs409EvenWhenTheApplicationWasAccepted() throws Exception {
+        Scenario scenario = activeOffer();
+        String applicant = tokenOf(verifiedAccount());
+        long applicationId = apply(applicant, scenario.offerId()).get("id").asLong();
+        setStatus(scenario.employer(), applicationId, "ACCEPTED");
+
+        expectError(json(post("/api/applications"), applicant, """
+                {"offerId":%d}""".formatted(scenario.offerId())), 409, "ALREADY_APPLIED", "/api/applications");
+    }
+
+    @Test
+    void applyingToAClosedOfferIs409OfferNotAvailable() throws Exception {
+        Scenario scenario = activeOffer();
+        json(post("/api/offers/" + scenario.offerId() + "/close"), scenario.employer(), "{}");
+
+        expectError(json(post("/api/applications"), tokenOf(verifiedAccount()), """
+                {"offerId":%d}""".formatted(scenario.offerId())), 409, "OFFER_NOT_AVAILABLE", "/api/applications");
+    }
 }
