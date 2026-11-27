@@ -465,6 +465,54 @@ $recovered = Invoke-Api PATCH "/offers/$revokedOfferId" $offerBody $revokedCompa
 Assert-Status 'La empresa reverificada guarda la oferta inactiva' $recovered 200
 Assert-True 'La oferta guardada vuelve a revisión' ($recovered.Body.status -eq 'PENDING_REVIEW') "estado: $($recovered.Body.status)"
 
+Write-Host "`n== Advertencias a cuentas" -ForegroundColor Cyan
+$moderatorPhone = New-VerifiedAccount 'E2E Moderador' '8'
+$moderatorSql = "INSERT INTO account_roles (account_id, role) SELECT id, 'MODERATOR' FROM user_accounts u WHERE u.phone = '$moderatorPhone' AND u.phone_verified AND u.status = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM account_roles r WHERE r.account_id = u.id AND r.role = 'MODERATOR');"
+$moderatorPromotion = docker compose exec -T db psql -U $DbUser -d $DbName -c $moderatorSql 2>&1
+Assert-True 'Promoción local a MODERATOR' ("$moderatorPromotion" -match 'INSERT 0 1') "$moderatorPromotion"
+$moderator = Connect-Account $moderatorPhone
+$warnedPhone = New-VerifiedAccount 'E2E Advertida' '9'
+$warned = Connect-Account $warnedPhone
+$warnedId = (Invoke-Api GET '/me' -Token $warned.accessToken).Body.id
+$adminId = (Invoke-Api GET '/me' -Token $admin.accessToken).Body.id
+
+$firstWarning = Invoke-Api POST "/admin/accounts/$warnedId/warnings" @{ reason = 'Lenguaje ofensivo en una oferta' } $moderator.accessToken
+Assert-Status 'Un moderador advierte a una cuenta' $firstWarning 201
+Assert-True 'La advertencia responde la acción registrada' ($firstWarning.Code -eq 'OK' -and $firstWarning.Body.action -eq 'WARN' -and $firstWarning.Body.targetType -eq 'USER' -and $firstWarning.Body.targetId -eq $warnedId -and $firstWarning.Body.reason -eq 'Lenguaje ofensivo en una oferta' -and $null -ne $firstWarning.Body.id -and $null -ne $firstWarning.Body.createdAt)
+Assert-Status 'La cuenta advertida sigue pudiendo iniciar sesión' (Invoke-Api POST '/auth/login' @{ phone = $warnedPhone; password = $password }) 200
+Assert-Status 'La sesión de la cuenta advertida sigue vigente' (Invoke-Api GET '/me' -Token $warned.accessToken) 200
+
+$accountsList = Invoke-Api GET '/admin/accounts?sort=id,desc&size=100' -Token $moderator.accessToken
+Assert-Status 'Moderación lista las cuentas' $accountsList 200
+Assert-True 'El listado informa una advertencia en la cuenta advertida' (@($accountsList.Body.content | Where-Object { $_.id -eq $warnedId -and $_.warningCount -eq 1 }).Count -eq 1)
+Assert-True 'Una cuenta nunca advertida informa cero advertencias' (@($accountsList.Body.content | Where-Object { $_.id -eq $adminId -and $_.warningCount -eq 0 }).Count -eq 1)
+$warningHistory = Invoke-Api GET '/admin/actions?size=100' -Token $admin.accessToken
+Assert-True 'El historial registra la advertencia con el moderador como actor' (@($warningHistory.Body.content | Where-Object { $_.action -eq 'WARN' -and $_.targetId -eq $warnedId -and $_.reason -eq 'Lenguaje ofensivo en una oferta' }).Count -eq 1)
+$warnedNotices = Invoke-Api GET '/notifications/mine?size=100' -Token $warned.accessToken
+Assert-True 'La persona recibe el aviso de advertencia con el motivo, sin leer' (@($warnedNotices.Body.content | Where-Object { $_.targetType -eq 'USER' -and $_.action -eq 'WARN' -and $_.reason -eq 'Lenguaje ofensivo en una oferta' -and $null -eq $_.readAt }).Count -eq 1)
+
+Assert-Status 'Una segunda advertencia a la misma cuenta' (Invoke-Api POST "/admin/accounts/$warnedId/warnings" @{ reason = 'Reincidencia' } $moderator.accessToken) 201
+$accountsAfter = Invoke-Api GET '/admin/accounts?sort=id,desc&size=100' -Token $moderator.accessToken
+Assert-True 'El conteo sube a dos advertencias' (@($accountsAfter.Body.content | Where-Object { $_.id -eq $warnedId -and $_.warningCount -eq 2 }).Count -eq 1)
+
+$blankWarning = Invoke-Api POST "/admin/accounts/$warnedId/warnings" @{ reason = '   ' } $moderator.accessToken
+Assert-Status 'Advertir con el motivo en blanco es rechazado' $blankWarning 400
+Assert-True 'El rechazo trae VALIDATION_FAILED con el campo reason' ($blankWarning.Code -eq 'VALIDATION_FAILED' -and @($blankWarning.Envelope.details | Where-Object { $_.field -eq 'reason' }).Count -ge 1)
+Assert-Status 'Advertir a una cuenta inexistente da 404' (Invoke-Api POST '/admin/accounts/999999999/warnings' @{ reason = 'Motivo' } $moderator.accessToken) 404
+Assert-Status 'Una persona sin rol administrativo no advierte' (Invoke-Api POST "/admin/accounts/$warnedId/warnings" @{ reason = 'Motivo' } $acceptedApplicant.accessToken) 403
+Assert-Status 'Sin sesión no se advierte' (Invoke-Api POST "/admin/accounts/$warnedId/warnings" @{ reason = 'Motivo' }) 401
+$moderatorOnAdmin = Invoke-Api POST "/admin/accounts/$adminId/warnings" @{ reason = 'Motivo' } $moderator.accessToken
+Assert-Status 'Un moderador no advierte a un administrador' $moderatorOnAdmin 403
+Assert-True 'El rechazo trae el code ADMIN_WARNING_FORBIDDEN y data nula' ($moderatorOnAdmin.Code -eq 'ADMIN_WARNING_FORBIDDEN' -and $null -eq $moderatorOnAdmin.Envelope.data)
+Assert-Status 'Un administrador advierte a otro administrador' (Invoke-Api POST "/admin/accounts/$adminId/warnings" @{ reason = 'Uso indebido de la cuenta' } $admin.accessToken) 201
+
+$suspendedWarned = Invoke-Api PATCH "/admin/accounts/$warnedId/suspension" @{ suspendedUntil = $null; reason = 'Reportes acumulados' } $admin.accessToken
+Assert-Status 'Suspender una cuenta advertida' $suspendedWarned 200
+Assert-True 'La suspensión informa las dos advertencias' ($suspendedWarned.Body.warningCount -eq 2)
+$restoredWarned = Invoke-Api PATCH "/admin/accounts/$warnedId/restore" @{ reason = 'Apelación aceptada' } $admin.accessToken
+Assert-Status 'Restaurar una cuenta advertida' $restoredWarned 200
+Assert-True 'La restauración informa las dos advertencias' ($restoredWarned.Body.warningCount -eq 2)
+
 if ($VerifyPersistence) {
     Write-Host "`n== Persistencia tras reiniciar el stack" -ForegroundColor Cyan
     Invoke-Compose down
