@@ -47,6 +47,14 @@ describe('AppHeaderComponent', () => {
   const hrefs = (fixture: { nativeElement: unknown }) =>
     Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('nav a')).map((a) => a.getAttribute('href'));
 
+  /** «Moderación» y «Mis postulaciones» consultan la cuenta cada uno: todas las peticiones se responden igual. */
+  function answerAccount(fixture: { detectChanges(): void }, roles: string[]) {
+    const requests = controller.match(ME);
+    expect(requests.length).toBeGreaterThan(0);
+    requests.forEach((request) => request.flush(account(roles)));
+    fixture.detectChanges();
+  }
+
   afterEach(() => controller.verify());
 
   it('offers the brand, the public list and the sign-in links to a visitor, and nothing that needs a session', () => {
@@ -68,8 +76,7 @@ describe('AppHeaderComponent', () => {
 
   it('offers the member links and the logout action to a signed-in person', () => {
     const fixture = setup('token');
-    controller.expectOne(ME).flush(account(['USER']));
-    fixture.detectChanges();
+    answerAccount(fixture, ['USER']);
 
     expect(links(fixture)).toEqual([
       'Oportunidades', 'Publicar oferta', 'Mis ofertas', 'Mis postulaciones', 'Mi perfil laboral', 'Buscar trabajadores', 'Avisos', 'Mi cuenta',
@@ -83,8 +90,7 @@ describe('AppHeaderComponent', () => {
 
   it('shows the unread count next to Avisos with an accessible text', () => {
     const fixture = setup('token', 3);
-    controller.expectOne(ME).flush(account(['USER']));
-    fixture.detectChanges();
+    answerAccount(fixture, ['USER']);
 
     const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/notices"]') as HTMLElement;
     expect(link.querySelector('.unread-count')?.textContent?.trim()).toBe('3');
@@ -93,8 +99,7 @@ describe('AppHeaderComponent', () => {
 
   it('names a single unread notice in the singular', () => {
     const fixture = setup('token', 1);
-    controller.expectOne(ME).flush(account(['USER']));
-    fixture.detectChanges();
+    answerAccount(fixture, ['USER']);
 
     expect((fixture.nativeElement as HTMLElement).querySelector('a[href="/notices"] .visually-hidden')?.textContent)
       .toBe('1 aviso sin leer');
@@ -102,8 +107,7 @@ describe('AppHeaderComponent', () => {
 
   it('shows Avisos without an indicator when nothing is unread', () => {
     const fixture = setup('token', 0);
-    controller.expectOne(ME).flush(account(['USER']));
-    fixture.detectChanges();
+    answerAccount(fixture, ['USER']);
 
     const link = (fixture.nativeElement as HTMLElement).querySelector('a[href="/notices"]') as HTMLElement;
     expect(link.textContent?.trim()).toBe('Avisos');
@@ -112,8 +116,7 @@ describe('AppHeaderComponent', () => {
 
   it('shows Avisos without an indicator or an error when the count fails, and keeps the rest of the navigation', () => {
     const fixture = setup('token', 'fails');
-    controller.expectOne(ME).flush(account(['USER']));
-    fixture.detectChanges();
+    answerAccount(fixture, ['USER']);
 
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('a[href="/notices"] .unread-count')).toBeNull();
@@ -130,18 +133,63 @@ describe('AppHeaderComponent', () => {
   for (const role of ['ADMIN', 'MODERATOR']) {
     it(`shows Moderación to ${role}`, () => {
       const fixture = setup('token');
-      controller.expectOne(ME).flush(account(['USER', role]));
-      fixture.detectChanges();
+      answerAccount(fixture, ['USER', role]);
 
       expect(links(fixture)).toContain('Moderación');
       expect(hrefs(fixture)).toContain('/admin/offers');
     });
   }
 
+  describe('Mis postulaciones', () => {
+    it('is not offered to a company account, and the rest of the navigation stays', () => {
+      const fixture = setup('token');
+      answerAccount(fixture, ['USER', 'EMPLOYER']);
+
+      expect(links(fixture)).not.toContain('Mis postulaciones');
+      expect(hrefs(fixture)).not.toContain('/my-applications');
+      expect(links(fixture)).toEqual([
+        'Oportunidades', 'Publicar oferta', 'Mis ofertas', 'Mi perfil laboral', 'Buscar trabajadores', 'Avisos', 'Mi cuenta',
+      ]);
+    });
+
+    it('is offered to an ordinary account and to one with administrative roles but not EMPLOYER', () => {
+      const ordinary = setup('token');
+      answerAccount(ordinary, ['USER']);
+      expect(links(ordinary)).toContain('Mis postulaciones');
+      TestBed.resetTestingModule();
+
+      const staff = setup('token');
+      answerAccount(staff, ['USER', 'MODERATOR']);
+      expect(links(staff)).toContain('Mis postulaciones');
+    });
+
+    it('is not shown while the account is still loading', () => {
+      const fixture = setup('token');
+
+      expect(links(fixture)).not.toContain('Mis postulaciones');
+      expect(links(fixture)).toContain('Mi cuenta');
+      controller.match(ME).forEach((request) => request.flush(account(['USER'])));
+    });
+
+    it('is shown when the account cannot be read, as to any person', () => {
+      const fixture = setup('token');
+      controller.match(ME).forEach((request) =>
+        request.flush(apiError('INTERNAL_ERROR', 'Error'), { status: 500, statusText: 'Server Error' }));
+      fixture.detectChanges();
+
+      expect(links(fixture)).toContain('Mis postulaciones');
+    });
+
+    it('has no session links for a visitor', () => {
+      const fixture = setup(null);
+
+      expect(links(fixture)).not.toContain('Mis postulaciones');
+    });
+  });
+
   it('does not show Moderación to an employer', () => {
     const fixture = setup('token');
-    controller.expectOne(ME).flush(account(['USER', 'EMPLOYER']));
-    fixture.detectChanges();
+    answerAccount(fixture, ['USER', 'EMPLOYER']);
 
     expect(links(fixture)).not.toContain('Moderación');
   });

@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard } from './core/auth/auth.guards';
+import { authGuard, notEmployerGuard } from './core/auth/auth.guards';
 import { AppShellComponent } from './core/layout/app-shell/app-shell.component';
 import { DEFAULT_DESTINATION } from './core/navigation/default-destination';
 import { designGuideRoutes } from './design-guide/design-guide.routes';
@@ -20,7 +20,7 @@ const shellRoutes: Routes = [
   { path: 'notices', loadComponent: () => import('./features/notices/pages/notices/notices-page.component').then((m) => m.NoticesPageComponent), canActivate: [authGuard], title: 'Mis avisos' },
   { path: 'workers', loadComponent: () => import('./features/profiles/pages/profile-search/profile-search-page.component').then((m) => m.ProfileSearchPageComponent), canActivate: [authGuard], title: 'Buscar trabajadores' },
   { path: 'job-profile', loadComponent: () => import('./features/profiles/pages/job-seeker-profile/job-seeker-profile-page.component').then((m) => m.JobSeekerProfilePageComponent), canActivate: [authGuard], title: 'Perfil laboral' },
-  { path: 'my-applications', loadComponent: () => import('./features/applications/pages/my-applications/my-applications-page.component').then((m) => m.MyApplicationsPageComponent), canActivate: [authGuard], title: 'Mis postulaciones' },
+  { path: 'my-applications', loadComponent: () => import('./features/applications/pages/my-applications/my-applications-page.component').then((m) => m.MyApplicationsPageComponent), canActivate: [authGuard, notEmployerGuard], title: 'Mis postulaciones' },
 ];
 
 export const routes: Routes = [

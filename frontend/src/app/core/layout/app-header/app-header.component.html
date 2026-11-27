@@ -11,17 +11,19 @@
       }
       @if (session.isAuthenticated()) {
         @for (link of memberLinks; track link.path) {
-          <a [routerLink]="link.path"
-            >{{ link.label }}
-            @if (link.unread && unreadNotices() > 0) {
-              <span
-                class="unread-count"
-                aria-hidden="true"
-                >{{ unreadNotices() }}</span><span class="visually-hidden">{{
-                unreadText(unreadNotices())
-              }}</span>
-            }
-          </a>
+          @if (!link.notEmployer || showNotEmployerLinks()) {
+            <a [routerLink]="link.path"
+              >{{ link.label }}
+              @if (link.unread && unreadNotices() > 0) {
+                <span
+                  class="unread-count"
+                  aria-hidden="true"
+                  >{{ unreadNotices() }}</span><span class="visually-hidden">{{
+                  unreadText(unreadNotices())
+                }}</span>
+              }
+            </a>
+          }
         }
         <app-admin-link />
         <app-logout-button />

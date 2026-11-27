@@ -14,7 +14,9 @@
   </section>
   <div class="grid">
     <app-user-offers-section />
-    <app-user-applications-section />
+    @if (showApplications()) {
+      <app-user-applications-section />
+    }
     <app-user-profile-section />
     <app-user-notices-section />
   </div>

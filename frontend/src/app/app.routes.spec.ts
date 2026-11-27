@@ -4,7 +4,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { routes } from './app.routes';
-import { authGuard } from './core/auth/auth.guards';
+import { authGuard, notEmployerGuard } from './core/auth/auth.guards';
 import { AppShellComponent } from './core/layout/app-shell/app-shell.component';
 import { DEFAULT_DESTINATION } from './core/navigation/default-destination';
 import { apiOk } from './core/http/api-envelope.testing';
@@ -47,6 +47,13 @@ describe('application routes', () => {
       expect(route).withContext(path).toBeDefined();
       expect(route!.title).withContext(path).toBe(title);
       expect(route!.canActivate?.includes(authGuard) ?? false).withContext(path).toBe(guarded);
+    }
+  });
+
+  it('guards «Mis postulaciones» with the session first and then with the not-employer check, and no other route with the latter', () => {
+    expect(child('my-applications')!.canActivate).toEqual([authGuard, notEmployerGuard]);
+    for (const route of children.filter((item) => item.path !== 'my-applications')) {
+      expect(route.canActivate?.includes(notEmployerGuard) ?? false).withContext(String(route.path)).toBeFalse();
     }
   });
 
