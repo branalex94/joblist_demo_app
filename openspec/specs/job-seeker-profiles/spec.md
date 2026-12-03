@@ -310,7 +310,7 @@ La pantalla «Perfil laboral» SHALL dejar de mostrar el estado de carga y habil
 - **THEN** desaparece el estado de carga y el formulario queda vacío y habilitado, sin mostrar error
 
 ### Requirement: Ubicación de los errores en el perfil laboral
-El formulario «Perfil laboral» SHALL mostrar cada error de un campo debajo de ese campo y SHALL mostrar el error general del guardado y el mensaje de éxito inmediatamente encima del botón de guardado.
+El formulario «Perfil laboral» SHALL mostrar cada error de un campo debajo de ese campo y SHALL mostrar el error general del guardado inmediatamente encima del botón de guardado. El resultado de un guardado exitoso SHALL informarse con un toast.
 
 #### Scenario: Error de validación del servidor con detalle por campo
 - **WHEN** el servidor responde `400 VALIDATION_FAILED` con `details` para un campo del formulario, por ejemplo `skills`
@@ -322,7 +322,7 @@ El formulario «Perfil laboral» SHALL mostrar cada error de un campo debajo de 
 
 #### Scenario: Guardado exitoso
 - **WHEN** el servidor acepta el perfil
-- **THEN** «Tu perfil laboral se guardó correctamente.» se muestra inmediatamente encima del botón de guardado
+- **THEN** se muestra el toast «Tu perfil laboral se guardó correctamente.» y el formulario no deja un mensaje fijo de éxito
 
 #### Scenario: Campo obligatorio vacío o inválido
 - **WHEN** la persona deja vacío o inválido un campo obligatorio después de haberlo tocado

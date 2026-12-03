@@ -214,23 +214,27 @@ El sistema SHALL ofrecer `POST /offers/{offerId}/close`, que cierra una oferta a
 - **THEN** responde 400 con `code` `INVALID_PARAMETER` y `data` null
 
 ### Requirement: Cierre de oferta desde la interfaz
-La página «Mis ofertas» SHALL ofrecer al autor la acción «Cerrar oferta (vacante cubierta)» en sus ofertas activas, con una confirmación en la misma página, y SHALL mostrar el estado `CLOSED` como «Vacante cerrada».
+La página «Mis ofertas» SHALL ofrecer al autor la acción «Cerrar oferta (vacante cubierta)» en sus ofertas activas, que SHALL abrir el diálogo de acción como confirmación, y SHALL mostrar el estado `CLOSED` como «Vacante cerrada». El resultado SHALL informarse con un toast; la tarjeta NO SHALL llevar una confirmación inline.
 
 #### Scenario: Autor confirma el cierre
-- **WHEN** el autor activa «Cerrar oferta (vacante cubierta)» y confirma
-- **THEN** la página envía `POST /offers/{offerId}/close`, muestra la oferta como «Vacante cerrada» con la respuesta del servidor y deja de ofrecer «Editar» y «Cerrar oferta» sobre ella
+- **WHEN** el autor activa «Cerrar oferta (vacante cubierta)» y confirma en el diálogo «Cerrar la oferta «<título>»»
+- **THEN** la página envía `POST /offers/{offerId}/close`, cierra el diálogo, muestra la oferta como «Vacante cerrada» con la respuesta del servidor, muestra el toast «Se cerró la oferta «<título>».» y deja de ofrecer «Editar» y «Cerrar oferta» sobre ella
 
 #### Scenario: Autor cancela la confirmación
-- **WHEN** el autor activa «Cerrar oferta (vacante cubierta)» y cancela
-- **THEN** no se envía ninguna solicitud y la oferta sigue activa
+- **WHEN** el autor activa «Cerrar oferta (vacante cubierta)» y cancela o pulsa Escape
+- **THEN** no se envía ninguna solicitud, no se muestra un toast y la oferta sigue activa
+
+#### Scenario: El diálogo explica la consecuencia
+- **WHEN** el autor activa «Cerrar oferta (vacante cubierta)»
+- **THEN** el diálogo no pide motivo, dice que las postulaciones abiertas pasarán a «Oferta cerrada» y que la acción no se puede deshacer, da el foco inicial a «Cancelar» y su botón de confirmar es de tono destructivo
 
 #### Scenario: Cierre en curso
 - **WHEN** la solicitud de cierre está en curso
-- **THEN** la acción de la oferta queda deshabilitada y se muestra un estado de carga con texto contextual
+- **THEN** el diálogo muestra «Enviando…», deshabilita sus botones y no se puede cerrar, y la acción de las ofertas queda deshabilitada
 
 #### Scenario: El servidor rechaza el cierre
 - **WHEN** el servidor responde un error al cierre, por ejemplo `OFFER_STATE_INVALID`
-- **THEN** la página muestra el mensaje del servidor junto a esa oferta, sin bloquearse, y la oferta conserva el estado que tenía
+- **THEN** el diálogo sigue abierto con el mensaje del servidor junto a sus botones, sin bloquearse, y la oferta conserva el estado que tenía
 
 #### Scenario: Oferta que no es activa
 - **WHEN** la oferta está pendiente de revisión, inactiva, rechazada, oculta o cerrada
@@ -297,7 +301,7 @@ El formulario de publicación y edición de ofertas SHALL rechazar, antes de env
 - **THEN** su mensaje se muestra debajo de los campos de salario, no como error general
 
 ### Requirement: Ubicación de los errores en el formulario de publicación
-El formulario de publicación y edición de ofertas SHALL mostrar cada error de un campo debajo de ese campo y SHALL mostrar el error general del envío, el aviso para verificar la empresa y el mensaje de éxito inmediatamente encima del botón de envío.
+El formulario de publicación y edición de ofertas SHALL mostrar cada error de un campo debajo de ese campo y SHALL mostrar el error general del envío y el aviso para verificar la empresa inmediatamente encima del botón de envío. El resultado de un guardado exitoso SHALL informarse con un toast.
 
 #### Scenario: Error de validación del servidor con detalle por campo
 - **WHEN** el servidor responde `400 VALIDATION_FAILED` con `details` para un campo del formulario, por ejemplo `contactEmail`
@@ -313,7 +317,7 @@ El formulario de publicación y edición de ofertas SHALL mostrar cada error de 
 
 #### Scenario: Guardado exitoso
 - **WHEN** el servidor acepta la oferta
-- **THEN** el mensaje con el estado de la oferta se muestra inmediatamente encima del botón de envío
+- **THEN** se muestra un toast con el estado de la oferta («La oferta quedó en estado <estado>.») y el formulario no deja un mensaje fijo de éxito
 
 #### Scenario: Un nuevo envío limpia los errores anteriores
 - **WHEN** la persona vuelve a enviar el formulario
@@ -374,7 +378,7 @@ La página «Mis ofertas» SHALL permitir filtrar la lista por estado, entre «T
 - **THEN** la página indica que no hay ofertas con ese estado y ofrece volver a «Todas»
 
 ### Requirement: Formulario de publicación sin listado de ofertas propias
-La pantalla de publicación y edición de ofertas (`/publish-offer` y `/offers/edit/{offerId}`) NO SHALL listar las ofertas propias, y tras un guardado exitoso SHALL ofrecer el enlace «Ver mis ofertas», que abre `/my-offers`.
+La pantalla de publicación y edición de ofertas (`/publish-offer` y `/offers/edit/{offerId}`) NO SHALL listar las ofertas propias, y tras un guardado exitoso SHALL ofrecer el enlace «Ver mis ofertas», que abre `/my-offers`, como enlace persistente de la pantalla porque el toast del resultado no lleva enlaces.
 
 #### Scenario: Abrir el formulario de publicación
 - **WHEN** una persona con ofertas abre `/publish-offer`
@@ -382,7 +386,7 @@ La pantalla de publicación y edición de ofertas (`/publish-offer` y `/offers/e
 
 #### Scenario: Guardado exitoso
 - **WHEN** el servidor acepta la oferta publicada o editada
-- **THEN** el mensaje de éxito incluye el enlace «Ver mis ofertas», que abre `/my-offers`
+- **THEN** se muestra el toast de éxito y la pantalla ofrece el enlace «Ver mis ofertas», que abre `/my-offers`, y no lo muestra antes del primer guardado exitoso
 
 ### Requirement: Identificador del autor en la consulta pública de ofertas
 El sistema SHALL incluir `authorId` (numérico) en cada oferta de las consultas públicas `GET /offers` y `GET /offers/{offerId}`, para que la interfaz pueda reportar al autor y no ofrecerle reportarse a sí mismo. La respuesta SHALL NOT incluir su teléfono ni su dirección.
