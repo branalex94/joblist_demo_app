@@ -22,20 +22,36 @@
     <input
       name="name"
       [(ngModel)]="name"
-      maxlength="80"
+      [attr.maxlength]="maxNameLength"
       required
       placeholder="Nueva categoría"
-      [disabled]="loading() || creating() || updatingCategoryId() !== null"
+      [disabled]="loading() || creating()"
     />
     <button
       type="submit"
-      [disabled]="loading() || creating() || !name.trim() || updatingCategoryId() !== null"
+      [disabled]="loading() || creating() || !name.trim()"
     >
       {{ creating() ? 'Creando…' : 'Crear categoría' }}
     </button>
   </form>
-  @if (message()) {
-    <p role="status">{{ message() }}</p>
+  @if (createError()) {
+    <p
+      class="field-error"
+      role="alert"
+    >
+      {{ createError() }}
+    </p>
+  }
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" />
+    <button
+      type="button"
+      class="secondary"
+      [disabled]="loading()"
+      (click)="load()"
+    >
+      Reintentar
+    </button>
   }
   @if (creating()) {
     <app-loading-state message="Creando categoría…" />
@@ -44,34 +60,49 @@
     <app-loading-state message="Cargando categorías…" />
   }
 
-  <section [attr.aria-busy]="loading() || updatingCategoryId() !== null">
+  <section [attr.aria-busy]="loading()">
     @for (category of categories(); track category.id) {
-      <article>
+      <article [attr.data-category-id]="category.id">
         <span>{{ category.name }}</span>
         <small>{{ category.active ? 'Activa' : 'Inactiva' }}</small>
         <div>
           <button
             class="secondary"
-            [disabled]="loading() || creating() || updatingCategoryId() !== null"
+            [disabled]="loading() || creating()"
             (click)="rename(category)"
           >
-            {{ updatingCategoryId() === category.id ? 'Actualizando…' : 'Renombrar' }}
+            Renombrar
           </button>
           @if (category.active) {
             <button
               class="danger"
-              [disabled]="loading() || creating() || updatingCategoryId() !== null"
+              [disabled]="loading() || creating()"
               (click)="deactivate(category)"
             >
-              {{ updatingCategoryId() === category.id ? 'Actualizando…' : 'Desactivar' }}
+              Desactivar
             </button>
           }
         </div>
       </article>
     } @empty {
-      @if (!loading()) {
+      @if (!loading() && !loadError()) {
         <p>No hay categorías registradas.</p>
       }
     }
   </section>
 </main>
+
+<ng-template
+  #renameFields
+  let-busy="busy"
+>
+  <label class="rename-field"
+    >Nombre
+    <input
+      [value]="renameName()"
+      [attr.maxlength]="maxNameLength"
+      [disabled]="busy()"
+      (input)="setRenameName($any($event.target).value)"
+    />
+  </label>
+</ng-template>

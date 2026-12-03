@@ -28,11 +28,11 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 4. Categorías (`/admin/categories`)
 
-- [ ] 4.1 Crear: éxito con el toast «Se creó la categoría «<nombre>».», error junto al botón con el nombre conservado, e indicador apagado con `finalize()` en lugar de `complete`. Verificar con el spec: éxito, error del servidor y el botón de nuevo disponible tras el error.
-- [ ] 4.2 Renombrar en el diálogo «Renombrar la categoría «<nombre>»» con un campo «Nombre» propio (80 caracteres, precargado) y `canConfirm` falso si está vacío o igual al actual, sin motivo; quitar `window.prompt`. Verificar con el spec: envía el nombre recortado, reordena la lista, toast «Se renombró la categoría «<nombre nuevo>».» y el error del servidor queda en el diálogo.
-- [ ] 4.3 Desactivar en el diálogo «Desactivar la categoría «<nombre>»» sin motivo ni campos, con la consecuencia, el foco inicial en «Cancelar» y `tone: 'danger'`; toast «Se desactivó la categoría «<nombre>».». Verificar con el spec: no envía nada hasta confirmar y la categoría pasa a «Inactiva» sin el botón.
-- [ ] 4.4 Separar `loadError` (con `app-error-state` y reintento) de las acciones y quitar `message`, `updatingCategoryId` y `updateCategory`. Verificar con el spec que un error de carga no es un toast y que ninguna señal `message` queda.
-- [ ] 4.5 Ejecutar `npm run format` y verificar con `npm run format:check`.
+- [x] 4.1 Crear: éxito con el toast «Se creó la categoría «<nombre>».», error junto al botón con el nombre conservado, e indicador apagado con `finalize()` en lugar de `complete`. Verificar con el spec: éxito, error del servidor y el botón de nuevo disponible tras el error.
+- [x] 4.2 Renombrar en el diálogo «Renombrar la categoría «<nombre>»» con un campo «Nombre» propio (80 caracteres, precargado) y `canConfirm` falso si está vacío o igual al actual, sin motivo; quitar `window.prompt`. Verificar con el spec: envía el nombre recortado, reordena la lista, toast «Se renombró la categoría «<nombre nuevo>».» y el error del servidor queda en el diálogo.
+- [x] 4.3 Desactivar en el diálogo «Desactivar la categoría «<nombre>»» sin motivo ni campos, con la consecuencia, el foco inicial en «Cancelar» y `tone: 'danger'`; toast «Se desactivó la categoría «<nombre>».». Verificar con el spec: no envía nada hasta confirmar y la categoría pasa a «Inactiva» sin el botón.
+- [x] 4.4 Separar `loadError` (con `app-error-state` y reintento) de las acciones y quitar `message`, `updatingCategoryId` y `updateCategory`. Verificar con el spec que un error de carga no es un toast y que ninguna señal `message` queda.
+- [x] 4.5 Ejecutar `npm run format` y verificar con `npm run format:check`.
 
 ## 5. Comprobación contra el regreso al patrón anterior
 
