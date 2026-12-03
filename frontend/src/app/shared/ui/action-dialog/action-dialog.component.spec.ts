@@ -181,6 +181,36 @@ describe('ActionDialogComponent', () => {
       expect(fieldError()).toBeNull();
     });
 
+    it('takes the obligation from a signal: optional while it is false, required once it is true', () => {
+      const required = signal(false);
+      const run = jasmine.createSpy('run').and.returnValue(of('ok'));
+      create({ run, reason: { label: 'Explicación', required, maxLength: 1000, missingMessage: 'Indica de qué se trata' } });
+      expect(element().querySelector('.hint')!.textContent).toContain('opcional');
+
+      required.set(true);
+      update();
+      expect(element().querySelector('.hint')).toBeNull();
+      confirm();
+      expect(run).not.toHaveBeenCalled();
+      expect(fieldError()).toBe('Indica de qué se trata');
+      expect(textarea()!.getAttribute('aria-invalid')).toBe('true');
+
+      required.set(false);
+      update();
+      expect(element().querySelector('.hint')!.textContent).toContain('opcional');
+      confirm();
+      expect(run).toHaveBeenCalledOnceWith({ reason: '' });
+    });
+
+    it('still accepts a plain boolean, as every screen did before the signal was allowed', () => {
+      create({ reason: { label: 'Motivo', required: true, maxLength: 50, missingMessage: 'Falta.' } });
+      expect(element().querySelector('.hint')).toBeNull();
+
+      confirm();
+
+      expect(fieldError()).toBe('Falta.');
+    });
+
     it('limits the field to the maximum of the action and counts what is left', () => {
       create({ reason: { label: 'Motivo', required: true, maxLength: 50, missingMessage: 'Falta.' } });
       expect(textarea()!.getAttribute('maxlength')).toBe('50');

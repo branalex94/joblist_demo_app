@@ -28,7 +28,7 @@
       <label class="field">
         <span
           >{{ reason.label }}
-          @if (!reason.required) {
+          @if (!isReasonRequired()) {
             <span class="hint">(opcional)</span>
           }
         </span>

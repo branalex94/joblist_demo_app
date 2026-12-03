@@ -95,6 +95,12 @@ export class ActionDialogComponent {
     if (value.trim()) this.reasonError.set(null);
   }
 
+  /** El motivo es obligatorio ahora mismo: un valor fijo o el de la señal que declaró la pantalla. */
+  protected isReasonRequired(): boolean {
+    const required = this.config.reason?.required;
+    return typeof required === 'function' ? required() : (required ?? false);
+  }
+
   protected canConfirm(): boolean {
     return this.config.canConfirm ? this.config.canConfirm() : true;
   }
@@ -104,8 +110,8 @@ export class ActionDialogComponent {
     if (this.busy() || !this.canConfirm()) return;
 
     const reason = this.reasonText().trim();
-    if (this.config.reason?.required && !reason) {
-      this.reasonError.set(this.config.reason.missingMessage);
+    if (this.isReasonRequired() && !reason) {
+      this.reasonError.set(this.config.reason?.missingMessage ?? null);
       this.reasonField?.nativeElement.focus();
       return;
     }

@@ -4,8 +4,8 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 1. El diálogo: motivo con obligatoriedad dinámica
 
-- [ ] 1.1 Cambiar `ActionDialogReason.required` en `core/feedback/action-dialog.model.ts` a `boolean | Signal<boolean>` y leerlo con una sola función en `shared/ui/action-dialog/action-dialog.component.ts` y en su plantilla (el «(opcional)» y la validación al confirmar). Verificar con el spec del componente: con una señal falsa muestra «(opcional)» y confirma vacío, con la señal en verdadero oculta «(opcional)», muestra el error bajo el campo al confirmar vacío y no envía; y que `/admin/users` sigue pasando con un booleano.
-- [ ] 1.2 Cubrir en `core/feedback/action-dialog.service.spec.ts` el caso de la señal que cambia mientras el diálogo está abierto. Documentar el cambio en el punto 14 de `docs/frontend_conventions.md` y verificar con `npm run format:check` y con la prueba del servicio.
+- [x] 1.1 Cambiar `ActionDialogReason.required` en `core/feedback/action-dialog.model.ts` a `boolean | Signal<boolean>` y leerlo con una sola función en `shared/ui/action-dialog/action-dialog.component.ts` y en su plantilla (el «(opcional)» y la validación al confirmar). Verificar con el spec del componente: con una señal falsa muestra «(opcional)» y confirma vacío, con la señal en verdadero oculta «(opcional)», muestra el error bajo el campo al confirmar vacío y no envía; y que `/admin/users` sigue pasando con un booleano.
+- [x] 1.2 Cubrir en `core/feedback/action-dialog.service.spec.ts` el caso de la señal que cambia mientras el diálogo está abierto. Documentar el cambio en el punto 14 de `docs/frontend_conventions.md` y verificar con `npm run format:check` y con la prueba del servicio.
 
 ## 2. Reportar (`app-report-action`)
 

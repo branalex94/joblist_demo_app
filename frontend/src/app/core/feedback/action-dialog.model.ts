@@ -5,7 +5,11 @@ import { Observable } from 'rxjs';
 export interface ActionDialogReason {
   /** La etiqueta del campo, por ejemplo «Motivo de la advertencia». */
   label: string;
-  required: boolean;
+  /**
+   * Obligatorio u opcional. Una señal permite que dependa de un campo propio de la acción: reportar exige la
+   * explicación solo con la categoría «Otro (indicar)».
+   */
+  required: boolean | Signal<boolean>;
   /** El máximo de caracteres que acepta el servidor para esta acción. */
   maxLength: number;
   /** El error bajo el campo cuando es obligatorio y está vacío, por ejemplo «Escribe el motivo de la advertencia.». */

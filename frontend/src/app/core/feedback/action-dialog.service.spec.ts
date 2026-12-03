@@ -222,6 +222,28 @@ describe('ActionDialogService', () => {
     });
   });
 
+  describe('a reason whose obligation depends on an own field', () => {
+    it('follows the screen: a signal that changes while the dialog is open changes what is demanded', () => {
+      const required = signal(false);
+      const run = jasmine.createSpy('run').and.returnValue(of('ok'));
+      open({ reason: { ...REASON, required, missingMessage: 'Indica de qué se trata' }, run });
+      expect(document.querySelector('dialog .hint')!.textContent).toContain('opcional');
+
+      required.set(true);
+      flush();
+      confirm();
+
+      expect(run).not.toHaveBeenCalled();
+      expect(document.querySelector('dialog .field-error')!.textContent).toContain('Indica de qué se trata');
+
+      required.set(false);
+      flush();
+      confirm();
+
+      expect(run).toHaveBeenCalledOnceWith({ reason: '' });
+    });
+  });
+
   describe('without a reason', () => {
     it('is a plain confirmation: no field, and the operation receives an empty reason', () => {
       const run = jasmine.createSpy('run').and.returnValue(of('ok'));
