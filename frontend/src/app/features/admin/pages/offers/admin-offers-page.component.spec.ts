@@ -1,9 +1,11 @@
-import { TestBed } from '@angular/core/testing';
+import { ApplicationRef } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { apiError, apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
 import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
+import { ToastService } from '../../../../core/feedback/toast.service';
 import { AdminOffer } from '../../../../core/admin/admin-api.service';
 import { OfferStatus } from '../../../../core/offers/offers-api.service';
 import { AdminOffersPageComponent } from './admin-offers-page.component';
@@ -19,6 +21,8 @@ const offer = (id: number, status: OfferStatus = 'PENDING_REVIEW'): AdminOffer =
 
 describe('AdminOffersPageComponent', () => {
   let controller: HttpTestingController;
+  let toasts: ToastService;
+  let current: ComponentFixture<AdminOffersPageComponent> | undefined;
 
   function configure(queryParams: Record<string, string> = {}) {
     TestBed.configureTestingModule({
@@ -29,14 +33,58 @@ describe('AdminOffersPageComponent', () => {
       ],
     });
     controller = TestBed.inject(HttpTestingController);
+    toasts = TestBed.inject(ToastService);
   }
 
-  afterEach(() => controller.verify());
+  afterEach(() => {
+    // Un diálogo que el caso deja abierto se cierra aquí, y no debe quedar ninguno.
+    (document.querySelector('dialog .buttons button') as HTMLButtonElement | null)?.click();
+    settle();
+    expect(document.querySelectorAll('dialog').length).toBe(0);
+    toasts.toasts().forEach((toast) => toasts.dismiss(toast.id));
+    controller.verify();
+    current = undefined;
+  });
+
+  /**
+   * El diálogo se crea fuera de la pantalla: hay que revisar la aplicación y la pantalla. Se reproduce el orden de la
+   * aplicación real: la pantalla, luego la aplicación (que ejecuta lo que espera «el siguiente render») y otra vez la pantalla.
+   */
+  function settle() {
+    current?.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+    current?.detectChanges();
+  }
+
+  const dialog = () => document.querySelector('dialog') as HTMLDialogElement | null;
+  const dialogButtons = () => Array.from(document.querySelectorAll('dialog .buttons button')) as HTMLButtonElement[];
+  const reasonField = () => document.querySelector('dialog textarea') as HTMLTextAreaElement;
+  const fieldError = () => document.querySelector('dialog .field-error')?.textContent?.trim() ?? null;
+  const operationError = () => document.querySelector('dialog .operation-error')?.textContent?.trim() ?? null;
+
+  /** Una persona enfoca el botón y lo pulsa; `click()` solo no mueve el foco. */
+  function press(target: HTMLButtonElement) {
+    target.focus();
+    target.click();
+    settle();
+  }
+
+  function type(text: string) {
+    reasonField().value = text;
+    reasonField().dispatchEvent(new Event('input'));
+    settle();
+  }
+
+  function confirm() {
+    dialogButtons()[1].click();
+    settle();
+  }
 
   /** Abre la pantalla y responde a la primera carga con las ofertas dadas. */
   function open(items: AdminOffer[], queryParams: Record<string, string> = {}, status = 'PENDING_REVIEW') {
     configure(queryParams);
     const fixture = TestBed.createComponent(AdminOffersPageComponent);
+    current = fixture;
     fixture.detectChanges();
     const request = controller.expectOne((r) => r.url === OFFERS_URL);
     expect(request.request.params.get('status')).toBe(status);
@@ -51,13 +99,6 @@ describe('AdminOffersPageComponent', () => {
 
   function button(fixture: ReturnType<typeof open>, text: string): HTMLButtonElement | undefined {
     return buttons(fixture).find((item) => item.textContent?.trim() === text);
-  }
-
-  function type(fixture: ReturnType<typeof open>, reason: string): void {
-    const field: HTMLTextAreaElement = fixture.nativeElement.querySelector('.decision textarea');
-    field.value = reason;
-    field.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
   }
 
   it('starts on the pending queue, oldest first, and says so when there is none', () => {
@@ -187,74 +228,154 @@ describe('AdminOffersPageComponent', () => {
     expect(details.every((item) => !item.open)).toBeTrue();
   });
 
-  it('asks for a reason in the card and sends nothing without one', () => {
-    const fixture = open([offer(1, 'ACTIVE')]);
+  describe('deciding in the dialog', () => {
+    it('opens a dialog that names the action and the offer, says what will happen and asks for the reason', () => {
+      const fixture = open([offer(1, 'ACTIVE')]);
 
-    button(fixture, 'Ocultar')?.click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.decision')).not.toBeNull();
-    expect(button(fixture, 'Ocultar')).toBeUndefined();
+      press(button(fixture, 'Ocultar')!);
 
-    button(fixture, 'Confirmar: Ocultar')?.click();
-    fixture.detectChanges();
+      expect(dialog()!.open).toBeTrue();
+      expect(dialog()!.querySelector('h2')!.textContent).toBe('Ocultar la oferta «Oferta 1»');
+      expect(dialog()!.querySelector('.description')!.textContent).toContain('dejará de ser pública');
+      expect(dialog()!.querySelector('label')!.textContent).toContain('Motivo de la decisión');
+      expect(dialogButtons().map((item) => item.textContent!.trim())).toEqual(['Cancelar', 'Ocultar']);
+      expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
+    });
 
-    expect(fixture.nativeElement.querySelector('.decision').textContent).toContain('Escribe el motivo de la decisión.');
-    controller.expectNone((r) => r.url.includes('/moderation'));
+    it('uses a destructive dialog to reject and to close, and a plain one for the rest', () => {
+      const cases: [OfferStatus, string, string][] = [
+        ['PENDING_REVIEW', 'Aprobar', 'primary'], ['PENDING_REVIEW', 'Rechazar', 'danger'],
+        ['ACTIVE', 'Ocultar', 'primary'], ['ACTIVE', 'Cerrar', 'danger'], ['HIDDEN', 'Restaurar', 'primary'],
+      ];
+      for (const [status, label, variant] of cases) {
+        const fixture = open([offer(1, status)]);
+        press(button(fixture, label)!);
+        expect(dialogButtons()[1].getAttribute('data-variant')).withContext(label).toBe(variant);
+        dialogButtons()[0].click();
+        settle();
+        TestBed.resetTestingModule();
+      }
+    });
 
-    type(fixture, '   ');
-    button(fixture, 'Confirmar: Ocultar')?.click();
-    controller.expectNone((r) => r.url.includes('/moderation'));
-  });
+    it('asks for a reason and sends nothing without one, not even with only spaces', () => {
+      const fixture = open([offer(1, 'ACTIVE')]);
+      press(button(fixture, 'Ocultar')!);
 
-  it('cancels the decision without sending anything and brings the actions back', () => {
-    const fixture = open([offer(1, 'ACTIVE')]);
-    button(fixture, 'Ocultar')?.click();
-    fixture.detectChanges();
+      confirm();
+      expect(fieldError()).toBe('Escribe el motivo de la decisión.');
+      expect(reasonField().getAttribute('aria-invalid')).toBe('true');
 
-    button(fixture, 'Cancelar')?.click();
-    fixture.detectChanges();
+      type('   ');
+      confirm();
+      expect(fieldError()).toBe('Escribe el motivo de la decisión.');
+      controller.expectNone((r) => r.url.includes('/moderation'));
+    });
 
-    controller.expectNone((r) => r.url.includes('/moderation'));
-    expect(fixture.nativeElement.querySelector('.decision')).toBeNull();
-    expect(button(fixture, 'Ocultar')).toBeDefined();
-  });
+    it('cancels without sending anything, shows no toast and keeps the actions', () => {
+      const fixture = open([offer(1, 'ACTIVE')]);
+      press(button(fixture, 'Ocultar')!);
+      type('Un motivo que se descarta');
 
-  it('warns that closing an offer closes its open applications', () => {
-    const fixture = open([offer(1, 'ACTIVE')]);
+      dialogButtons()[0].click();
+      settle();
 
-    button(fixture, 'Cerrar')?.click();
-    fixture.detectChanges();
+      controller.expectNone((r) => r.url.includes('/moderation'));
+      expect(toasts.toasts()).toEqual([]);
+      expect(dialog()).toBeNull();
+      expect(button(fixture, 'Ocultar')).toBeDefined();
+    });
 
-    expect(fixture.nativeElement.querySelector('.decision').textContent)
-      .toContain('Las postulaciones abiertas pasarán a «Oferta cerrada»');
-  });
+    it('does not carry a reason from one offer to the next', () => {
+      const fixture = open([offer(1, 'ACTIVE'), offer(2, 'ACTIVE')]);
+      press(buttons(fixture)[0]);
+      type('Motivo de la primera');
+      dialogButtons()[0].click();
+      settle();
 
-  it('does not show that warning for the other actions', () => {
-    const fixture = open([offer(1, 'ACTIVE')]);
+      press(buttons(fixture)[2]);
 
-    button(fixture, 'Ocultar')?.click();
-    fixture.detectChanges();
+      expect(reasonField().value).toBe('');
+    });
 
-    expect(fixture.nativeElement.querySelector('.decision').textContent).not.toContain('Oferta cerrada');
-  });
+    it('warns in the dialog that closing an offer closes its open applications and cannot be undone', () => {
+      const fixture = open([offer(1, 'ACTIVE')]);
 
-  it('applies the action with its reason and takes the offer off a list it no longer belongs to', () => {
-    const fixture = open([offer(1), offer(2)]);
+      press(button(fixture, 'Cerrar')!);
 
-    button(fixture, 'Aprobar')?.click();
-    fixture.detectChanges();
-    type(fixture, 'Cumple las reglas');
-    button(fixture, 'Confirmar: Aprobar')?.click();
+      expect(dialog()!.querySelector('.description')!.textContent).toContain('Las postulaciones abiertas pasarán a «Oferta cerrada»');
+      expect(dialog()!.querySelector('.description')!.textContent).toContain('no se puede deshacer');
+    });
 
-    const request = controller.expectOne(`${OFFERS_URL}/1/moderation?action=APPROVE`);
-    expect(request.request.method).toBe('PATCH');
-    expect(request.request.body).toEqual({ reason: 'Cumple las reglas' });
-    request.flush(apiOk(offer(1, 'ACTIVE')));
-    fixture.detectChanges();
+    it('does not show that warning for the other actions', () => {
+      const fixture = open([offer(1, 'ACTIVE')]);
 
-    expect(fixture.componentInstance.offers().map((item) => item.id)).toEqual([2]);
-    expect(fixture.componentInstance.message()).toBe('Decisión registrada.');
-    expect(fixture.nativeElement.querySelector('.decision')).toBeNull();
+      press(button(fixture, 'Ocultar')!);
+
+      expect(dialog()!.textContent).not.toContain('Oferta cerrada');
+    });
+
+    it('applies the action with its trimmed reason, takes the offer off a list it no longer belongs to and tells it with a toast', () => {
+      const fixture = open([offer(1), offer(2)]);
+      press(button(fixture, 'Aprobar')!);
+      type('  Cumple las reglas  ');
+
+      confirm();
+      const request = controller.expectOne(`${OFFERS_URL}/1/moderation?action=APPROVE`);
+      expect(request.request.method).toBe('PATCH');
+      expect(request.request.body).toEqual({ reason: 'Cumple las reglas' });
+      request.flush(apiOk(offer(1, 'ACTIVE')));
+      settle();
+
+      expect(fixture.componentInstance.offers().map((item) => item.id)).toEqual([2]);
+      expect(dialog()).toBeNull();
+      expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([['success', 'Se aprobó la oferta «Oferta 1».']]);
+    });
+
+    it('words the toast of each decision', () => {
+      const cases: [OfferStatus, string, OfferStatus, string][] = [
+        ['PENDING_REVIEW', 'Rechazar', 'REJECTED', 'Se rechazó la oferta «Oferta 1».'],
+        ['ACTIVE', 'Ocultar', 'HIDDEN', 'Se ocultó la oferta «Oferta 1».'],
+        ['HIDDEN', 'Restaurar', 'ACTIVE', 'Se restauró la oferta «Oferta 1».'],
+        ['ACTIVE', 'Cerrar', 'CLOSED', 'Se cerró la oferta «Oferta 1».'],
+      ];
+      for (const [from, label, to, text] of cases) {
+        const fixture = open([offer(1, from)]);
+        press(button(fixture, label)!);
+        type('Motivo');
+        confirm();
+        controller.expectOne((r) => r.url.includes('/moderation')).flush(apiOk(offer(1, to)));
+        settle();
+        expect(toasts.toasts().map((toast) => toast.text)).withContext(label).toEqual([text]);
+        toasts.toasts().forEach((toast) => toasts.dismiss(toast.id));
+        TestBed.resetTestingModule();
+      }
+    });
+
+    it('moves the focus to the row when the button that opened the dialog is gone', () => {
+      const fixture = open([offer(1, 'ACTIVE')]);
+      press(button(fixture, 'Ocultar')!);
+      type('Motivo');
+
+      confirm();
+      controller.expectOne(`${OFFERS_URL}/1/moderation?action=HIDE`).flush(apiOk(offer(1, 'HIDDEN')));
+      settle();
+
+      expect(fixture.componentInstance.offers().length).toBe(0);
+      expect(document.activeElement).toBe(document.querySelector('h1'));
+    });
+
+    it('has no fixed result message and no reason field in the page', () => {
+      const fixture = open([offer(1, 'ACTIVE')]);
+      press(button(fixture, 'Ocultar')!);
+      type('Motivo');
+      confirm();
+      controller.expectOne(`${OFFERS_URL}/1/moderation?action=HIDE`).flush(apiOk(offer(1, 'HIDDEN')));
+      settle();
+
+      expect(fixture.nativeElement.querySelector('.message')).toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain('Decisión registrada');
+      expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
+    });
   });
 
   describe('reported offers', () => {
@@ -279,14 +400,14 @@ describe('AdminOffersPageComponent', () => {
 
     it('drops the mark once the moderator decides, because the answer says the offer is no longer reported', () => {
       const fixture = open([reported]);
-      fixture.componentInstance.status.set('HIDDEN');
+      fixture.componentInstance.status.set('REJECTED');
+      press(button(fixture, 'Rechazar')!);
+      type('Información falsa');
 
-      fixture.componentInstance.startAction(reported, { action: 'HIDE', label: 'Ocultar', variant: 'secondary' });
-      fixture.componentInstance.reason.set('Información falsa');
-      fixture.componentInstance.confirmAction(reported);
-      controller.expectOne(`${OFFERS_URL}/1/moderation?action=HIDE`)
-        .flush(apiOk({ ...reported, status: 'HIDDEN', reviewReason: 'Información falsa', reportedForReview: false }));
-      fixture.detectChanges();
+      confirm();
+      controller.expectOne(`${OFFERS_URL}/1/moderation?action=REJECT`)
+        .flush(apiOk({ ...reported, status: 'REJECTED', reviewReason: 'Información falsa', reportedForReview: false }));
+      settle();
 
       expect(fixture.componentInstance.offers()[0].reportedForReview).toBeFalse();
       expect(fixture.nativeElement.querySelector('.reported')).toBeNull();
@@ -296,49 +417,69 @@ describe('AdminOffersPageComponent', () => {
   it('keeps the offer in the list, updated, when its new status still matches the filter', () => {
     const fixture = open([offer(1, 'ACTIVE')], {}, 'PENDING_REVIEW');
     fixture.componentInstance.status.set('ACTIVE');
+    press(button(fixture, 'Ocultar')!);
+    type('Motivo');
 
-    fixture.componentInstance.startAction(offer(1, 'ACTIVE'), { action: 'HIDE', label: 'Ocultar', variant: 'secondary' });
-    fixture.componentInstance.reason.set('Motivo');
-    fixture.componentInstance.confirmAction(offer(1, 'ACTIVE'));
+    confirm();
     controller.expectOne(`${OFFERS_URL}/1/moderation?action=HIDE`)
       .flush(apiOk({ ...offer(1, 'ACTIVE'), reviewReason: 'Motivo' }));
+    settle();
 
     expect(fixture.componentInstance.offers().map((item) => item.reviewReason)).toEqual(['Motivo']);
   });
 
-  it('disables the actions and shows a loading state while the decision is being saved', () => {
+  it('blocks the dialog while the decision is being saved and does not send a second request', () => {
     const fixture = open([offer(1, 'ACTIVE'), offer(2, 'ACTIVE')]);
-    button(fixture, 'Ocultar')?.click();
-    fixture.detectChanges();
-    type(fixture, 'Contenido dudoso');
+    press(button(fixture, 'Ocultar')!);
+    type('Contenido dudoso');
 
-    button(fixture, 'Confirmar: Ocultar')?.click();
-    fixture.detectChanges();
+    confirm();
 
-    expect(fixture.nativeElement.textContent).toContain('Guardando la decisión…');
-    expect(buttons(fixture).filter((item) => item.textContent?.trim() !== 'Cancelar' && !item.disabled)).toEqual([]);
-    expect(fixture.nativeElement.querySelector('select').disabled).toBeTrue();
-    expect(fixture.nativeElement.querySelector('section').getAttribute('aria-busy')).toBe('true');
+    expect(dialogButtons()[1].textContent).toContain('Enviando…');
+    expect(dialogButtons().every((item) => item.disabled)).toBeTrue();
+    confirm();
     controller.expectOne(`${OFFERS_URL}/1/moderation?action=HIDE`).flush(apiOk(offer(1, 'HIDDEN')));
+    settle();
+    controller.expectNone((r) => r.url.includes('/moderation'));
   });
 
-  it('shows the server message without locking the page when the action is rejected', () => {
-    const fixture = open([offer(1, 'ACTIVE')]);
-    button(fixture, 'Cerrar')?.click();
-    fixture.detectChanges();
-    type(fixture, 'Vacante cubierta');
+  describe('when the server rejects the decision', () => {
+    it('keeps the dialog open with the server message and the reason, and leaves the offer as it was', () => {
+      const fixture = open([offer(1, 'ACTIVE')]);
+      press(button(fixture, 'Cerrar')!);
+      type('Vacante cubierta');
 
-    button(fixture, 'Confirmar: Cerrar')?.click();
-    controller.expectOne(`${OFFERS_URL}/1/moderation?action=CLOSE`).flush(
-      apiError('OFFER_STATE_INVALID', 'El estado actual de la oferta no permite esta acción.'),
-      { status: 409, statusText: 'Conflict' });
-    fixture.detectChanges();
+      confirm();
+      controller.expectOne(`${OFFERS_URL}/1/moderation?action=CLOSE`).flush(
+        apiError('OFFER_STATE_INVALID', 'El estado actual de la oferta no permite esta acción.'),
+        { status: 409, statusText: 'Conflict' });
+      settle();
 
-    expect(fixture.nativeElement.querySelector('article').textContent)
-      .toContain('El estado actual de la oferta no permite esta acción.');
-    expect(fixture.componentInstance.offers().map((item) => item.status)).toEqual(['ACTIVE']);
-    expect(fixture.componentInstance.submittingOfferId()).toBeNull();
-    expect(button(fixture, 'Confirmar: Cerrar')?.disabled).toBeFalse();
+      expect(dialog()!.open).toBeTrue();
+      expect(operationError()).toBe('El estado actual de la oferta no permite esta acción.');
+      expect(reasonField().value).toBe('Vacante cubierta');
+      expect(dialogButtons()[1].disabled).toBeFalse();
+      expect(fixture.componentInstance.offers().map((item) => item.status)).toEqual(['ACTIVE']);
+      expect(toasts.toasts()).toEqual([]);
+    });
+
+    it('turns «Enviando…» off after a failure with no answer from the server and lets the person retry', () => {
+      const fixture = open([offer(1, 'ACTIVE')]);
+      press(button(fixture, 'Ocultar')!);
+      type('Motivo');
+      confirm();
+      controller.expectOne(`${OFFERS_URL}/1/moderation?action=HIDE`).error(new ProgressEvent('error'));
+      settle();
+
+      expect(operationError()).not.toBeNull();
+      expect(dialogButtons()[1].textContent!.trim()).toBe('Ocultar');
+
+      confirm();
+      controller.expectOne(`${OFFERS_URL}/1/moderation?action=HIDE`).flush(apiOk(offer(1, 'HIDDEN')));
+      settle();
+
+      expect(dialog()).toBeNull();
+    });
   });
 
   describe('decision of a rejected, hidden or closed offer', () => {
@@ -398,6 +539,7 @@ describe('AdminOffersPageComponent', () => {
   it('shows the error when the list cannot be loaded', () => {
     configure();
     const fixture = TestBed.createComponent(AdminOffersPageComponent);
+    current = fixture;
     fixture.detectChanges();
 
     controller.expectOne((r) => r.url === OFFERS_URL).flush(

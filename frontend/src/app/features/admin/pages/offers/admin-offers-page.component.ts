@@ -14,17 +14,27 @@ import {
   moderationActionsFor,
   salaryRangeLabel,
 } from '../../../../core/admin/offer-moderation';
+import { ActionDialogService } from '../../../../core/feedback/action-dialog.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { OfferStatus } from '../../../../core/offers/offers-api.service';
 import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
 
-/** La acción de moderación que el moderador está confirmando en una tarjeta. */
-interface PendingAction {
-  offerId: number;
-  action: OfferModerationAction;
-  label: string;
-}
+/** El máximo del motivo que acepta el servidor en las decisiones sobre una oferta. */
+const MAX_REASON_LENGTH = 1000;
+
+/** Cómo se dice cada decisión en el diálogo: la consecuencia para quien decide y el toast del resultado. */
+const DECISION_TEXTS: Readonly<Record<OfferModerationAction, { consequence: string; done: string }>> = {
+  APPROVE: { consequence: 'La oferta se publicará y su autor recibirá un aviso con este motivo.', done: 'Se aprobó' },
+  REJECT: { consequence: 'La oferta no se publicará y su autor recibirá un aviso con este motivo.', done: 'Se rechazó' },
+  HIDE: { consequence: 'La oferta dejará de ser pública y su autor recibirá un aviso con este motivo.', done: 'Se ocultó' },
+  RESTORE: { consequence: 'La oferta volverá a ser pública y su autor recibirá un aviso con este motivo.', done: 'Se restauró' },
+  CLOSE: {
+    consequence:
+      'Las postulaciones abiertas pasarán a «Oferta cerrada». Esta acción no se puede deshacer.',
+    done: 'Se cerró',
+  },
+};
 
 @Component({
   selector: 'app-admin-offers-page',
@@ -35,6 +45,7 @@ interface PendingAction {
 })
 export class AdminOffersPageComponent implements OnInit {
   private readonly api = inject(AdminApiService);
+  private readonly dialogs = inject(ActionDialogService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private requestSequence = 0;
@@ -43,17 +54,12 @@ export class AdminOffersPageComponent implements OnInit {
   readonly status = signal<OfferStatus>('PENDING_REVIEW');
   readonly offers = signal<AdminOffer[]>([]);
   readonly loading = signal(true);
+  /** El error de carga se queda en la pantalla; el resultado de una decisión lo informa un toast. */
   readonly loadError = signal<string | null>(null);
   /** Oferta enfocada desde el enlace «Moderar» del detalle; mientras exista, la lista muestra solo esa. */
   readonly focusedOfferId = signal<number | null>(null);
-  readonly pendingAction = signal<PendingAction | null>(null);
-  readonly reason = signal('');
-  readonly formMessage = signal('');
-  readonly message = signal('');
-  readonly submittingOfferId = signal<number | null>(null);
-  readonly actionError = signal<{ offerId: number; message: string } | null>(null);
 
-  readonly busy = computed(() => this.loading() || this.submittingOfferId() !== null);
+  readonly busy = computed(() => this.loading());
   readonly visibleOffers = computed(() => {
     const focused = this.focusedOfferId();
     return focused === null ? this.offers() : this.offers().filter((offer) => offer.id === focused);
@@ -78,8 +84,6 @@ export class AdminOffersPageComponent implements OnInit {
     }
     this.status.set(value);
     this.focusedOfferId.set(null);
-    this.cancelAction();
-    this.message.set('');
     this.load();
   }
 
@@ -136,57 +140,36 @@ export class AdminOffersPageComponent implements OnInit {
     return this.status() === 'PENDING_REVIEW' ? 'No hay ofertas pendientes de revisión.' : 'No hay ofertas en este estado.';
   }
 
-  startAction(offer: AdminOffer, option: OfferModerationOption): void {
-    this.pendingAction.set({ offerId: offer.id, action: option.action, label: option.label });
-    this.reason.set('');
-    this.formMessage.set('');
-    this.message.set('');
-    this.actionError.set(null);
-  }
-
-  cancelAction(): void {
-    if (this.submittingOfferId() !== null) {
-      return;
-    }
-    this.pendingAction.set(null);
-    this.reason.set('');
-    this.formMessage.set('');
-    this.actionError.set(null);
-  }
-
-  confirmAction(offer: AdminOffer): void {
-    const pending = this.pendingAction();
-    if (!pending || pending.offerId !== offer.id || this.busy()) {
-      return;
-    }
-    const reason = this.reason().trim();
-    if (!reason) {
-      this.formMessage.set('Escribe el motivo de la decisión.');
-      return;
-    }
-
-    this.formMessage.set('');
-    this.actionError.set(null);
-    this.submittingOfferId.set(offer.id);
-    this.api.moderateOffer(offer.id, pending.action, reason).subscribe({
-      next: (updated) => {
+  /** Abre el diálogo de la decisión; al tener éxito actualiza la tarjeta o la retira si ya no coincide con el filtro. */
+  decide(offer: AdminOffer, option: OfferModerationOption): void {
+    const texts = DECISION_TEXTS[option.action];
+    this.dialogs
+      .open({
+        title: `${option.label} la oferta «${offer.title}»`,
+        description: texts.consequence,
+        confirmLabel: option.label,
+        tone: option.variant === 'danger' ? 'danger' : 'default',
+        reason: {
+          label: 'Motivo de la decisión',
+          required: true,
+          maxLength: MAX_REASON_LENGTH,
+          missingMessage: 'Escribe el motivo de la decisión.',
+        },
+        run: ({ reason }) => this.api.moderateOffer(offer.id, option.action, reason),
+        successMessage: () => `${texts.done} la oferta «${offer.title}».`,
+        returnFocus: () => this.firstButtonOfRow(offer.id),
+      })
+      .subscribe((updated) =>
         this.offers.update((items) =>
           updated.status === this.status()
             ? items.map((item) => (item.id === updated.id ? updated : item))
             : items.filter((item) => item.id !== updated.id),
-        );
-        this.pendingAction.set(null);
-        this.reason.set('');
-        this.message.set('Decisión registrada.');
-        this.submittingOfferId.set(null);
-      },
-      error: (failure: unknown) => {
-        this.actionError.set({
-          offerId: offer.id,
-          message: failure instanceof ApiFailure ? failure.message : 'No fue posible guardar la decisión.',
-        });
-        this.submittingOfferId.set(null);
-      },
-    });
+        ),
+      );
+  }
+
+  /** La acción cambia o quita la tarjeta: si el botón que abrió el diálogo ya no existe, el foco va a su fila. */
+  private firstButtonOfRow(offerId: number): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`article[data-offer-id="${offerId}"] button`);
   }
 }

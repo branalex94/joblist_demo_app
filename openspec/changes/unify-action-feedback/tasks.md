@@ -4,10 +4,10 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 1. Ofertas (`/admin/offers`)
 
-- [ ] 1.1 Reemplazar el formulario inline por `ActionDialogService` en aprobar, rechazar, ocultar, restaurar y cerrar: título «<Acción> la oferta «<título>»», motivo obligatorio de 1000 caracteres con «Escribe el motivo de la decisión.», consecuencia (la de cerrar avisa de las postulaciones y que no se deshace, con `tone: 'danger'`), `returnFocus` a la fila y toast por acción. Verificar con el spec del componente: abre con la acción y la oferta, valida el motivo bajo el campo, cierra y muestra el toast al tener éxito, y actualiza o retira la tarjeta según el filtro.
-- [ ] 1.2 Quitar `pendingAction`, `reason`, `formMessage`, `message`, `submittingOfferId` y `actionError`, el bloque inline de la plantilla y sus estilos; el error de carga queda como `loadError`. Verificar con `grep` que no quedan esas señales ni `<textarea` en la pantalla.
-- [ ] 1.3 Pruebas de error: el servidor responde `OFFER_STATE_INVALID` → el diálogo sigue abierto con el mensaje y el motivo, y la oferta no cambia; falla sin respuesta → mensaje general y reintento; el botón y «Enviando…» vuelven a estar disponibles. Verificar con esas pruebas en `ng test`.
-- [ ] 1.4 Ejecutar `npm run format` en `frontend` y verificar con `npm run format:check`.
+- [x] 1.1 Reemplazar el formulario inline por `ActionDialogService` en aprobar, rechazar, ocultar, restaurar y cerrar: título «<Acción> la oferta «<título>»», motivo obligatorio de 1000 caracteres con «Escribe el motivo de la decisión.», consecuencia (la de cerrar avisa de las postulaciones y que no se deshace, con `tone: 'danger'`), `returnFocus` a la fila y toast por acción. Verificar con el spec del componente: abre con la acción y la oferta, valida el motivo bajo el campo, cierra y muestra el toast al tener éxito, y actualiza o retira la tarjeta según el filtro.
+- [x] 1.2 Quitar `pendingAction`, `reason`, `formMessage`, `message`, `submittingOfferId` y `actionError`, el bloque inline de la plantilla y sus estilos; el error de carga queda como `loadError`. Verificar con `grep` que no quedan esas señales ni `<textarea` en la pantalla.
+- [x] 1.3 Pruebas de error: el servidor responde `OFFER_STATE_INVALID` → el diálogo sigue abierto con el mensaje y el motivo, y la oferta no cambia; falla sin respuesta → mensaje general y reintento; el botón y «Enviando…» vuelven a estar disponibles. Verificar con esas pruebas en `ng test`.
+- [x] 1.4 Ejecutar `npm run format` en `frontend` y verificar con `npm run format:check`.
 
 ## 2. Reportes (`/admin/reports`)
 

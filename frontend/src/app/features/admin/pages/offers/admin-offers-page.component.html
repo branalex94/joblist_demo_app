@@ -20,7 +20,6 @@
     <select
       [value]="status()"
       (change)="changeStatus($any($event.target).value)"
-      [disabled]="submittingOfferId() !== null"
     >
       @for (filter of filters; track filter.status) {
         <option
@@ -33,14 +32,6 @@
     </select>
   </label>
 
-  @if (message()) {
-    <p
-      class="message"
-      role="status"
-    >
-      {{ message() }}
-    </p>
-  }
   @if (loadError()) {
     <app-error-state [message]="loadError()!" />
   }
@@ -65,7 +56,7 @@
 
   <section [attr.aria-busy]="busy()">
     @for (offer of visibleOffers(); track offer.id) {
-      <article>
+      <article [attr.data-offer-id]="offer.id">
         <div class="summary">
           <small
             >{{ offer.categoryName }} · {{ offer.municipality }} ·
@@ -134,87 +125,21 @@
             <h3>Responsabilidades o servicios</h3>
             <p class="content">{{ offer.responsibilities }}</p>
           </details>
-
-          @if (pendingAction(); as pending) {
-            @if (pending.offerId === offer.id) {
-              <div
-                class="decision"
-                role="group"
-                [attr.aria-label]="'Confirmar: ' + pending.label"
-              >
-                @if (pending.action === 'CLOSE') {
-                  <p class="warning">
-                    Las postulaciones abiertas pasarán a «Oferta cerrada». Esta acción no se puede
-                    deshacer.
-                  </p>
-                }
-                <label
-                  >Motivo de la decisión
-                  <textarea
-                    rows="2"
-                    [value]="reason()"
-                    (input)="reason.set($any($event.target).value)"
-                    [disabled]="submittingOfferId() === offer.id"
-                  ></textarea>
-                </label>
-                @if (formMessage()) {
-                  <p
-                    class="message"
-                    role="alert"
-                  >
-                    {{ formMessage() }}
-                  </p>
-                }
-                <div class="actions">
-                  <button
-                    type="button"
-                    [class.danger]="pending.action === 'REJECT' || pending.action === 'CLOSE'"
-                    [disabled]="busy()"
-                    (click)="confirmAction(offer)"
-                  >
-                    {{
-                      submittingOfferId() === offer.id
-                        ? 'Guardando…'
-                        : 'Confirmar: ' + pending.label
-                    }}
-                  </button>
-                  <button
-                    type="button"
-                    class="ghost"
-                    [disabled]="submittingOfferId() === offer.id"
-                    (click)="cancelAction()"
-                  >
-                    Cancelar
-                  </button>
-                </div>
-                @if (submittingOfferId() === offer.id) {
-                  <app-loading-state message="Guardando la decisión…" />
-                }
-              </div>
-            }
-          }
-          @if (actionError(); as failure) {
-            @if (failure.offerId === offer.id) {
-              <app-error-state [message]="failure.message" />
-            }
-          }
         </div>
 
-        @if (pendingAction()?.offerId !== offer.id) {
-          <div class="actions">
-            @for (option of actionsFor(offer); track option.action) {
-              <button
-                type="button"
-                [class.danger]="option.variant === 'danger'"
-                [class.secondary]="option.variant === 'secondary'"
-                [disabled]="busy()"
-                (click)="startAction(offer, option)"
-              >
-                {{ option.label }}
-              </button>
-            }
-          </div>
-        }
+        <div class="actions">
+          @for (option of actionsFor(offer); track option.action) {
+            <button
+              type="button"
+              [class.danger]="option.variant === 'danger'"
+              [class.secondary]="option.variant === 'secondary'"
+              [disabled]="busy()"
+              (click)="decide(offer, option)"
+            >
+              {{ option.label }}
+            </button>
+          }
+        </div>
       </article>
     } @empty {
       @if (!loading() && !loadError()) {
