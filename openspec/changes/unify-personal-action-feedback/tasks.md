@@ -23,10 +23,10 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 4. Postulaciones recibidas
 
-- [ ] 4.1 En `features/applications/pages/employer-applications/employer-applications-page.component.ts`, «Aceptar» y «No seleccionar» abren el diálogo de confirmación sin motivo (títulos «Aceptar a <nombre>» y «No seleccionar a <nombre>», la consecuencia, `tone: 'danger'` en «No seleccionar» y los toasts «Se aceptó a <nombre>.» y «<nombre> quedó como «No seleccionada».»). Verificar con el spec: envía `ACCEPTED` o `REJECTED`, actualiza la tarjeta, cancelar no envía, y un error del servidor deja el diálogo abierto.
-- [ ] 4.2 «Marcar en revisión» y consultar el teléfono siguen siendo clics directos: el éxito de la primera muestra el toast «La postulación de <nombre> quedó en revisión.», el teléfono queda en la tarjeta sin toast y el fallo de cualquiera de las dos es un `toasts.error`. Verificar con el spec: éxito y fallo de cada una, y que la acción vuelve a estar disponible.
-- [ ] 4.3 Separar `loadError` (con `app-error-state`) de las acciones, quitar `error` y los indicadores que sobren, y no mostrar «Aún no se han recibido postulaciones.» tras un error de carga. Verificar con el spec que el error de carga no es un toast y que el foco va a la tarjeta o al encabezado tras decidir.
-- [ ] 4.4 Ejecutar `npm run format` y verificar con `npm run format:check`.
+- [x] 4.1 En `features/applications/pages/employer-applications/employer-applications-page.component.ts`, «Aceptar» y «No seleccionar» abren el diálogo de confirmación sin motivo (títulos «Aceptar a <nombre>» y «No seleccionar a <nombre>», la consecuencia, `tone: 'danger'` en «No seleccionar» y los toasts «Se aceptó a <nombre>.» y «<nombre> quedó como «No seleccionada».»). Verificar con el spec: envía `ACCEPTED` o `REJECTED`, actualiza la tarjeta, cancelar no envía, y un error del servidor deja el diálogo abierto.
+- [x] 4.2 «Marcar en revisión» y consultar el teléfono siguen siendo clics directos: el éxito de la primera muestra el toast «La postulación de <nombre> quedó en revisión.», el teléfono queda en la tarjeta sin toast y el fallo de cualquiera de las dos es un `toasts.error`. Verificar con el spec: éxito y fallo de cada una, y que la acción vuelve a estar disponible.
+- [x] 4.3 Separar `loadError` (con `app-error-state`) de las acciones, quitar `error` y los indicadores que sobren, y no mostrar «Aún no se han recibido postulaciones.» tras un error de carga. Verificar con el spec que el error de carga no es un toast y que el foco va a la tarjeta o al encabezado tras decidir.
+- [x] 4.4 Ejecutar `npm run format` y verificar con `npm run format:check`.
 
 ## 5. Formularios de página completa
 

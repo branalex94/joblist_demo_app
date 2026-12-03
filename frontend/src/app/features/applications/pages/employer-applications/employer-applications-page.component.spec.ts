@@ -1,9 +1,11 @@
 import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
+import { ToastService } from '../../../../core/feedback/toast.service';
+import { apiError, apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
+import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
 import { EmployerApplication } from '../../../../core/applications/applications-api.service';
 import { SessionService } from '../../../../core/auth/session.service';
 import { EmployerApplicationsPageComponent } from './employer-applications-page.component';
@@ -143,5 +145,212 @@ describe('EmployerApplicationsPageComponent reporting', () => {
     const sent = Array.from(fixture.nativeElement.querySelectorAll('app-report-action')) as HTMLElement[];
     expect(sent[1].textContent).toContain('Reporte enviado · en revisión');
     expect(sent[0].querySelector('.trigger')).not.toBeNull();
+  });
+});
+
+describe('EmployerApplicationsPageComponent deciding', () => {
+  let controller: HttpTestingController;
+  let toasts: ToastService;
+  let current: { detectChanges(): void } | undefined;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [EmployerApplicationsPageComponent],
+      providers: [
+        provideRouter([]), provideHttpClient(withInterceptors([apiErrorInterceptor])), provideHttpClientTesting(),
+        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: convertToParamMap({ offerId: '5' }) } } },
+      ],
+    });
+    controller = TestBed.inject(HttpTestingController);
+    toasts = TestBed.inject(ToastService);
+  });
+
+  afterEach(() => {
+    // Un diálogo que el caso deja abierto se cierra aquí, y no debe quedar ninguno.
+    (document.querySelector('dialog .buttons button') as HTMLButtonElement | null)?.click();
+    if (current) settle(current);
+    expect(document.querySelectorAll('dialog').length).toBe(0);
+    toasts.toasts().forEach((toast) => toasts.dismiss(toast.id));
+    controller.verify();
+    current = undefined;
+  });
+
+  function open(applications: EmployerApplication[]) {
+    const fixture = TestBed.createComponent(EmployerApplicationsPageComponent);
+    current = fixture;
+    fixture.detectChanges();
+    controller.expectOne((r) => r.url === `${API}/offers/5/applications`).flush(apiPage(applications));
+    fixture.detectChanges();
+    return fixture;
+  }
+  type Fixture = ReturnType<typeof open>;
+
+  const dialog = () => document.querySelector('dialog') as HTMLDialogElement | null;
+  const dialogButtons = () => Array.from(document.querySelectorAll('dialog .buttons button')) as HTMLButtonElement[];
+  const rowButton = (fixture: Fixture, label: string) =>
+    (Array.from(fixture.nativeElement.querySelectorAll('.actions app-button')) as HTMLElement[])
+      .find((host) => host.textContent?.trim() === label)?.querySelector('button') as HTMLButtonElement;
+
+  /** Una persona enfoca el botón y lo pulsa; `click()` solo no mueve el foco. */
+  function press(fixture: Fixture, button: HTMLButtonElement) {
+    button.focus();
+    button.click();
+    settle(fixture);
+  }
+
+  function confirm(fixture: Fixture) {
+    dialogButtons()[1].click();
+    settle(fixture);
+  }
+
+  const answer = (updated: Partial<EmployerApplication>) => apiOk({ ...APPLICATION, ...updated });
+
+  describe('accepting and not selecting', () => {
+    it('asks to confirm accepting, says it cannot be undone and focuses «Cancelar», sending nothing', () => {
+      const fixture = open([APPLICATION]);
+
+      press(fixture, rowButton(fixture, 'Aceptar'));
+
+      expect(dialog()!.querySelector('h2')!.textContent).toBe('Aceptar a Ana');
+      expect(dialog()!.querySelector('.description')!.textContent).toContain('pasará a «Aceptada»');
+      expect(dialog()!.querySelector('.description')!.textContent).toContain('no se podrá cambiar');
+      expect(dialog()!.querySelector('.description')!.textContent).toContain('Mis postulaciones');
+      expect(dialog()!.querySelector('textarea')).toBeNull();
+      expect(dialogButtons().map((button) => button.textContent!.trim())).toEqual(['Cancelar', 'Aceptar']);
+      expect(document.activeElement).toBe(dialogButtons()[0]);
+      controller.expectNone((r) => r.url.includes('/status'));
+    });
+
+    it('accepts on confirmation, shows the application as accepted and tells it with a toast', () => {
+      const fixture = open([APPLICATION]);
+      press(fixture, rowButton(fixture, 'Aceptar'));
+
+      confirm(fixture);
+      const request = controller.expectOne((r) => r.url.includes('/applications/3'));
+      expect(request.request.body).toEqual({ status: 'ACCEPTED' });
+      request.flush(answer({ status: 'ACCEPTED' }));
+      settle(fixture);
+
+      expect(dialog()).toBeNull();
+      expect(fixture.nativeElement.querySelector('.status').textContent).toContain('Aceptada');
+      expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([['success', 'Se aceptó a Ana.']]);
+      expect(rowButton(fixture, 'Aceptar')).toBeUndefined();
+    });
+
+    it('does not select on confirmation with a destructive dialog and its own toast', () => {
+      const fixture = open([APPLICATION]);
+      press(fixture, rowButton(fixture, 'No seleccionar'));
+      expect(dialog()!.querySelector('h2')!.textContent).toBe('No seleccionar a Ana');
+      expect(dialogButtons()[1].getAttribute('data-variant')).toBe('danger');
+
+      confirm(fixture);
+      const request = controller.expectOne((r) => r.url.includes('/applications/3'));
+      expect(request.request.body).toEqual({ status: 'REJECTED' });
+      request.flush(answer({ status: 'REJECTED' }));
+      settle(fixture);
+
+      expect(fixture.nativeElement.querySelector('.status').textContent).toContain('No seleccionada');
+      expect(toasts.toasts().map((toast) => toast.text)).toEqual(['Ana quedó como «No seleccionada».']);
+    });
+
+    it('sends nothing, shows no toast and keeps the status when the confirmation is cancelled', () => {
+      const fixture = open([APPLICATION]);
+      press(fixture, rowButton(fixture, 'Aceptar'));
+
+      dialogButtons()[0].click();
+      settle(fixture);
+
+      controller.expectNone((r) => r.url.includes('/applications/3'));
+      expect(toasts.toasts()).toEqual([]);
+      expect(fixture.componentInstance.applications()[0].status).toBe('SUBMITTED');
+    });
+
+    it('keeps the dialog open with the server message when the change is rejected', () => {
+      const fixture = open([APPLICATION]);
+      press(fixture, rowButton(fixture, 'Aceptar'));
+
+      confirm(fixture);
+      controller.expectOne((r) => r.url.includes('/applications/3')).flush(
+        apiError('APPLICATION_STATUS_INVALID', 'La postulación ya no admite ese cambio.'), { status: 409, statusText: 'Conflict' });
+      settle(fixture);
+
+      expect(dialog()!.open).toBeTrue();
+      expect(dialog()!.querySelector('.operation-error')!.textContent).toContain('La postulación ya no admite ese cambio.');
+      expect(fixture.componentInstance.applications()[0].status).toBe('SUBMITTED');
+      expect(dialogButtons().every((button) => !button.disabled)).toBeTrue();
+      expect(toasts.toasts()).toEqual([]);
+    });
+
+    it('moves the focus into the card when the buttons that opened the dialog are gone', () => {
+      const fixture = open([APPLICATION]);
+      press(fixture, rowButton(fixture, 'Aceptar'));
+
+      confirm(fixture);
+      controller.expectOne((r) => r.url.includes('/applications/3')).flush(answer({ status: 'ACCEPTED' }));
+      settle(fixture);
+
+      const card = fixture.nativeElement.querySelector('[data-application-id="3"]') as HTMLElement;
+      expect(card.contains(document.activeElement)).toBeTrue();
+    });
+  });
+
+  describe('marking in review', () => {
+    it('is a direct click: no dialog, the status changes and a toast says so', () => {
+      const fixture = open([APPLICATION]);
+
+      press(fixture, rowButton(fixture, 'Marcar en revisión'));
+      expect(dialog()).toBeNull();
+      const request = controller.expectOne((r) => r.url.includes('/applications/3'));
+      expect(request.request.body).toEqual({ status: 'IN_REVIEW' });
+      request.flush(answer({ status: 'IN_REVIEW' }));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('.status').textContent).toContain('En revisión');
+      expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([['success', 'La postulación de Ana quedó en revisión.']]);
+      expect(fixture.componentInstance.updatingApplicationId()).toBeNull();
+    });
+
+    it('shows an error toast that stays and makes the action available again when it fails', () => {
+      const fixture = open([APPLICATION]);
+
+      press(fixture, rowButton(fixture, 'Marcar en revisión'));
+      controller.expectOne((r) => r.url.includes('/applications/3')).flush(
+        apiError('INTERNAL_ERROR', 'No se pudo guardar.'), { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([['error', 'No se pudo guardar.']]);
+      expect(fixture.componentInstance.updatingApplicationId()).toBeNull();
+      expect(rowButton(fixture, 'Marcar en revisión').disabled).toBeFalse();
+      expect(fixture.nativeElement.querySelector('app-error-state')).toBeNull();
+    });
+  });
+
+  describe('contact and loading', () => {
+    it('shows an error toast, not a fixed error, when the phone cannot be consulted', () => {
+      const fixture = open([APPLICATION]);
+
+      fixture.componentInstance.revealContact(APPLICATION);
+      controller.expectOne(`${API}/applications/3/contact`).flush(
+        apiError('CONTACT_NOT_AVAILABLE', 'El contacto no está disponible.'), { status: 403, statusText: 'Forbidden' });
+      fixture.detectChanges();
+
+      expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([['error', 'El contacto no está disponible.']]);
+      expect(fixture.componentInstance.revealingApplicationId()).toBeNull();
+      expect(fixture.nativeElement.querySelector('app-error-state')).toBeNull();
+    });
+
+    it('shows a load failure on the page, not in a toast, without the empty message', () => {
+      const fixture = TestBed.createComponent(EmployerApplicationsPageComponent);
+      current = fixture;
+      fixture.detectChanges();
+      controller.expectOne((r) => r.url === `${API}/offers/5/applications`).flush(
+        apiError('INTERNAL_ERROR', 'Error'), { status: 500, statusText: 'Server Error' });
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.loading()).toBeFalse();
+      expect(fixture.nativeElement.querySelector('app-error-state').textContent).toContain('Error');
+      expect(fixture.nativeElement.textContent).not.toContain('Aún no se han recibido postulaciones.');
+      expect(toasts.toasts()).toEqual([]);
+    });
   });
 });

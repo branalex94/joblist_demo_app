@@ -22,8 +22,8 @@
   @if (revealingApplicationId() !== null) {
     <app-loading-state message="Consultando el contacto…" />
   }
-  @if (error()) {
-    <app-error-state [message]="error()!" />
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" />
   }
 
   <section
@@ -33,7 +33,7 @@
     "
   >
     @for (application of applications(); track application.id; let first = $first) {
-      <app-card>
+      <app-card [attr.data-application-id]="application.id">
         <div class="item">
           <div>
             <h2>{{ application.applicantName }}</h2>
@@ -49,7 +49,7 @@
               [disabled]="
                 loading() || updatingApplicationId() !== null || revealingApplicationId() !== null
               "
-              (click)="updateStatus(application, 'IN_REVIEW')"
+              (click)="markInReview(application)"
             >
               {{
                 updatingApplicationId() === application.id ? 'Actualizando…' : 'Marcar en revisión'
@@ -62,9 +62,9 @@
               [disabled]="
                 loading() || updatingApplicationId() !== null || revealingApplicationId() !== null
               "
-              (click)="updateStatus(application, 'ACCEPTED')"
+              (click)="accept(application)"
             >
-              {{ updatingApplicationId() === application.id ? 'Actualizando…' : 'Aceptar' }}
+              Aceptar
             </app-button>
             <app-button
               size="sm"
@@ -72,9 +72,9 @@
               [disabled]="
                 loading() || updatingApplicationId() !== null || revealingApplicationId() !== null
               "
-              (click)="updateStatus(application, 'REJECTED')"
+              (click)="reject(application)"
             >
-              {{ updatingApplicationId() === application.id ? 'Actualizando…' : 'No seleccionar' }}
+              No seleccionar
             </app-button>
           }
         </div>
@@ -116,7 +116,7 @@
         </div>
       </app-card>
     } @empty {
-      @if (!loading() && !error()) {
+      @if (!loading() && !loadError()) {
         <app-card><p>Aún no se han recibido postulaciones.</p></app-card>
       }
     }
