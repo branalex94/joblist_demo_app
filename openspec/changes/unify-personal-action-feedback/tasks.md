@@ -17,9 +17,9 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 3. Mis ofertas: cerrar una oferta
 
-- [ ] 3.1 En `features/offers/pages/my-offers/my-offers-page.component.ts`, «Cerrar oferta (vacante cubierta)» abre el diálogo «Cerrar la oferta «<título>»» sin motivo, con la consecuencia, `tone: 'danger'`, `returnFocus` a la tarjeta y el toast «Se cerró la oferta «<título>».»; la oferta se actualiza con la respuesta. Verificar con el spec: abre con la consecuencia y el foco en «Cancelar», cancelar no envía ni avisa, confirmar envía `POST /offers/{id}/close`, muestra «Vacante cerrada» y el toast, y deja de ofrecer «Editar» y «Cerrar oferta».
-- [ ] 3.2 Quitar `confirmingCloseId`, `closingId`, `closeError`, el bloque `close-confirm` de la plantilla y sus estilos. Verificar con `grep` y con una prueba de error: `OFFER_STATE_INVALID` deja el diálogo abierto con el mensaje y la oferta sin cambios, y el indicador se apaga.
-- [ ] 3.3 Ejecutar `npm run format` y verificar con `npm run format:check`.
+- [x] 3.1 En `features/offers/pages/my-offers/my-offers-page.component.ts`, «Cerrar oferta (vacante cubierta)» abre el diálogo «Cerrar la oferta «<título>»» sin motivo, con la consecuencia, `tone: 'danger'`, `returnFocus` a la tarjeta y el toast «Se cerró la oferta «<título>».»; la oferta se actualiza con la respuesta. Verificar con el spec: abre con la consecuencia y el foco en «Cancelar», cancelar no envía ni avisa, confirmar envía `POST /offers/{id}/close`, muestra «Vacante cerrada» y el toast, y deja de ofrecer «Editar» y «Cerrar oferta».
+- [x] 3.2 Quitar `confirmingCloseId`, `closingId`, `closeError`, el bloque `close-confirm` de la plantilla y sus estilos. Verificar con `grep` y con una prueba de error: `OFFER_STATE_INVALID` deja el diálogo abierto con el mensaje y la oferta sin cambios, y el indicador se apaga.
+- [x] 3.3 Ejecutar `npm run format` y verificar con `npm run format:check`.
 
 ## 4. Postulaciones recibidas
 

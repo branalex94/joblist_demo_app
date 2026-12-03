@@ -34,7 +34,10 @@
         >
         @for (offer of visibleOffers(); track offer.id) {
           <app-card
-            ><div class="item">
+            ><div
+              class="item"
+              [attr.data-offer-id]="offer.id"
+            >
               <div>
                 <h2>{{ offer.title }}</h2>
                 <p class="meta">
@@ -50,53 +53,16 @@
                 @if (offer.status === 'ACTIVE' || offer.status === 'CLOSED') {
                   <a [routerLink]="['/offers', offer.id, 'applications']">Postulaciones</a>
                 }
-                @if (offer.status === 'ACTIVE' && confirmingCloseId() !== offer.id) {
+                @if (offer.status === 'ACTIVE') {
                   <app-button
                     variant="secondary"
                     size="sm"
-                    [disabled]="closingId() !== null"
-                    (click)="askToClose(offer.id)"
+                    (click)="close(offer)"
                     >Cerrar oferta (vacante cubierta)</app-button
                   >
                 }
               </nav>
             </div>
-            @if (confirmingCloseId() === offer.id) {
-              <div
-                class="close-confirm"
-                role="group"
-                aria-label="Confirmar cierre de la oferta"
-              >
-                <p>
-                  Las postulaciones abiertas pasarán a «Oferta cerrada». Esta acción no se puede
-                  deshacer.
-                </p>
-                <div class="close-actions">
-                  <app-button
-                    variant="danger"
-                    size="sm"
-                    [disabled]="closingId() === offer.id"
-                    (click)="confirmClose(offer.id)"
-                    >Confirmar cierre</app-button
-                  >
-                  <app-button
-                    variant="ghost"
-                    size="sm"
-                    [disabled]="closingId() === offer.id"
-                    (click)="cancelClose()"
-                    >Cancelar</app-button
-                  >
-                </div>
-                @if (closingId() === offer.id) {
-                  <app-loading-state message="Cerrando la oferta…" />
-                }
-              </div>
-            }
-            @if (closeError(); as failure) {
-              @if (failure.offerId === offer.id) {
-                <app-error-state [message]="failure.message" />
-              }
-            }
             @if (offer.reviewReason) {
               <p class="review-reason">Motivo: {{ offer.reviewReason }}</p>
             }

@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+import { ActionDialogService } from '../../../../core/feedback/action-dialog.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { offerStatusLabel, offerTypeLabel } from '../../../../core/offers/offer-labels';
 import { OffersApiService, OfferStatus, OwnOffer } from '../../../../core/offers/offers-api.service';
@@ -23,6 +24,7 @@ export const ALL_STATUSES = 'ALL';
 })
 export class MyOffersPageComponent implements OnInit {
   private readonly api = inject(OffersApiService);
+  private readonly dialogs = inject(ActionDialogService);
   protected readonly statusLabel = offerStatusLabel;
   protected readonly typeLabel = offerTypeLabel;
   protected readonly allStatuses = ALL_STATUSES;
@@ -40,10 +42,6 @@ export class MyOffersPageComponent implements OnInit {
     return filter === ALL_STATUSES ? this.offers() : this.offers().filter((offer) => offer.status === filter);
   });
 
-  readonly confirmingCloseId = signal<number | null>(null);
-  readonly closingId = signal<number | null>(null);
-  readonly closeError = signal<{ offerId: number; message: string } | null>(null);
-
   ngOnInit(): void {
     this.api.mine().pipe(finalize(() => this.loading.set(false))).subscribe({
       next: (offers) => this.offers.set(offers),
@@ -55,15 +53,23 @@ export class MyOffersPageComponent implements OnInit {
     this.statusFilter.set(value as OfferStatus | typeof ALL_STATUSES);
   }
 
-  askToClose(offerId: number): void { this.closeError.set(null); this.confirmingCloseId.set(offerId); }
-  cancelClose(): void { if (this.closingId() === null) this.confirmingCloseId.set(null); }
-  confirmClose(offerId: number): void {
-    if (this.closingId() !== null) return;
-    this.closeError.set(null);
-    this.closingId.set(offerId);
-    this.api.close(offerId).pipe(finalize(() => { this.closingId.set(null); this.confirmingCloseId.set(null); })).subscribe({
-      next: (closed) => this.offers.update((items) => items.map((item) => item.id === closed.id ? closed : item)),
-      error: (failure: unknown) => this.closeError.set({ offerId, message: failure instanceof ApiFailure ? failure.message : 'No fue posible cerrar la oferta.' }),
-    });
+  /** Cerrar es una confirmación sin motivo: las postulaciones abiertas se cierran y no se puede deshacer. */
+  close(offer: OwnOffer): void {
+    this.dialogs
+      .open({
+        title: `Cerrar la oferta «${offer.title}»`,
+        description: 'Las postulaciones abiertas pasarán a «Oferta cerrada». Esta acción no se puede deshacer.',
+        confirmLabel: 'Cerrar oferta',
+        tone: 'danger',
+        run: () => this.api.close(offer.id),
+        successMessage: () => `Se cerró la oferta «${offer.title}».`,
+        returnFocus: () => this.firstControlOf(offer.id),
+      })
+      .subscribe((closed) => this.offers.update((items) => items.map((item) => (item.id === closed.id ? closed : item))));
+  }
+
+  /** Cerrar quita el botón que abrió el diálogo: el foco va al primer control de la tarjeta de esa oferta. */
+  private firstControlOf(offerId: number): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`.item[data-offer-id="${offerId}"] a, .item[data-offer-id="${offerId}"] button`);
   }
 }

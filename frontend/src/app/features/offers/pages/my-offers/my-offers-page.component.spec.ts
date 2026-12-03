@@ -1,7 +1,9 @@
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { ToastService } from '../../../../core/feedback/toast.service';
 import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
 import { apiError, apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
 import { OwnOffer } from '../../../../core/offers/offers-api.service';
@@ -14,6 +16,8 @@ const OFFER = {
 
 describe('MyOffersPageComponent', () => {
   let controller: HttpTestingController;
+  let toasts: ToastService;
+  let current: { detectChanges(): void } | undefined;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -21,12 +25,40 @@ describe('MyOffersPageComponent', () => {
       providers: [provideRouter([]), provideHttpClient(withInterceptors([apiErrorInterceptor])), provideHttpClientTesting()],
     });
     controller = TestBed.inject(HttpTestingController);
+    toasts = TestBed.inject(ToastService);
   });
 
-  afterEach(() => controller.verify());
+  afterEach(() => {
+    // Un diálogo que el caso deja abierto se cierra aquí, y no debe quedar ninguno.
+    (document.querySelector('dialog .buttons button') as HTMLButtonElement | null)?.click();
+    if (current) settle(current);
+    expect(document.querySelectorAll('dialog').length).toBe(0);
+    toasts.toasts().forEach((toast) => toasts.dismiss(toast.id));
+    controller.verify();
+    current = undefined;
+  });
+
+  /** El diálogo se crea fuera de la pantalla: se revisa la pantalla, la aplicación y otra vez la pantalla. */
+  function settle(fixture: { detectChanges(): void }) {
+    fixture.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+    fixture.detectChanges();
+  }
+
+  const dialog = () => document.querySelector('dialog') as HTMLDialogElement | null;
+  const dialogButtons = () => Array.from(document.querySelectorAll('dialog .buttons button')) as HTMLButtonElement[];
+
+  /** Una persona enfoca el botón y lo pulsa; `click()` solo no mueve el foco. */
+  function press(fixture: { detectChanges(): void }, host: HTMLElement) {
+    const target = host.querySelector('button') ?? host;
+    target.focus();
+    target.click();
+    settle(fixture);
+  }
 
   function openWith(offers: OwnOffer[]) {
     const fixture = TestBed.createComponent(MyOffersPageComponent);
+    current = fixture;
     fixture.detectChanges();
     controller.expectOne((r) => r.url === `${API}/offers/mine`).flush(apiPage(offers));
     fixture.detectChanges();
@@ -118,84 +150,117 @@ describe('MyOffersPageComponent', () => {
   });
 
   describe('closing an own offer', () => {
-    it('offers to close an active offer and asks for confirmation before sending anything', () => {
+    it('offers to close an active offer and asks for confirmation in a dialog before sending anything', () => {
       const fixture = openWith([OFFER]);
 
-      expect(button(fixture, 'Cerrar oferta (vacante cubierta)')).toBeDefined();
-      expect(fixture.nativeElement.textContent).not.toContain('Confirmar cierre');
+      press(fixture, button(fixture, 'Cerrar oferta (vacante cubierta)')!);
 
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.textContent).toContain('Las postulaciones abiertas pasarán a «Oferta cerrada»');
-      expect(button(fixture, 'Confirmar cierre')).toBeDefined();
-      expect(button(fixture, 'Cancelar')).toBeDefined();
+      expect(dialog()!.open).toBeTrue();
+      expect(dialog()!.querySelector('h2')!.textContent).toBe('Cerrar la oferta «Auxiliar de bodega»');
+      expect(dialog()!.querySelector('.description')!.textContent).toContain('Las postulaciones abiertas pasarán a «Oferta cerrada»');
+      expect(dialog()!.querySelector('.description')!.textContent).toContain('no se puede deshacer');
+      expect(dialog()!.querySelector('textarea')).toBeNull();
+      expect(dialogButtons().map((item) => item.textContent!.trim())).toEqual(['Cancelar', 'Cerrar oferta']);
+      expect(dialogButtons()[1].getAttribute('data-variant')).toBe('danger');
+      expect(document.activeElement).toBe(dialogButtons()[0]);
+      expect(fixture.nativeElement.querySelector('.close-confirm')).toBeNull();
       controller.expectNone(`${API}/offers/7/close`);
     });
 
-    it('sends nothing and keeps the offer active when the confirmation is cancelled', () => {
+    it('sends nothing, shows no toast and keeps the offer active when the confirmation is cancelled', () => {
       const fixture = openWith([OFFER]);
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
-      fixture.detectChanges();
+      press(fixture, button(fixture, 'Cerrar oferta (vacante cubierta)')!);
 
-      button(fixture, 'Cancelar')?.click();
-      fixture.detectChanges();
+      dialogButtons()[0].click();
+      settle(fixture);
 
       controller.expectNone(`${API}/offers/7/close`);
-      expect(fixture.nativeElement.textContent).not.toContain('Confirmar cierre');
+      expect(toasts.toasts()).toEqual([]);
+      expect(dialog()).toBeNull();
       expect(button(fixture, 'Cerrar oferta (vacante cubierta)')).toBeDefined();
       expect(fixture.componentInstance.offers()[0].status).toBe('ACTIVE');
     });
 
-    it('closes the offer on confirmation and shows it as "Vacante cerrada" without edit or close actions', () => {
+    it('closes the offer on confirmation, tells it with a toast and shows it as "Vacante cerrada" without edit or close actions', () => {
       const fixture = openWith([OFFER]);
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
-      fixture.detectChanges();
+      press(fixture, button(fixture, 'Cerrar oferta (vacante cubierta)')!);
 
-      button(fixture, 'Confirmar cierre')?.click();
+      dialogButtons()[1].click();
+      settle(fixture);
       const request = controller.expectOne(`${API}/offers/7/close`);
       expect(request.request.method).toBe('POST');
       request.flush(apiOk({ ...OFFER, status: 'CLOSED' }));
-      fixture.detectChanges();
+      settle(fixture);
 
+      expect(dialog()).toBeNull();
       expect(fixture.nativeElement.querySelector('.item').textContent).toContain('Vacante cerrada');
       expect(links(fixture, 'Editar').length).toBe(0);
       expect(button(fixture, 'Cerrar oferta (vacante cubierta)')).toBeUndefined();
-      expect(button(fixture, 'Confirmar cierre')).toBeUndefined();
       expect(links(fixture, 'Postulaciones').length).toBe(1);
+      expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([['success', 'Se cerró la oferta «Auxiliar de bodega».']]);
+      expect(fixture.nativeElement.querySelector('.message, .success')).toBeNull();
     });
 
-    it('disables the actions and shows a contextual loading state while the offer is being closed', () => {
+    it('moves the focus to the offer card when the button that opened the dialog is gone', () => {
       const fixture = openWith([OFFER]);
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
-      fixture.detectChanges();
+      press(fixture, button(fixture, 'Cerrar oferta (vacante cubierta)')!);
 
-      button(fixture, 'Confirmar cierre')?.click();
-      fixture.detectChanges();
-
-      expect(fixture.nativeElement.textContent).toContain('Cerrando la oferta…');
-      expect(button(fixture, 'Confirmar cierre')?.querySelector('button')?.disabled).toBeTrue();
-      expect(button(fixture, 'Cancelar')?.querySelector('button')?.disabled).toBeTrue();
-      button(fixture, 'Confirmar cierre')?.click();
+      dialogButtons()[1].click();
+      settle(fixture);
       controller.expectOne(`${API}/offers/7/close`).flush(apiOk({ ...OFFER, status: 'CLOSED' }));
+      settle(fixture);
+
+      expect(document.activeElement).toBe(links(fixture, 'Postulaciones')[0]);
     });
 
-    it('shows the server message next to the offer and keeps it as it was when the close is rejected', () => {
+    it('blocks the dialog while the offer is being closed', () => {
       const fixture = openWith([OFFER]);
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
-      fixture.detectChanges();
+      press(fixture, button(fixture, 'Cerrar oferta (vacante cubierta)')!);
 
-      button(fixture, 'Confirmar cierre')?.click();
+      dialogButtons()[1].click();
+      settle(fixture);
+
+      expect(dialogButtons()[1].textContent).toContain('Enviando…');
+      expect(dialogButtons().every((item) => item.disabled)).toBeTrue();
+      dialogButtons()[1].click();
+      controller.expectOne(`${API}/offers/7/close`).flush(apiOk({ ...OFFER, status: 'CLOSED' }));
+      settle(fixture);
+      controller.expectNone(`${API}/offers/7/close`);
+    });
+
+    it('keeps the dialog open with the server message and the offer as it was when the close is rejected', () => {
+      const fixture = openWith([OFFER]);
+      press(fixture, button(fixture, 'Cerrar oferta (vacante cubierta)')!);
+
+      dialogButtons()[1].click();
+      settle(fixture);
       controller.expectOne(`${API}/offers/7/close`).flush(
         apiError('OFFER_STATE_INVALID', 'El estado actual de la oferta no permite esta acción.'),
         { status: 409, statusText: 'Conflict' });
-      fixture.detectChanges();
+      settle(fixture);
 
-      expect(fixture.nativeElement.querySelector('app-card app-error-state')?.textContent)
-        .toContain('El estado actual de la oferta no permite esta acción.');
+      expect(dialog()!.open).toBeTrue();
+      expect(dialog()!.querySelector('.operation-error')!.textContent).toContain('El estado actual de la oferta no permite esta acción.');
       expect(fixture.componentInstance.offers()[0].status).toBe('ACTIVE');
-      expect(fixture.componentInstance.closingId()).toBeNull();
-      expect(button(fixture, 'Cerrar oferta (vacante cubierta)')).toBeDefined();
+      expect(dialogButtons().every((item) => !item.disabled)).toBeTrue();
+      expect(toasts.toasts()).toEqual([]);
+    });
+
+    it('turns «Enviando…» off after a failure with no answer and lets the person retry', () => {
+      const fixture = openWith([OFFER]);
+      press(fixture, button(fixture, 'Cerrar oferta (vacante cubierta)')!);
+
+      dialogButtons()[1].click();
+      settle(fixture);
+      controller.expectOne(`${API}/offers/7/close`).error(new ProgressEvent('error'));
+      settle(fixture);
+      expect(dialogButtons()[1].textContent!.trim()).toBe('Cerrar oferta');
+
+      dialogButtons()[1].click();
+      settle(fixture);
+      controller.expectOne(`${API}/offers/7/close`).flush(apiOk({ ...OFFER, status: 'CLOSED' }));
+      settle(fixture);
+      expect(dialog()).toBeNull();
     });
 
     it('does not offer to close an offer that is not active', () => {
@@ -250,11 +315,11 @@ describe('MyOffersPageComponent', () => {
     it('explains that no offer has the chosen status after closing the last active one, and "Ver todas" goes back', () => {
       const fixture = openWith([OFFER, { ...OFFER, id: 8, title: 'Electricista', status: 'PENDING_REVIEW' }]);
       choose(fixture, 'ACTIVE');
-      button(fixture, 'Cerrar oferta (vacante cubierta)')?.click();
-      fixture.detectChanges();
-      button(fixture, 'Confirmar cierre')?.click();
+      press(fixture, button(fixture, 'Cerrar oferta (vacante cubierta)')!);
+      dialogButtons()[1].click();
+      settle(fixture);
       controller.expectOne(`${API}/offers/7/close`).flush(apiOk({ ...OFFER, status: 'CLOSED' }));
-      fixture.detectChanges();
+      settle(fixture);
 
       expect(titles(fixture)).toEqual([]);
       expect(fixture.nativeElement.textContent).toContain('No tienes ofertas con este estado.');
