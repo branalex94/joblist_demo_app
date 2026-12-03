@@ -1,40 +1,51 @@
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Observable, catchError, finalize, map, of, throwError } from 'rxjs';
 import { AdminApiService } from '../../../../core/admin/admin-api.service';
 import { CompanyVerificationResponse } from '../../../../core/auth/auth-api.service';
 import { formatTaxId } from '../../../../core/auth/tax-id';
+import { ActionDialogService } from '../../../../core/feedback/action-dialog.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
+import { ErrorStateComponent } from '../../../../shared/ui/request-state/error-state.component';
 import { LoadingStateComponent } from '../../../../shared/ui/request-state/loading-state.component';
 import { LogoutButtonComponent } from '../../../../shared/ui/logout-button/logout-button.component';
 
 /** Lo que la pantalla lista: las solicitudes por revisar o las empresas con la verificación vigente. */
 export type VerificationFilter = 'PENDING' | 'VERIFIED';
 
+/** El máximo del motivo que acepta el servidor al revisar o revocar una verificación. */
+const MAX_REASON_LENGTH = 500;
+
+/**
+ * Lo que entrega una decisión. `stale` trae el texto cuando otra persona ya resolvió la solicitud (o la verificación
+ * ya no estaba vigente): la decisión no se puede aplicar, la fila sobra y no hay nada que reintentar.
+ */
+interface DecisionResult {
+  id: number;
+  status: string | null;
+  stale: string | null;
+}
+
+const NOT_PENDING_CODES = ['VERIFICATION_REQUEST_NOT_PENDING', 'VERIFICATION_REQUEST_NOT_FOUND'];
+const NOT_REVOCABLE_CODES = ['VERIFICATION_NOT_REVOCABLE', 'VERIFICATION_REQUEST_NOT_FOUND'];
+
 @Component({
   selector: 'app-admin-company-verifications-page',
   standalone: true,
-  imports: [DatePipe, LogoutButtonComponent, RouterLink, LoadingStateComponent],
+  imports: [DatePipe, LogoutButtonComponent, RouterLink, ErrorStateComponent, LoadingStateComponent],
   templateUrl: './admin-company-verifications-page.component.html',
   styleUrl: './admin-company-verifications-page.component.css',
 })
 export class AdminCompanyVerificationsPageComponent implements OnInit {
   private readonly api = inject(AdminApiService);
+  private readonly dialogs = inject(ActionDialogService);
   readonly formatTaxId = formatTaxId;
   readonly filter = signal<VerificationFilter>('PENDING');
   readonly requests = signal<CompanyVerificationResponse[]>([]);
-  readonly reasons = signal<Record<number, string>>({});
-  readonly message = signal('');
   readonly loading = signal(true);
-  readonly reviewingId = signal<number | null>(null);
-  /** Empresa cuya revocación está a la espera de confirmación. */
-  readonly confirmingId = signal<number | null>(null);
-  readonly revokingId = signal<number | null>(null);
-  /** Error de la última revocación, mostrado junto a la acción de esa empresa. */
-  readonly revokeError = signal<{ id: number; text: string } | null>(null);
-  /** Solicitud a la que se intentó decidir sin motivo: su campo se marca como inválido con un aviso junto a él. */
-  readonly reasonMissingId = signal<number | null>(null);
+  /** El error de carga se queda en la pantalla; el resultado de una decisión lo informa un toast. */
+  readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
     this.load();
@@ -43,22 +54,18 @@ export class AdminCompanyVerificationsPageComponent implements OnInit {
   setFilter(filter: VerificationFilter): void {
     if (this.filter() === filter || this.loading()) return;
     this.filter.set(filter);
-    this.message.set('');
-    this.confirmingId.set(null);
-    this.reasonMissingId.set(null);
-    this.revokeError.set(null);
-    this.reasons.set({});
     this.load();
   }
 
   load(): void {
     this.loading.set(true);
+    this.loadError.set(null);
     const filter = this.filter();
     const source = filter === 'PENDING' ? this.api.pendingCompanyVerifications() : this.api.companyVerifications('VERIFIED');
     source.pipe(finalize(() => this.loading.set(false))).subscribe({
       next: (items) => this.requests.set(items),
       error: () =>
-        this.message.set(
+        this.loadError.set(
           filter === 'PENDING'
             ? 'No fue posible cargar las solicitudes pendientes.'
             : 'No fue posible cargar las empresas verificadas.',
@@ -66,106 +73,101 @@ export class AdminCompanyVerificationsPageComponent implements OnInit {
     });
   }
 
-  reasonOf(id: number): string {
-    return this.reasons()[id] ?? '';
+  /** Aprobar: el motivo es opcional. */
+  approve(request: CompanyVerificationResponse): void {
+    this.review(request, true);
   }
 
-  setReason(id: number, value: string): void {
-    this.reasons.update((current) => ({ ...current, [id]: value }));
-    if (this.reasonMissingId() === id) this.reasonMissingId.set(null);
-    if (this.revokeError()?.id === id) this.revokeError.set(null);
+  /** Rechazar: el motivo es obligatorio. */
+  reject(request: CompanyVerificationResponse): void {
+    this.review(request, false);
   }
 
-  review(request: CompanyVerificationResponse, approved: boolean): void {
-    if (this.reviewingId() !== null) return;
-    const reason = this.reasonOf(request.id).trim();
-    if (!approved && !reason) {
-      this.message.set('');
-      this.reasonMissingId.set(request.id);
-      document.getElementById('reason-' + request.id)?.focus();
-      return;
-    }
-
-    this.reasonMissingId.set(null);
-    this.reviewingId.set(request.id);
-    this.message.set('');
-    this.api
-      .reviewCompanyVerification(request.id, approved, reason || undefined)
-      .pipe(finalize(() => this.reviewingId.set(null)))
-      .subscribe({
-        next: (reviewed) => {
-          this.message.set(reviewed.status === 'VERIFIED' ? 'Empresa aprobada.' : 'Solicitud rechazada.');
-          this.remove(reviewed.id);
+  private review(request: CompanyVerificationResponse, approved: boolean): void {
+    const company = request.companyName;
+    this.dialogs
+      .open<DecisionResult>({
+        title: approved ? `Aprobar a ${company}` : `Rechazar la solicitud de ${company}`,
+        description: approved
+          ? 'La empresa podrá publicar ofertas de empleo.'
+          : 'La solicitud se cierra y la empresa podrá enviar una nueva.',
+        confirmLabel: approved ? 'Aprobar' : 'Rechazar',
+        tone: approved ? 'default' : 'danger',
+        reason: {
+          label: approved ? 'Motivo' : 'Motivo del rechazo',
+          required: !approved,
+          maxLength: MAX_REASON_LENGTH,
+          missingMessage: 'Escribe el motivo del rechazo.',
         },
-        error: (error: unknown) => {
-          const code = error instanceof ApiFailure ? error.code : undefined;
-          if (code === 'VERIFICATION_REQUEST_NOT_PENDING' || code === 'VERIFICATION_REQUEST_NOT_FOUND') {
-            this.message.set('La solicitud ya no está pendiente.');
-            this.remove(request.id);
-          } else {
-            this.message.set('No fue posible guardar la decisión.');
-          }
-        },
-      });
+        run: ({ reason }) =>
+          this.decided(
+            request.id,
+            this.api.reviewCompanyVerification(request.id, approved, reason || undefined),
+            NOT_PENDING_CODES,
+            'La solicitud ya no está pendiente.',
+          ),
+        successMessage: (result) =>
+          result.stale ?? (approved ? `Se aprobó a ${company}.` : `Se rechazó la solicitud de ${company}.`),
+        returnFocus: () => this.firstButtonOfRow(request.id),
+      })
+      .subscribe((result) => this.remove(result.id));
   }
 
-  /** Primer paso de la revocación: exige el motivo y pide confirmar antes de enviar nada. */
-  askToRevoke(request: CompanyVerificationResponse): void {
-    if (this.revokingId() !== null) return;
-    this.revokeError.set(null);
-    if (!this.reasonOf(request.id).trim()) {
-      this.message.set('');
-      this.confirmingId.set(null);
-      this.reasonMissingId.set(request.id);
-      document.getElementById('reason-' + request.id)?.focus();
-      return;
-    }
-    this.reasonMissingId.set(null);
-    this.confirmingId.set(request.id);
+  /** Revocar una verificación vigente: el motivo es obligatorio y la consecuencia se dice en el diálogo. */
+  revoke(request: CompanyVerificationResponse): void {
+    const company = request.companyName;
+    this.dialogs
+      .open<DecisionResult>({
+        title: `Revocar la verificación de ${company}`,
+        description:
+          'La empresa perderá el rol de empresa y sus ofertas de empleo activas quedarán inactivas. Podrá volver a solicitar la verificación.',
+        confirmLabel: 'Revocar',
+        tone: 'danger',
+        reason: {
+          label: 'Motivo de la revocación',
+          required: true,
+          maxLength: MAX_REASON_LENGTH,
+          missingMessage: 'Escribe el motivo de la revocación.',
+        },
+        run: ({ reason }) =>
+          this.decided(
+            request.id,
+            this.api.revokeCompanyVerification(request.id, reason),
+            NOT_REVOCABLE_CODES,
+            'La verificación ya no estaba vigente.',
+          ),
+        successMessage: (result) => result.stale ?? `Se revocó la verificación de ${company}.`,
+        returnFocus: () => this.firstButtonOfRow(request.id),
+      })
+      .subscribe((result) => this.remove(result.id));
   }
 
-  cancelRevoke(): void {
-    if (this.revokingId() === null) this.confirmingId.set(null);
-  }
-
-  confirmRevoke(request: CompanyVerificationResponse): void {
-    if (this.revokingId() !== null) return;
-    const reason = this.reasonOf(request.id).trim();
-    if (!reason) {
-      this.askToRevoke(request);
-      return;
-    }
-    this.message.set('');
-    this.revokeError.set(null);
-    this.revokingId.set(request.id);
-    this.api
-      .revokeCompanyVerification(request.id, reason)
-      .pipe(finalize(() => { this.revokingId.set(null); this.confirmingId.set(null); }))
-      .subscribe({
-        next: (revoked) => {
-          this.message.set('Verificación revocada.');
-          this.remove(revoked.id);
-        },
-        error: (error: unknown) => {
-          const code = error instanceof ApiFailure ? error.code : undefined;
-          if (code === 'VERIFICATION_NOT_REVOCABLE' || code === 'VERIFICATION_REQUEST_NOT_FOUND') {
-            this.message.set('La verificación ya no estaba vigente.');
-            this.remove(request.id);
-          } else {
-            this.revokeError.set({
-              id: request.id,
-              text: error instanceof ApiFailure ? error.message : 'No fue posible revocar la verificación.',
-            });
-          }
-        },
-      });
+  /**
+   * Una decisión que el servidor ya no puede aplicar porque otra persona se adelantó no es un error que se reintente:
+   * se entrega como un resultado `stale` para que el diálogo se cierre y la fila salga de la lista.
+   */
+  private decided(
+    id: number,
+    request: Observable<CompanyVerificationResponse>,
+    staleCodes: readonly string[],
+    staleText: string,
+  ): Observable<DecisionResult> {
+    return request.pipe(
+      map((done) => ({ id: done.id, status: done.status, stale: null })),
+      catchError((error: unknown) =>
+        error instanceof ApiFailure && staleCodes.includes(error.code ?? '')
+          ? of({ id, status: null, stale: staleText })
+          : throwError(() => error),
+      ),
+    );
   }
 
   private remove(id: number): void {
     this.requests.update((items) => items.filter((item) => item.id !== id));
-    this.reasons.update((current) => {
-      const { [id]: _removed, ...rest } = current;
-      return rest;
-    });
+  }
+
+  /** La decisión quita la tarjeta: el foco va al primer botón de la fila o, si no queda ninguna, al encabezado. */
+  private firstButtonOfRow(id: number): HTMLElement | null {
+    return document.querySelector<HTMLElement>(`article[data-request-id="${id}"] button`);
   }
 }

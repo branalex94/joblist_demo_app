@@ -19,12 +19,12 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 3. Verificaciones de empresa (`/admin/company-verifications`)
 
-- [ ] 3.1 Aprobar y rechazar en el diálogo: «Aprobar a <empresa>» con motivo opcional y «Rechazar la solicitud de <empresa>» con motivo obligatorio («Escribe el motivo del rechazo.»), ambos de 500 caracteres; el motivo opcional llega como `undefined` si está vacío. Verificar con el spec: los tres casos del servidor (aprobar sin motivo, con motivo y rechazar con motivo), los toasts «Se aprobó a …» y «Se rechazó la solicitud de …» y que se retira la solicitud.
-- [ ] 3.2 Revocar en el diálogo «Revocar la verificación de <empresa>» con la consecuencia (pierde el rol y sus ofertas activas quedan inactivas), motivo obligatorio de 500 caracteres («Escribe el motivo de la revocación.») y `tone: 'danger'`. Verificar con el spec: sin motivo no envía, con motivo envía recortado y muestra el toast.
-- [ ] 3.3 Decisiones que ya no aplican: el `run` captura `VERIFICATION_REQUEST_NOT_PENDING`, `VERIFICATION_REQUEST_NOT_FOUND` y `VERIFICATION_NOT_REVOCABLE`, devuelve el resultado `stale`, y la pantalla retira la fila y muestra «La solicitud ya no está pendiente.» o «La verificación ya no estaba vigente.». Verificar con una prueba por código.
-- [ ] 3.4 Quitar los campos de motivo de la tarjeta, `reasons`, `reasonMissingId`, `reviewingId`, `confirmingId`, `revokingId`, `revokeError`, `message` y el bloque de confirmación inline con sus estilos; el error de carga pasa a `loadError` con reintento. Verificar con `grep` y con una prueba de que la carga fallida muestra el error en la pantalla y no en un toast.
-- [ ] 3.5 Pruebas de error: un fallo distinto de los anteriores deja el diálogo abierto con el mensaje y el motivo; los indicadores se apagan. Verificar con esas pruebas.
-- [ ] 3.6 Ejecutar `npm run format` y verificar con `npm run format:check`.
+- [x] 3.1 Aprobar y rechazar en el diálogo: «Aprobar a <empresa>» con motivo opcional y «Rechazar la solicitud de <empresa>» con motivo obligatorio («Escribe el motivo del rechazo.»), ambos de 500 caracteres; el motivo opcional llega como `undefined` si está vacío. Verificar con el spec: los tres casos del servidor (aprobar sin motivo, con motivo y rechazar con motivo), los toasts «Se aprobó a …» y «Se rechazó la solicitud de …» y que se retira la solicitud.
+- [x] 3.2 Revocar en el diálogo «Revocar la verificación de <empresa>» con la consecuencia (pierde el rol y sus ofertas activas quedan inactivas), motivo obligatorio de 500 caracteres («Escribe el motivo de la revocación.») y `tone: 'danger'`. Verificar con el spec: sin motivo no envía, con motivo envía recortado y muestra el toast.
+- [x] 3.3 Decisiones que ya no aplican: el `run` captura `VERIFICATION_REQUEST_NOT_PENDING`, `VERIFICATION_REQUEST_NOT_FOUND` y `VERIFICATION_NOT_REVOCABLE`, devuelve el resultado `stale`, y la pantalla retira la fila y muestra «La solicitud ya no está pendiente.» o «La verificación ya no estaba vigente.». Verificar con una prueba por código.
+- [x] 3.4 Quitar los campos de motivo de la tarjeta, `reasons`, `reasonMissingId`, `reviewingId`, `confirmingId`, `revokingId`, `revokeError`, `message` y el bloque de confirmación inline con sus estilos; el error de carga pasa a `loadError` con reintento. Verificar con `grep` y con una prueba de que la carga fallida muestra el error en la pantalla y no en un toast.
+- [x] 3.5 Pruebas de error: un fallo distinto de los anteriores deja el diálogo abierto con el mensaje y el motivo; los indicadores se apagan. Verificar con esas pruebas.
+- [x] 3.6 Ejecutar `npm run format` y verificar con `npm run format:check`.
 
 ## 4. Categorías (`/admin/categories`)
 
