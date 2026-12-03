@@ -1,4 +1,4 @@
-import { Component, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
+import { Component, Signal, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Observable, delay, of, switchMap, throwError, timer } from 'rxjs';
 import { ActionDialogBodyContext, ActionDialogConfig } from '../core/feedback/action-dialog.model';
@@ -10,7 +10,7 @@ import { ButtonComponent, ButtonVariant } from '../shared/ui/button/button.compo
 import { CardComponent } from '../shared/ui/card/card.component';
 
 /** Las variantes del diálogo de acción que la guía sabe abrir. */
-export type DialogDemo = 'required' | 'optional' | 'confirmation' | 'danger' | 'own-fields' | 'failure';
+export type DialogDemo = 'required' | 'optional' | 'confirmation' | 'danger' | 'own-fields' | 'conditional' | 'failure';
 
 @Component({
   selector: 'app-design-guide',
@@ -27,6 +27,8 @@ export class DesignGuideComponent {
   @ViewChild('ownFields', { static: true }) private ownFields!: TemplateRef<ActionDialogBodyContext>;
   readonly demoAction = signal('');
   readonly demoFieldsValid = computed(() => this.demoAction() !== '');
+  /** El motivo de la variante condicional solo es obligatorio con una de las acciones. */
+  readonly demoReasonRequired = computed(() => this.demoAction() === 'CLOSE');
 
   readonly dialogDemos: { id: DialogDemo; label: string; note: string }[] = [
     { id: 'required', label: 'Motivo obligatorio', note: 'Advertir a una cuenta' },
@@ -34,6 +36,7 @@ export class DesignGuideComponent {
     { id: 'confirmation', label: 'Sin motivo', note: 'Confirmar el cierre de una oferta' },
     { id: 'danger', label: 'Destructivo', note: 'Suspender una cuenta' },
     { id: 'own-fields', label: 'Con campos propios', note: 'Resolver un reporte' },
+    { id: 'conditional', label: 'Motivo condicional', note: 'Reportar: la explicación es obligatoria solo con «Otro»' },
     { id: 'failure', label: 'Que falla', note: 'El error queda dentro del diálogo' },
   ];
 
@@ -56,7 +59,7 @@ export class DesignGuideComponent {
       timer(900).pipe(
         switchMap(() => throwError(() => new ApiFailure('Así se ve el error de una operación rechazada.', 409, '/demo', 'DEMO'))),
       );
-    const reason = (label: string, required: boolean) => ({
+    const reason = (label: string, required: boolean | Signal<boolean>) => ({
       label, required, maxLength: 1000, missingMessage: 'Escribe el motivo para continuar.',
     });
     const base: ActionDialogConfig<string> = {
@@ -77,6 +80,9 @@ export class DesignGuideComponent {
       case 'own-fields':
         this.demoAction.set('');
         return { ...base, title: 'Resolver el reporte', description: 'Elige qué hacer con el objetivo del reporte.', confirmLabel: 'Resolver', reason: reason('Motivo de la resolución', true), body: this.ownFields, canConfirm: this.demoFieldsValid, successMessage: () => 'Se resolvió el reporte.' };
+      case 'conditional':
+        this.demoAction.set('');
+        return { ...base, title: 'Resolver el reporte', description: 'Cerrar la oferta exige explicar el motivo; ocultarla, no.', confirmLabel: 'Resolver', reason: reason('Explicación', this.demoReasonRequired), body: this.ownFields, canConfirm: this.demoFieldsValid, successMessage: () => 'Se resolvió el reporte.' };
       case 'failure':
         return { ...base, run: fails };
       default:

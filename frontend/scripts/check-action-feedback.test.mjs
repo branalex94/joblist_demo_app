@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
-import { checkScreens, findViolations } from './check-action-feedback.mjs';
+import { COVERED_SCREENS, EXCEPTIONS, checkScreens, findViolations } from './check-action-feedback.mjs';
 
 describe('findViolations', () => {
   it('flags a textarea in a template with its line', () => {
@@ -22,6 +22,22 @@ describe('findViolations', () => {
       const violations = findViolations(`  readonly ${name} = signal('');`, 'component');
       assert.deepEqual(violations.map((v) => v.rule), ['fixed-result-signal'], name);
     }
+  });
+
+  it('flags the names the personal screens used: successMessage and outcome', () => {
+    for (const name of ['successMessage', 'outcome']) {
+      const violations = findViolations(`  readonly ${name} = signal<string | null>(null);`, 'component');
+      assert.deepEqual(violations.map((v) => v.rule), ['fixed-result-signal'], name);
+    }
+  });
+
+  it('does not flag the resend notice nor the marker of a report, which stay on the screen', () => {
+    const source = [
+      'readonly resendNotice = signal<string | null>(null);',
+      "readonly reported = signal<'sent' | 'existing' | null>(null);",
+      'readonly saved = signal(false);',
+    ].join('\n');
+    assert.deepEqual(findViolations(source, 'component'), []);
   });
 
   it('flags a typed signal too', () => {
@@ -101,5 +117,43 @@ describe('checkScreens', () => {
   it('reports a covered screen that does not exist, so the list cannot go stale', () => {
     const violations = checkScreens({ appRoot: root, screens: ['gone'] });
     assert.deepEqual(violations.map((v) => [v.file, v.rule]), [['gone', 'missing-screen']]);
+  });
+
+  it('lets a declared exception through for its rule only, and keeps checking the other rules of the file', () => {
+    write('form', 'form.component.html', '<textarea></textarea>');
+    write('form', 'form.component.ts', "readonly successMessage = signal('');");
+    const exceptions = [{ file: 'form/form.component.html', rule: 'textarea-outside-dialog', reason: 'contenido' }];
+
+    const violations = checkScreens({ appRoot: root, screens: ['form'], exceptions });
+
+    assert.deepEqual(violations.map((v) => [v.file, v.rule]), [['form/form.component.ts', 'fixed-result-signal']]);
+  });
+
+  it('fails a new covered screen that has a textarea and no exception', () => {
+    write('new-screen', 'new-screen.component.html', '<label>Motivo<textarea></textarea></label>');
+
+    const violations = checkScreens({ appRoot: root, screens: ['new-screen'], exceptions: [] });
+
+    assert.deepEqual(violations.map((v) => v.rule), ['textarea-outside-dialog']);
+  });
+});
+
+describe('the real list', () => {
+  it('covers the moderation and the personal screens', () => {
+    for (const screen of [
+      'features/admin/pages/users', 'features/admin/pages/reports', 'features/admin/pages/offers',
+      'features/admin/pages/company-verifications', 'features/admin/pages/categories',
+      'features/offers/pages/my-offers', 'features/applications/pages/employer-applications', 'shared/ui/report-action',
+      'features/auth/pages/account', 'features/auth/pages/company-verification', 'features/auth/pages/register',
+      'features/offers/pages/publish-offer', 'features/profiles/pages/job-seeker-profile',
+    ]) {
+      assert.ok(COVERED_SCREENS.includes(screen), screen);
+    }
+  });
+
+  it('gives a reason to every exception', () => {
+    for (const exception of EXCEPTIONS) {
+      assert.ok(exception.file && exception.rule && exception.reason.length > 10, exception.file);
+    }
   });
 });

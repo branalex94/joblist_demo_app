@@ -5,7 +5,8 @@
  *
  * Una pantalla cubierta no puede:
  *  - pedir un motivo con un `<textarea` en su plantilla: el motivo se pide en el diálogo de acción;
- *  - informar el resultado con una señal `message`, `success`, `formMessage` o `reasonError`: se informa con un toast;
+ *  - informar el resultado con una señal `message`, `success`, `successMessage`, `formMessage`, `reasonError` u
+ *    `outcome`: se informa con un toast;
  *  - usar `window.prompt` ni `window.confirm`.
  *
  * Lo que sí se queda en la pantalla (`loadError`, el campo de un formulario que no es un motivo) no se marca.
@@ -23,13 +24,33 @@ export const COVERED_SCREENS = [
   'features/admin/pages/offers',
   'features/admin/pages/company-verifications',
   'features/admin/pages/categories',
+  'features/offers/pages/my-offers',
+  'features/applications/pages/employer-applications',
+  'shared/ui/report-action',
+  'features/auth/pages/account',
+  'features/auth/pages/company-verification',
+  'features/auth/pages/register',
+  'features/offers/pages/publish-offer',
+  'features/profiles/pages/job-seeker-profile',
 ];
 
 /**
- * Excepciones declaradas: `{ file, rule, reason }` con `file` relativo a `src/app`. Ninguna hoy: en las pantallas
- * cubiertas todo `<textarea` es un motivo y ninguna señal de mensaje es legítima.
+ * Excepciones declaradas: `{ file, rule, reason }` con `file` relativo a `src/app`. Valen solo para ese archivo y esa
+ * regla: el archivo sigue sujeto a las demás. Hoy son los `<textarea` de dos formularios de página completa, cuyos
+ * campos de texto largo son contenido y no el motivo de una acción.
  */
-export const EXCEPTIONS = [];
+export const EXCEPTIONS = [
+  {
+    file: 'features/offers/pages/publish-offer/publish-offer-page.component.html',
+    rule: 'textarea-outside-dialog',
+    reason: 'La descripción y las responsabilidades de la oferta son el contenido del formulario de publicación.',
+  },
+  {
+    file: 'features/profiles/pages/job-seeker-profile/job-seeker-profile-page.component.html',
+    rule: 'textarea-outside-dialog',
+    reason: 'Habilidades, experiencia y presentación son el contenido del perfil laboral.',
+  },
+];
 
 const TEMPLATE_RULES = [
   {
@@ -42,7 +63,7 @@ const TEMPLATE_RULES = [
 const COMPONENT_RULES = [
   {
     rule: 'fixed-result-signal',
-    pattern: /\b(?:message|success|formMessage|reasonError)\s*=\s*signal\b/,
+    pattern: /\b(?:message|success|successMessage|formMessage|reasonError|outcome)\s*=\s*signal\b/,
     help: 'el resultado de una operación se informa con un toast (ToastService), no con una señal de mensaje fijo',
   },
   {

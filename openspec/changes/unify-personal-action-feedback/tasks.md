@@ -43,9 +43,9 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 7. Ampliar la comprobación
 
-- [ ] 7.1 En `frontend/scripts/check-action-feedback.mjs`: sumar `successMessage` y `outcome` a la regla de señales, las ocho pantallas nuevas a `COVERED_SCREENS` y las excepciones de `<textarea` de `publish-offer` y `job-seeker-profile` en `EXCEPTIONS` con su razón. Verificar ejecutándolo (pasa) y reintroduciendo un `successMessage` en una pantalla cubierta (falla con archivo y línea, y se revierte).
-- [ ] 7.2 Ampliar `scripts/check-action-feedback.test.mjs`: los dos nombres nuevos, que un `<textarea` con excepción no falla pero otra regla del mismo archivo sí, y que una pantalla nueva sin excepción falla. Verificar con `node --test scripts/check-action-feedback.test.mjs`.
-- [ ] 7.3 Actualizar el punto 14 de `docs/frontend_conventions.md` (la lista de pantallas cubiertas, los nombres que detecta y la nota de formularios de página completa, que deja de decir «hasta que se migre») y el catálogo de `/design-guide` con la variante de la obligatoriedad dinámica. Verificar leyendo el documento y que `/design-guide` muestra la variante.
+- [x] 7.1 En `frontend/scripts/check-action-feedback.mjs`: sumar `successMessage` y `outcome` a la regla de señales, las ocho pantallas nuevas a `COVERED_SCREENS` y las excepciones de `<textarea` de `publish-offer` y `job-seeker-profile` en `EXCEPTIONS` con su razón. Verificar ejecutándolo (pasa) y reintroduciendo un `successMessage` en una pantalla cubierta (falla con archivo y línea, y se revierte).
+- [x] 7.2 Ampliar `scripts/check-action-feedback.test.mjs`: los dos nombres nuevos, que un `<textarea` con excepción no falla pero otra regla del mismo archivo sí, y que una pantalla nueva sin excepción falla. Verificar con `node --test scripts/check-action-feedback.test.mjs`.
+- [x] 7.3 Actualizar el punto 14 de `docs/frontend_conventions.md` (la lista de pantallas cubiertas, los nombres que detecta y la nota de formularios de página completa, que deja de decir «hasta que se migre») y el catálogo de `/design-guide` con la variante de la obligatoriedad dinámica. Verificar leyendo el documento y que `/design-guide` muestra la variante.
 
 ## 8. Verificación e integración
 
