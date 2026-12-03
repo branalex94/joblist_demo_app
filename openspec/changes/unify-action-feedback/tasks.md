@@ -11,11 +11,11 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 2. Reportes (`/admin/reports`)
 
-- [ ] 2.1 «Descartar» abre un diálogo sin campos propios y con el motivo obligatorio de 1000 caracteres («Escribe el motivo de la resolución.»); título «Descartar el reporte de <objetivo>» (o el número del reporte si no hay resumen); toast «Reporte descartado.». Verificar con el spec: envía `DISMISS` sin `action`, retira el reporte y no deja el motivo para otro reporte.
-- [ ] 2.2 «Resolver» abre un diálogo con `body` (selector «Acción al resolver» con `actionsFor(report)` y, con «Suspender la cuenta», la fecha de fin opcional), dos señales que se reinician en cada apertura y un `canConfirm` que se desactiva con una fecha ya pasada. Toast «Reporte resuelto.». Verificar con el spec: sin acción, con `HIDE`, con `SUSPEND` con y sin fecha (`suspendedUntil` ISO-8601 UTC o nulo) y el botón deshabilitado con una fecha pasada.
-- [ ] 2.3 Quitar el `textarea` compartido, `reason`, `reasonError`, `resolvingReportId`, `selectedActions`, `suspensionEnds` y `message`; el error de carga pasa a `loadError` con `app-error-state` y reintento; el contacto conserva su estado y su error junto al botón. Verificar con el spec que abrir el contacto sigue funcionando y que el error de carga no es un toast.
-- [ ] 2.4 Pruebas de error: `OFFER_STATE_INVALID` al resolver con acción → el diálogo sigue abierto con el mensaje, el motivo y los campos propios, y el reporte sigue en la lista; el indicador se apaga con `finalize()`. Verificar con esas pruebas.
-- [ ] 2.5 Ejecutar `npm run format` y verificar con `npm run format:check`.
+- [x] 2.1 «Descartar» abre un diálogo sin campos propios y con el motivo obligatorio de 1000 caracteres («Escribe el motivo de la resolución.»); título «Descartar el reporte de <objetivo>» (o el número del reporte si no hay resumen); toast «Reporte descartado.». Verificar con el spec: envía `DISMISS` sin `action`, retira el reporte y no deja el motivo para otro reporte.
+- [x] 2.2 «Resolver» abre un diálogo con `body` (selector «Acción al resolver» con `actionsFor(report)` y, con «Suspender la cuenta», la fecha de fin opcional), dos señales que se reinician en cada apertura y un `canConfirm` que se desactiva con una fecha ya pasada. Toast «Reporte resuelto.». Verificar con el spec: sin acción, con `HIDE`, con `SUSPEND` con y sin fecha (`suspendedUntil` ISO-8601 UTC o nulo) y el botón deshabilitado con una fecha pasada.
+- [x] 2.3 Quitar el `textarea` compartido, `reason`, `reasonError`, `resolvingReportId`, `selectedActions`, `suspensionEnds` y `message`; el error de carga pasa a `loadError` con `app-error-state` y reintento; el contacto conserva su estado y su error junto al botón. Verificar con el spec que abrir el contacto sigue funcionando y que el error de carga no es un toast.
+- [x] 2.4 Pruebas de error: `OFFER_STATE_INVALID` al resolver con acción → el diálogo sigue abierto con el mensaje, el motivo y los campos propios, y el reporte sigue en la lista; el indicador se apaga con `finalize()`. Verificar con esas pruebas.
+- [x] 2.5 Ejecutar `npm run format` y verificar con `npm run format:check`.
 
 ## 3. Verificaciones de empresa (`/admin/company-verifications`)
 
