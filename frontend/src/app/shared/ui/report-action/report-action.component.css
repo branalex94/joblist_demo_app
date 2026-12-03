@@ -5,8 +5,7 @@
   display: grid;
   gap: 10px;
 }
-.trigger,
-.cancel {
+.trigger {
   justify-self: start;
   min-height: 34px;
   padding: 0 12px;
@@ -18,66 +17,20 @@
   font-weight: 650;
   cursor: pointer;
 }
-.send {
-  min-height: 34px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-primary);
-  color: white;
-  font-size: 0.82rem;
-  font-weight: 650;
-  cursor: pointer;
-}
-button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-.report-form {
-  display: grid;
-  gap: 8px;
-  min-width: min(100%, 320px);
-  max-width: 480px;
-  padding: 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  background: var(--color-surface);
-}
-label {
+.category {
   display: grid;
   gap: 6px;
   font-size: 0.85rem;
   font-weight: 700;
 }
-select,
-textarea {
+select {
   border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 10px;
   font: inherit;
   font-weight: 400;
 }
-.required,
-.counter {
-  color: var(--color-text-muted);
-  font-weight: 400;
-}
-.counter {
-  justify-self: end;
-}
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.field-error,
-.form-error {
-  margin: 0;
-  color: #b91c1c;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-.outcome {
+.marker {
   margin: 0;
   padding: 8px 12px;
   border-left: 4px solid var(--color-primary);
@@ -85,7 +38,7 @@ textarea {
   background: var(--color-primary-light);
   font-size: 0.9rem;
 }
-.outcome[data-kind='info'] {
+.marker[data-kind='existing'] {
   border-left-color: var(--color-info);
 }
 .notice {

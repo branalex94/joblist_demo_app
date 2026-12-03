@@ -1,6 +1,8 @@
-import { Component, Input, inject, signal } from '@angular/core';
+import { Component, ElementRef, Input, TemplateRef, ViewChild, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
+import { Observable, catchError, map, of, throwError } from 'rxjs';
+import { ActionDialogBodyContext } from '../../../core/feedback/action-dialog.model';
+import { ActionDialogService } from '../../../core/feedback/action-dialog.service';
 import { ApiFailure } from '../../../core/http/api-failure';
 import { ReporterAccountService } from '../../../core/moderation/reporter-account.service';
 import { ReportsApiService } from '../../../core/moderation/reports-api.service';
@@ -16,10 +18,24 @@ type ReportActionView = 'hidden' | 'action' | 'unverified' | 'guest';
 
 const MAX_EXPLANATION = 1000;
 
+/** Lo que entrega el envío: `existing` si ya había un reporte vigente de esta persona sobre el mismo objetivo. */
+interface ReportResult {
+  existing: boolean;
+}
+
+/** Los errores del servidor que conservan un texto propio en el diálogo. */
+const FIXED_MESSAGES: Readonly<Record<string, string>> = {
+  VERIFIED_ACCOUNT_REQUIRED: 'Verifica tu cuenta para reportar.',
+  CANNOT_REPORT_OWN_ACCOUNT: 'No puedes reportar tu propia cuenta.',
+};
+
+const FALLBACK_MESSAGE = 'No fue posible enviar el reporte.';
+
 /**
- * Acción «Reportar» con su formulario inline. La ven las cuentas con sesión, activas y verificadas que no son la
- * titular del objetivo; una cuenta sin verificar ve un aviso y un visitante, el acceso al inicio de sesión. Es solo
- * comodidad: el servidor decide qué reportes acepta.
+ * Acción «Reportar»: abre el diálogo de acción con la categoría como campo propio y la explicación como motivo. La
+ * ven las cuentas con sesión, activas y verificadas que no son la titular del objetivo; una cuenta sin verificar ve un
+ * aviso y un visitante, el acceso al inicio de sesión. Es solo comodidad: el servidor decide qué reportes acepta.
+ * Tras enviar, un marcador sustituye al botón para no reportar dos veces lo mismo en esa pantalla.
  */
 @Component({
   selector: 'app-report-action',
@@ -31,6 +47,11 @@ const MAX_EXPLANATION = 1000;
 export class ReportActionComponent {
   private readonly reporter = inject(ReporterAccountService);
   private readonly reports = inject(ReportsApiService);
+  private readonly dialogs = inject(ActionDialogService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+
+  /** El campo propio del diálogo, declarado en la plantilla para enlazarlo a la categoría de este componente. */
+  @ViewChild('categoryFields', { static: true }) private categoryFields!: TemplateRef<ActionDialogBodyContext>;
 
   /** El tipo de objetivo: define las categorías que se ofrecen. */
   @Input({ required: true }) targetType!: ReportTargetType;
@@ -41,21 +62,18 @@ export class ReportActionComponent {
    * cuando la pantalla no la conoce (Mis postulaciones): el servidor sigue siendo la autoridad.
    */
   @Input() ownerAccountId: number | null = null;
-  /** El texto del botón, por ejemplo «Reportar oferta». */
+  /** El texto del botón, por ejemplo «Reportar oferta»; también es el título del diálogo. */
   @Input() label = 'Reportar';
   /** Con otra acción de reportar en la misma pantalla, esta no repite el aviso de verificación ni el acceso al inicio de sesión. */
   @Input() quiet = false;
 
-  protected readonly maxExplanation = MAX_EXPLANATION;
-  readonly open = signal(false);
   readonly category = signal<ReportCategory | ''>('');
-  readonly explanation = signal('');
-  readonly submitting = signal(false);
-  readonly categoryError = signal('');
-  readonly explanationError = signal('');
-  readonly formError = signal('');
-  /** El resultado que reemplaza al botón: el reporte se envió o ya existía uno vigente. */
-  readonly outcome = signal<{ kind: 'success' | 'info'; text: string } | null>(null);
+  /** El marcador que sustituye al botón: el reporte se envió o ya existía uno vigente. */
+  readonly reported = signal<'sent' | 'existing' | null>(null);
+  /** El botón de confirmar no se habilita hasta elegir una categoría. */
+  readonly canReport = computed(() => this.category() !== '');
+  /** La explicación es obligatoria solo con «Otro (indicar)». */
+  readonly explanationRequired = computed(() => this.category() === 'OTHER');
 
   /** Se calcula en cada revisión porque depende también de las entradas, que no son señales. */
   view(): ReportActionView {
@@ -78,87 +96,56 @@ export class ReportActionComponent {
     return reportCategoryLabel(category);
   }
 
-  toggle(): void {
-    this.open.update((value) => !value);
-  }
-
-  cancel(): void {
-    this.open.set(false);
-  }
-
   selectCategory(value: string): void {
-    const category = this.categories.find((candidate) => candidate === value) ?? '';
-    this.category.set(category);
-    this.categoryError.set('');
-    if (category !== 'OTHER') {
-      this.explanationError.set('');
-    }
+    this.category.set(this.categories.find((candidate) => candidate === value) ?? '');
   }
 
-  setExplanation(value: string): void {
-    this.explanation.set(value.slice(0, MAX_EXPLANATION));
-    this.explanationError.set('');
-  }
-
-  submit(event: Event): void {
-    event.preventDefault();
-    if (this.submitting()) {
-      return;
-    }
-    this.categoryError.set('');
-    this.explanationError.set('');
-    this.formError.set('');
-
-    const category = this.category();
-    const explanation = this.explanation().trim();
-    if (!category) {
-      this.categoryError.set('Elige una categoría.');
-      return;
-    }
-    if (category === 'OTHER' && !explanation) {
-      this.explanationError.set('Indica de qué se trata');
-      return;
-    }
-
-    this.submitting.set(true);
-    this.reports
-      .create({ targetType: this.targetType, targetId: this.targetId, category, explanation })
-      .pipe(finalize(() => this.submitting.set(false)))
-      .subscribe({
-        next: () => {
-          this.open.set(false);
-          this.outcome.set({
-            kind: 'success',
-            text: 'Reporte enviado. Lo revisaremos y te avisaremos cuando se resuelva.',
-          });
+  /** Abre el diálogo; cada apertura empieza sin categoría ni explicación. */
+  report(): void {
+    this.category.set('');
+    this.dialogs
+      .open<ReportResult>({
+        title: this.label,
+        description: 'El equipo de moderación lo revisará y recibirás un aviso cuando se resuelva.',
+        confirmLabel: 'Reportar',
+        body: this.categoryFields,
+        canConfirm: this.canReport,
+        reason: {
+          label: 'Explicación',
+          required: this.explanationRequired,
+          maxLength: MAX_EXPLANATION,
+          missingMessage: 'Indica de qué se trata',
         },
-        error: (failure: unknown) => this.showFailure(failure),
-      });
+        run: ({ reason }) => this.send(reason),
+        successMessage: (result) =>
+          result.existing
+            ? 'Ya reportaste esto y sigue en revisión.'
+            : 'Reporte enviado. Lo revisaremos y te avisaremos cuando se resuelva.',
+        // El botón se sustituye por el marcador: el foco va a él.
+        returnFocus: () => this.host.nativeElement.querySelector<HTMLElement>('.marker'),
+      })
+      .subscribe((result) => this.reported.set(result.existing ? 'existing' : 'sent'));
   }
 
-  private showFailure(failure: unknown): void {
-    if (!(failure instanceof ApiFailure)) {
-      this.formError.set('No fue posible enviar el reporte.');
-      return;
-    }
-    if (failure.code === 'REPORT_ALREADY_OPEN') {
-      this.open.set(false);
-      this.outcome.set({ kind: 'info', text: 'Ya reportaste esto y sigue en revisión.' });
-      return;
-    }
-    const categoryMessage = failure.fieldMessage('category');
-    const explanationMessage = failure.fieldMessage('explanation');
-    if (categoryMessage || explanationMessage) {
-      this.categoryError.set(categoryMessage ?? '');
-      this.explanationError.set(explanationMessage ?? '');
-      return;
-    }
-    if (failure.code === 'VERIFIED_ACCOUNT_REQUIRED') {
-      this.formError.set('Verifica tu cuenta para reportar.');
-    } else if (failure.code === 'CANNOT_REPORT_OWN_ACCOUNT') {
-      this.formError.set('No puedes reportar tu propia cuenta.');
-    } else {
-      this.formError.set(failure.message || 'No fue posible enviar el reporte.');
-    }
+  /**
+   * Envía el reporte. Un reporte ya vigente no es un error que se reintente: se entrega como resultado. Dos errores
+   * conservan su texto propio y el que llega sin mensaje usa el general.
+   */
+  private send(explanation: string): Observable<ReportResult> {
+    return this.reports
+      .create({ targetType: this.targetType, targetId: this.targetId, category: this.category() as ReportCategory, explanation })
+      .pipe(
+        map(() => ({ existing: false })),
+        catchError((failure: unknown) => {
+          if (!(failure instanceof ApiFailure)) {
+            return throwError(() => failure);
+          }
+          if (failure.code === 'REPORT_ALREADY_OPEN') {
+            return of({ existing: true });
+          }
+          const message = FIXED_MESSAGES[failure.code ?? ''] ?? (failure.message || FALLBACK_MESSAGE);
+          return throwError(() => new ApiFailure(message, failure.status, failure.path, failure.code, failure.details));
+        }),
+      );
   }
 }

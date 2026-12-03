@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -7,6 +7,26 @@ import { apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
 import { EmployerApplication } from '../../../../core/applications/applications-api.service';
 import { SessionService } from '../../../../core/auth/session.service';
 import { EmployerApplicationsPageComponent } from './employer-applications-page.component';
+
+/** El diálogo de reportar se crea fuera de la pantalla: se revisa la pantalla, la aplicación y otra vez la pantalla. */
+function settle(fixture: { detectChanges(): void }) {
+  fixture.detectChanges();
+  TestBed.inject(ApplicationRef).tick();
+  fixture.detectChanges();
+}
+
+/** Abre el diálogo de reportar, elige la categoría y confirma, como lo haría una persona. */
+function reportThroughDialog(fixture: { detectChanges(): void }, trigger: HTMLButtonElement, category: string) {
+  trigger.focus();
+  trigger.click();
+  settle(fixture);
+  const select = document.querySelector('dialog select') as HTMLSelectElement;
+  select.value = category;
+  select.dispatchEvent(new Event('change'));
+  settle(fixture);
+  (document.querySelectorAll('dialog .buttons button')[1] as HTMLButtonElement).click();
+  settle(fixture);
+}
 
 const API = 'http://localhost:8080/api';
 const WHATSAPP = 'https://wa.me/573001234567?text=Hola%20%22Auxiliar%22';
@@ -108,25 +128,20 @@ describe('EmployerApplicationsPageComponent reporting', () => {
     expect(triggers(fixture).map((button) => button.textContent?.trim())).toEqual(['Reportar', 'Reportar']);
   });
 
-  it('reports the applicant of the row with their applicantId, and each row keeps its own form', () => {
+  it('reports the applicant of the row with their applicantId, and each row keeps its own marker', () => {
     const fixture = open(rows);
 
-    triggers(fixture)[1].click();
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('app-report-action form').length).toBe(1);
-    const select = fixture.nativeElement.querySelector('app-report-action select') as HTMLSelectElement;
-    select.value = 'HARASSMENT';
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
-    (fixture.nativeElement.querySelector('app-report-action form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+    reportThroughDialog(fixture, triggers(fixture)[1], 'HARASSMENT');
+    expect(document.querySelectorAll('dialog').length).toBe(1);
 
     const request = controller.expectOne(`${API}/reports`);
     expect(request.request.body).toEqual({ targetType: 'USER', targetId: 32, category: 'HARASSMENT' });
     request.flush(apiOk({ id: 8, targetType: 'USER', targetId: 32, category: 'HARASSMENT', status: 'OPEN', createdAt: '2026-11-23T10:00:00Z' }), { status: 201, statusText: 'Created' });
-    fixture.detectChanges();
+    settle(fixture);
 
+    expect(document.querySelectorAll('dialog').length).toBe(0);
     const sent = Array.from(fixture.nativeElement.querySelectorAll('app-report-action')) as HTMLElement[];
-    expect(sent[1].textContent).toContain('Reporte enviado');
+    expect(sent[1].textContent).toContain('Reporte enviado · en revisión');
     expect(sent[0].querySelector('.trigger')).not.toBeNull();
   });
 });

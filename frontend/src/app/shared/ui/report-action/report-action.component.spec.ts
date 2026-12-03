@@ -1,8 +1,9 @@
-import { Component, signal } from '@angular/core';
+import { ApplicationRef, Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { ToastService } from '../../../core/feedback/toast.service';
 import { apiError, apiOk } from '../../../core/http/api-envelope.testing';
 import { apiErrorInterceptor } from '../../../core/http/api-error.interceptor';
 import { ReporterAccountService, ReporterState } from '../../../core/moderation/reporter-account.service';
@@ -15,21 +16,30 @@ const CREATED = { id: 5, targetType: 'OFFER', targetId: 7, category: 'SCAM', sta
 @Component({
   standalone: true,
   imports: [ReportActionComponent],
-  template: `<app-report-action [targetType]="type" [targetId]="targetId" [ownerAccountId]="ownerId" [quiet]="quiet" label="Reportar oferta" />`,
+  template: `
+    <h1>Detalle</h1>
+    <app-report-action [targetType]="type" [targetId]="targetId" [ownerAccountId]="ownerId" [quiet]="quiet" label="Reportar oferta" />
+    @if (second) {
+      <app-report-action targetType="USER" [targetId]="21" [ownerAccountId]="null" label="Reportar al autor" />
+    }
+  `,
 })
 class HostComponent {
   type: ReportTargetType = 'OFFER';
   targetId = 7;
   ownerId: number | null = 21;
   quiet = false;
+  second = false;
 }
 
 describe('ReportActionComponent', () => {
   let controller: HttpTestingController;
+  let toasts: ToastService;
+  let current: ComponentFixture<HostComponent> | undefined;
   const state = signal<ReporterState>('verified');
   const accountId = signal<number | null>(99);
 
-  function setup(options: { state?: ReporterState; accountId?: number | null; type?: ReportTargetType; ownerId?: number | null; quiet?: boolean } = {}) {
+  function setup(options: { state?: ReporterState; accountId?: number | null; type?: ReportTargetType; ownerId?: number | null; quiet?: boolean; second?: boolean } = {}) {
     state.set(options.state ?? 'verified');
     accountId.set(options.accountId === undefined ? 99 : options.accountId);
     TestBed.configureTestingModule({
@@ -40,7 +50,9 @@ describe('ReportActionComponent', () => {
       ],
     });
     controller = TestBed.inject(HttpTestingController);
+    toasts = TestBed.inject(ToastService);
     const fixture = TestBed.createComponent(HostComponent);
+    current = fixture;
     if (options.type) {
       fixture.componentInstance.type = options.type;
     }
@@ -48,39 +60,69 @@ describe('ReportActionComponent', () => {
       fixture.componentInstance.ownerId = options.ownerId;
     }
     fixture.componentInstance.quiet = options.quiet ?? false;
+    fixture.componentInstance.second = options.second ?? false;
     fixture.detectChanges();
     return fixture;
   }
 
+  /** El diálogo se crea fuera de la pantalla: se revisa la pantalla, la aplicación y otra vez la pantalla. */
+  function settle() {
+    current?.detectChanges();
+    TestBed.inject(ApplicationRef).tick();
+    current?.detectChanges();
+  }
+
+  afterEach(() => {
+    // Un diálogo que el caso deja abierto se cierra aquí, y no debe quedar ninguno.
+    (document.querySelector('dialog .buttons button') as HTMLButtonElement | null)?.click();
+    settle();
+    expect(document.querySelectorAll('dialog').length).toBe(0);
+    toasts.toasts().forEach((toast) => toasts.dismiss(toast.id));
+    controller.verify();
+    current = undefined;
+  });
+
   const root = (fixture: ComponentFixture<HostComponent>): HTMLElement => fixture.nativeElement;
-  const text = (fixture: ComponentFixture<HostComponent>) => (root(fixture).textContent ?? '').replace(/\s+/g, ' ').trim();
-  const trigger = (fixture: ComponentFixture<HostComponent>) => root(fixture).querySelector('.trigger') as HTMLButtonElement;
+  /** Solo lo que dibujan las acciones de reportar, sin el encabezado de la pantalla anfitriona. */
+  const text = (fixture: ComponentFixture<HostComponent>) =>
+    Array.from(root(fixture).querySelectorAll('app-report-action'))
+      .map((action) => action.textContent ?? '')
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const trigger = (fixture: ComponentFixture<HostComponent>, index = 0) =>
+    root(fixture).querySelectorAll('.trigger')[index] as HTMLButtonElement;
+  const dialog = () => document.querySelector('dialog') as HTMLDialogElement | null;
+  const dialogButtons = () => Array.from(document.querySelectorAll('dialog .buttons button')) as HTMLButtonElement[];
+  const reasonField = () => document.querySelector('dialog textarea') as HTMLTextAreaElement;
+  const categorySelect = () => document.querySelector('dialog select') as HTMLSelectElement;
+  const fieldError = () => document.querySelector('dialog .field-error')?.textContent?.trim() ?? null;
+  const operationError = () => document.querySelector('dialog .operation-error')?.textContent?.trim() ?? null;
 
-  function openForm(fixture: ComponentFixture<HostComponent>) {
-    trigger(fixture).click();
-    fixture.detectChanges();
+  /** Una persona enfoca el botón y lo pulsa; `click()` solo no mueve el foco. */
+  function openDialog(fixture: ComponentFixture<HostComponent>, index = 0) {
+    const button = trigger(fixture, index);
+    button.focus();
+    button.click();
+    settle();
   }
 
-  function choose(fixture: ComponentFixture<HostComponent>, category: string) {
-    const select = root(fixture).querySelector('select') as HTMLSelectElement;
-    select.value = category;
-    select.dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+  function choose(category: string) {
+    categorySelect().value = category;
+    categorySelect().dispatchEvent(new Event('change'));
+    settle();
   }
 
-  function write(fixture: ComponentFixture<HostComponent>, value: string) {
-    const area = root(fixture).querySelector('textarea') as HTMLTextAreaElement;
-    area.value = value;
-    area.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+  function write(value: string) {
+    reasonField().value = value;
+    reasonField().dispatchEvent(new Event('input'));
+    settle();
   }
 
-  function send(fixture: ComponentFixture<HostComponent>) {
-    (root(fixture).querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
-    fixture.detectChanges();
+  function confirm() {
+    dialogButtons()[1].click();
+    settle();
   }
-
-  afterEach(() => controller.verify());
 
   describe('who sees it', () => {
     it('offers the action to a verified account that does not own the target', () => {
@@ -100,7 +142,7 @@ describe('ReportActionComponent', () => {
 
       expect(text(fixture)).toBe('Verifica tu cuenta para reportar');
       expect(root(fixture).querySelector('form')).toBeNull();
-      expect(trigger(fixture)).toBeNull();
+      expect(trigger(fixture)).toBeUndefined();
     });
 
     it('offers a visitor the way to log in', () => {
@@ -132,12 +174,28 @@ describe('ReportActionComponent', () => {
     });
   });
 
-  describe('the form', () => {
+  describe('the dialog', () => {
+    it('opens with the name of the action as its title, the consequence, the category and the optional explanation', () => {
+      const fixture = setup();
+
+      openDialog(fixture);
+
+      expect(dialog()!.open).toBeTrue();
+      expect(dialog()!.querySelector('h2')!.textContent).toBe('Reportar oferta');
+      expect(dialog()!.querySelector('.description')!.textContent).toContain('El equipo de moderación lo revisará');
+      expect(dialog()!.querySelector('label')!.textContent).toContain('Categoría');
+      expect(dialog()!.textContent).toContain('Explicación');
+      expect(dialog()!.querySelector('.hint')!.textContent).toContain('opcional');
+      expect(dialogButtons().map((button) => button.textContent!.trim())).toEqual(['Cancelar', 'Reportar']);
+      expect(root(fixture).querySelector('form')).toBeNull();
+      expect(root(fixture).querySelector('textarea')).toBeNull();
+    });
+
     it('offers the categories of an offer, with their Spanish labels', () => {
       const fixture = setup();
-      openForm(fixture);
+      openDialog(fixture);
 
-      const options = Array.from(root(fixture).querySelectorAll('select option')).map((option) => option.textContent?.trim());
+      const options = Array.from(categorySelect().options).map((option) => option.textContent?.trim());
       expect(options).toEqual([
         'Elige una categoría', 'Oferta sospechosa', 'Información falsa', 'Contenido inapropiado', 'Posible estafa',
         'Spam', 'Contenido prohibido', 'Datos personales', 'Otro (indicar)',
@@ -147,158 +205,254 @@ describe('ReportActionComponent', () => {
     it('offers the categories of an account when the target is a user', () => {
       const fixture = setup({ type: 'USER' });
       fixture.detectChanges();
-      openForm(fixture);
+      openDialog(fixture);
 
-      const options = Array.from(root(fixture).querySelectorAll('select option')).map((option) => option.textContent?.trim());
+      const options = Array.from(categorySelect().options).map((option) => option.textContent?.trim());
       expect(options).toEqual([
         'Elige una categoría', 'Suplantación', 'Acoso', 'Comportamiento sospechoso', 'Intento de estafa',
         'Datos personales', 'Otro (indicar)',
       ]);
     });
 
-    it('asks for a category and does not call the server without one', () => {
+    it('keeps «Reportar» disabled until a category is chosen, and sends nothing without one', () => {
       const fixture = setup();
-      openForm(fixture);
+      openDialog(fixture);
 
-      send(fixture);
-
-      expect(text(fixture)).toContain('Elige una categoría.');
+      expect(dialogButtons()[1].disabled).toBeTrue();
+      confirm();
       controller.expectNone(REPORTS);
+
+      choose('SPAM');
+      expect(dialogButtons()[1].disabled).toBeFalse();
+      choose('');
+      expect(dialogButtons()[1].disabled).toBeTrue();
     });
 
     it('asks to explain "Otro" under the explanation and does not call the server', () => {
       const fixture = setup();
-      openForm(fixture);
-      choose(fixture, 'OTHER');
-      write(fixture, '   ');
+      openDialog(fixture);
+      choose('OTHER');
+      expect(dialog()!.querySelector('.hint')).toBeNull();
+      write('   ');
 
-      send(fixture);
+      confirm();
 
-      const error = root(fixture).querySelector('.field-error');
-      expect(error?.textContent?.trim()).toBe('Indica de qué se trata');
-      expect(root(fixture).querySelector('label .required')?.textContent).toContain('obligatoria');
+      expect(fieldError()).toBe('Indica de qué se trata');
+      expect(reasonField().getAttribute('aria-invalid')).toBe('true');
       controller.expectNone(REPORTS);
+    });
+
+    it('does not require the explanation for any other category', () => {
+      const fixture = setup();
+      openDialog(fixture);
+      choose('SPAM');
+
+      confirm();
+
+      expect(fieldError()).toBeNull();
+      controller.expectOne(REPORTS).flush(apiOk(CREATED), { status: 201, statusText: 'Created' });
+      settle();
     });
 
     it('counts the characters of the explanation and caps it at 1000', () => {
       const fixture = setup();
-      openForm(fixture);
+      openDialog(fixture);
 
-      write(fixture, 'Piden dinero');
-      expect(root(fixture).querySelector('.counter')?.textContent?.trim()).toBe('12 / 1000');
-
-      write(fixture, 'x'.repeat(1200));
-      expect(root(fixture).querySelector('.counter')?.textContent?.trim()).toBe('1000 / 1000');
+      expect(reasonField().getAttribute('maxlength')).toBe('1000');
+      write('Piden dinero');
+      expect(dialog()!.querySelector('.counter')!.textContent).toContain('Quedan 988 caracteres');
     });
 
-    it('sends the target, the category and the trimmed explanation, then closes with a confirmation', () => {
+    it('starts empty every time: nothing carries over from a cancelled dialog', () => {
       const fixture = setup();
-      openForm(fixture);
-      choose(fixture, 'SCAM');
-      write(fixture, '  Piden dinero por adelantado  ');
+      openDialog(fixture);
+      choose('SCAM');
+      write('Texto que se descarta');
+      dialogButtons()[0].click();
+      settle();
 
-      send(fixture);
+      openDialog(fixture);
+
+      expect(categorySelect().value).toBe('');
+      expect(reasonField().value).toBe('');
+      controller.expectNone(REPORTS);
+      expect(toasts.toasts()).toEqual([]);
+    });
+
+    it('disables the fields and says it is sending while the request is in flight', () => {
+      const fixture = setup();
+      openDialog(fixture);
+      choose('SPAM');
+
+      confirm();
+
+      expect(dialogButtons()[1].textContent).toContain('Enviando…');
+      expect(dialogButtons().every((button) => button.disabled)).toBeTrue();
+      expect(categorySelect().disabled).toBeTrue();
+      expect(reasonField().disabled).toBeTrue();
+      controller.expectOne(REPORTS).flush(apiOk(CREATED), { status: 201, statusText: 'Created' });
+      settle();
+    });
+  });
+
+  describe('sending', () => {
+    it('sends the target, the category and the trimmed explanation, closes, tells it with a toast and leaves a marker', () => {
+      const fixture = setup();
+      openDialog(fixture);
+      choose('SCAM');
+      write('  Piden dinero por adelantado  ');
+
+      confirm();
       const request = controller.expectOne(REPORTS);
       expect(request.request.body).toEqual({
         targetType: 'OFFER', targetId: 7, category: 'SCAM', explanation: 'Piden dinero por adelantado',
       });
       request.flush(apiOk(CREATED), { status: 201, statusText: 'Created' });
-      fixture.detectChanges();
+      settle();
 
-      expect(text(fixture)).toBe('Reporte enviado. Lo revisaremos y te avisaremos cuando se resuelva.');
-      expect(root(fixture).querySelector('form')).toBeNull();
-      expect(trigger(fixture)).toBeNull();
+      expect(dialog()).toBeNull();
+      expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([
+        ['success', 'Reporte enviado. Lo revisaremos y te avisaremos cuando se resuelva.'],
+      ]);
+      expect(text(fixture)).toContain('Reporte enviado · en revisión');
+      expect(trigger(fixture)).toBeUndefined();
+      expect(document.activeElement).toBe(root(fixture).querySelector('.marker'));
     });
 
-    it('disables the form and says it is sending while the request is in flight', () => {
+    it('sends a report without explanation when the category does not need one', () => {
       const fixture = setup();
-      openForm(fixture);
-      choose(fixture, 'SPAM');
+      openDialog(fixture);
+      choose('SPAM');
 
-      send(fixture);
+      confirm();
+      const request = controller.expectOne(REPORTS);
+      expect(request.request.body).toEqual({ targetType: 'OFFER', targetId: 7, category: 'SPAM' });
+      request.flush(apiOk(CREATED), { status: 201, statusText: 'Created' });
+      settle();
+    });
 
-      const submit = root(fixture).querySelector('.send') as HTMLButtonElement;
-      expect(submit.textContent?.trim()).toBe('Enviando…');
-      expect(submit.disabled).toBeTrue();
-      expect((root(fixture).querySelector('select') as HTMLSelectElement).disabled).toBeTrue();
-      expect((root(fixture).querySelector('textarea') as HTMLTextAreaElement).disabled).toBeTrue();
+    it('shows a duplicate as information: closes with a toast and a marker, and no error', () => {
+      const fixture = setup();
+      openDialog(fixture);
+      choose('SPAM');
+
+      confirm();
+      controller.expectOne(REPORTS).flush(
+        apiError('REPORT_ALREADY_OPEN', 'Ya tienes un reporte activo sobre este objetivo.'), { status: 409, statusText: 'Conflict' });
+      settle();
+
+      expect(dialog()).toBeNull();
+      expect(toasts.toasts().map((toast) => toast.text)).toEqual(['Ya reportaste esto y sigue en revisión.']);
+      expect(text(fixture)).toContain('Ya reportado · en revisión');
+      expect(root(fixture).querySelector('.marker')!.getAttribute('data-kind')).toBe('existing');
+      expect(trigger(fixture)).toBeUndefined();
+    });
+
+    it('leaves the marker on that action only, not on the other one of the same screen', () => {
+      const fixture = setup({ second: true, accountId: 99 });
+      openDialog(fixture, 0);
+      choose('SPAM');
+      confirm();
       controller.expectOne(REPORTS).flush(apiOk(CREATED), { status: 201, statusText: 'Created' });
+      settle();
+
+      expect(root(fixture).querySelectorAll('.marker').length).toBe(1);
+      expect(root(fixture).querySelectorAll('.trigger').length).toBe(1);
+      expect((root(fixture).querySelector('.trigger') as HTMLElement).textContent!.trim()).toBe('Reportar al autor');
+    });
+
+    it('does not leave a fixed result message in the page', () => {
+      const fixture = setup();
+      openDialog(fixture);
+      choose('SPAM');
+      confirm();
+      controller.expectOne(REPORTS).flush(apiOk(CREATED), { status: 201, statusText: 'Created' });
+      settle();
+
+      expect(root(fixture).querySelector('.outcome')).toBeNull();
+      expect(text(fixture)).not.toContain('Lo revisaremos');
     });
   });
 
   describe('the answer of the server', () => {
-    function failWith(fixture: ComponentFixture<HostComponent>, status: number, code: string, msg: string, details = [] as { field: string; code: string; msg: string }[]) {
-      send(fixture);
+    function failWith(status: number, code: string, msg: string, details = [] as { field: string; code: string; msg: string }[]) {
+      confirm();
       controller.expectOne(REPORTS).flush(apiError(code, msg, details), { status, statusText: 'Error' });
-      fixture.detectChanges();
+      settle();
     }
 
     function ready() {
       const fixture = setup();
-      openForm(fixture);
-      choose(fixture, 'SPAM');
+      openDialog(fixture);
+      choose('SPAM');
       return fixture;
     }
 
-    it('shows a duplicate as information, not as a failure, and stops offering to send it', () => {
-      const fixture = ready();
+    it('shows the field error from the server in the dialog and keeps what was written', () => {
+      ready();
+      write('Texto que no se pierde');
 
-      failWith(fixture, 409, 'REPORT_ALREADY_OPEN', 'Ya tienes un reporte activo sobre este objetivo.');
-
-      expect(text(fixture)).toBe('Ya reportaste esto y sigue en revisión.');
-      expect(root(fixture).querySelector('.outcome')?.getAttribute('data-kind')).toBe('info');
-      expect(root(fixture).querySelector('.form-error')).toBeNull();
-      expect(trigger(fixture)).toBeNull();
-    });
-
-    it('shows the field error under the field and keeps what was written', () => {
-      const fixture = ready();
-      write(fixture, 'Texto que no se pierde');
-
-      failWith(fixture, 400, 'REPORT_EXPLANATION_REQUIRED', 'Explica el motivo.', [
+      failWith(400, 'VALIDATION_FAILED', 'Explica el motivo.', [
         { field: 'explanation', code: 'REPORT_EXPLANATION_REQUIRED', msg: 'Explica el motivo del reporte.' },
       ]);
 
-      expect(root(fixture).querySelector('.field-error')?.textContent?.trim()).toBe('Explica el motivo del reporte.');
-      expect((root(fixture).querySelector('textarea') as HTMLTextAreaElement).value).toBe('Texto que no se pierde');
-      expect((root(fixture).querySelector('select') as HTMLSelectElement).value).toBe('SPAM');
+      expect(dialog()!.open).toBeTrue();
+      expect(operationError()).toBe('Explica el motivo.');
+      expect(reasonField().value).toBe('Texto que no se pierde');
+      expect(categorySelect().value).toBe('SPAM');
+      expect(toasts.toasts()).toEqual([]);
     });
 
-    it('explains an account that is not enabled, next to the send button', () => {
-      const fixture = ready();
+    it('explains an account that is not enabled, next to the buttons', () => {
+      ready();
 
-      failWith(fixture, 403, 'VERIFIED_ACCOUNT_REQUIRED', 'Se requiere una cuenta activa y verificada.');
+      failWith(403, 'VERIFIED_ACCOUNT_REQUIRED', 'Se requiere una cuenta activa y verificada.');
 
-      expect(root(fixture).querySelector('.form-error')?.textContent?.trim()).toBe('Verifica tu cuenta para reportar.');
+      expect(operationError()).toBe('Verifica tu cuenta para reportar.');
     });
 
     it('explains a report against the own account', () => {
-      const fixture = ready();
+      ready();
 
-      failWith(fixture, 400, 'CANNOT_REPORT_OWN_ACCOUNT', 'No puedes reportar tu propia cuenta.');
+      failWith(400, 'CANNOT_REPORT_OWN_ACCOUNT', 'La cuenta reportada es la propia.');
 
-      expect(root(fixture).querySelector('.form-error')?.textContent?.trim()).toBe('No puedes reportar tu propia cuenta.');
+      expect(operationError()).toBe('No puedes reportar tu propia cuenta.');
     });
 
     it('shows the message of the server for a target that no longer exists and lets the person retry', () => {
-      const fixture = ready();
+      ready();
 
-      failWith(fixture, 404, 'REPORTED_OFFER_NOT_FOUND', 'La oferta reportada no existe.');
+      failWith(404, 'REPORTED_OFFER_NOT_FOUND', 'La oferta reportada no existe.');
 
-      expect(root(fixture).querySelector('.form-error')?.textContent?.trim()).toBe('La oferta reportada no existe.');
-      const submit = root(fixture).querySelector('.send') as HTMLButtonElement;
-      expect(submit.disabled).toBeFalse();
-      expect(submit.textContent?.trim()).toBe('Enviar reporte');
+      expect(operationError()).toBe('La oferta reportada no existe.');
+      expect(dialogButtons()[1].disabled).toBeFalse();
+      expect(dialogButtons()[1].textContent!.trim()).toBe('Reportar');
     });
 
-    it('turns the sending indicator off after any error, so the form is usable again', () => {
-      const fixture = ready();
+    it('turns the sending indicator off after any error, so the dialog is usable again, and a retry can succeed', () => {
+      ready();
 
-      failWith(fixture, 500, 'INTERNAL_ERROR', 'Ocurrió un error inesperado.');
+      failWith(500, 'INTERNAL_ERROR', 'Ocurrió un error inesperado.');
 
-      expect((root(fixture).querySelector('.send') as HTMLButtonElement).disabled).toBeFalse();
-      expect((root(fixture).querySelector('select') as HTMLSelectElement).disabled).toBeFalse();
-      expect(root(fixture).querySelector('.form-error')?.textContent).toContain('Ocurrió un error inesperado.');
+      expect(dialogButtons().every((button) => !button.disabled)).toBeTrue();
+      expect(categorySelect().disabled).toBeFalse();
+      expect(operationError()).toContain('Ocurrió un error inesperado.');
+
+      confirm();
+      controller.expectOne(REPORTS).flush(apiOk(CREATED), { status: 201, statusText: 'Created' });
+      settle();
+      expect(dialog()).toBeNull();
+    });
+
+    it('uses the general message when the answer carries no text at all', () => {
+      ready();
+
+      confirm();
+      controller.expectOne(REPORTS).error(new ProgressEvent('error'));
+      settle();
+
+      expect(operationError()).not.toBe('');
+      expect(operationError()).not.toBeNull();
     });
   });
 });

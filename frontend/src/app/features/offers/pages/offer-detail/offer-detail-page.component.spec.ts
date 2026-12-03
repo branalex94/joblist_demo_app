@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { signal } from '@angular/core';
+import { ApplicationRef, signal } from '@angular/core';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
@@ -9,6 +9,26 @@ import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor
 import { PublicOffer } from '../../../../core/offers/offers-api.service';
 import { ApplicantApplication } from '../../../../core/applications/applications-api.service';
 import { OfferDetailPageComponent } from './offer-detail-page.component';
+
+/** El diálogo de reportar se crea fuera de la pantalla: se revisa la pantalla, la aplicación y otra vez la pantalla. */
+function settle(fixture: { detectChanges(): void }) {
+  fixture.detectChanges();
+  TestBed.inject(ApplicationRef).tick();
+  fixture.detectChanges();
+}
+
+/** Abre el diálogo de reportar, elige la categoría y confirma, como lo haría una persona. */
+function reportThroughDialog(fixture: { detectChanges(): void }, trigger: HTMLButtonElement, category: string) {
+  trigger.focus();
+  trigger.click();
+  settle(fixture);
+  const select = document.querySelector('dialog select') as HTMLSelectElement;
+  select.value = category;
+  select.dispatchEvent(new Event('change'));
+  settle(fixture);
+  (document.querySelectorAll('dialog .buttons button')[1] as HTMLButtonElement).click();
+  settle(fixture);
+}
 
 const OFFER: PublicOffer = {
   id: 7, authorId: 21, authorName: 'Comercial ABC', categoryId: 1, categoryName: 'Comercio', type: 'JOB', title: 'Auxiliar',
@@ -103,14 +123,13 @@ describe('OfferDetailPageComponent', () => {
     const triggers = (fixture: ReturnType<typeof open>): HTMLButtonElement[] =>
       Array.from(fixture.nativeElement.querySelectorAll('app-report-action .trigger'));
 
+    /** Lo que hace una persona: abrir el diálogo, elegir la categoría y confirmar. */
     function report(fixture: ReturnType<typeof open>, trigger: HTMLButtonElement, category: string) {
-      trigger.click();
-      fixture.detectChanges();
-      const select = fixture.nativeElement.querySelector('app-report-action select') as HTMLSelectElement;
-      select.value = category;
-      select.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-      (fixture.nativeElement.querySelector('app-report-action form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+      reportThroughDialog(fixture, trigger, category);
+    }
+
+    function settleAfterAnswer(fixture: ReturnType<typeof open>) {
+      settle(fixture);
     }
 
     it('offers to report the offer and its author to a verified account', () => {
@@ -128,6 +147,7 @@ describe('OfferDetailPageComponent', () => {
       const request = controller.expectOne(REPORTS);
       expect(request.request.body).toEqual({ targetType: 'OFFER', targetId: 7, category: 'SCAM' });
       request.flush(apiOk(CREATED), { status: 201, statusText: 'Created' });
+      settleAfterAnswer(fixture);
     });
 
     it('reports the author with the authorId of the offer', () => {
@@ -138,6 +158,7 @@ describe('OfferDetailPageComponent', () => {
       const request = controller.expectOne(REPORTS);
       expect(request.request.body).toEqual({ targetType: 'USER', targetId: 21, category: 'HARASSMENT' });
       request.flush(apiOk({ ...CREATED, targetType: 'USER', targetId: 21, category: 'HARASSMENT' }), { status: 201, statusText: 'Created' });
+      settleAfterAnswer(fixture);
     });
 
     it('offers neither action to the author of the offer', () => {
