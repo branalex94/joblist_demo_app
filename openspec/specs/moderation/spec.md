@@ -216,7 +216,7 @@ El sistema SHALL permitir a moderadores y administradores ocultar, restaurar y c
 - **THEN** responde 401 con `code` `UNAUTHENTICATED` en el primer caso y 403 con `code` `ACCESS_DENIED` en el segundo, ambos con `data` null y sin modificar la oferta
 
 ### Requirement: Panel de moderación de ofertas
-La pantalla de moderación de ofertas SHALL listar las ofertas de cualquier estado con un filtro por estado, mostrar por cada una solo las acciones que su estado admite y mostrar el contenido de la oferta para que el moderador pueda juzgarla.
+La pantalla de moderación de ofertas SHALL listar las ofertas de cualquier estado con un filtro por estado, mostrar por cada una solo las acciones que su estado admite y mostrar el contenido de la oferta para que el moderador pueda juzgarla. Cada acción SHALL ejecutarse en el diálogo de acción y su resultado SHALL informarse con un toast; la pantalla NO SHALL tener un formulario de motivo en la tarjeta ni un mensaje fijo de resultado.
 
 #### Scenario: Vista inicial
 - **WHEN** un moderador abre la pantalla de moderación de ofertas
@@ -250,25 +250,29 @@ La pantalla de moderación de ofertas SHALL listar las ofertas de cualquier esta
 - **WHEN** la oferta está pendiente de revisión o activa y no tiene motivo
 - **THEN** la tarjeta no muestra el bloque de la decisión
 
+#### Scenario: Abrir el diálogo de una acción
+- **WHEN** el moderador elige una acción sobre una oferta
+- **THEN** se abre el diálogo de acción con el título «<Acción> la oferta «<título>»» (por ejemplo «Rechazar la oferta «Cajero de tienda»»), la consecuencia en una línea, el campo del motivo obligatorio, «Cancelar» y el botón con el nombre de la acción, y la tarjeta no muestra ningún formulario
+
 #### Scenario: Motivo obligatorio
-- **WHEN** el moderador elige una acción
-- **THEN** la tarjeta de la oferta muestra un formulario con el motivo y los botones de confirmar y cancelar; confirmar sin motivo no envía ninguna solicitud y muestra el mensaje «Escribe el motivo de la decisión.»
+- **WHEN** el moderador confirma el diálogo con el motivo vacío o solo de espacios
+- **THEN** no se envía ninguna solicitud y bajo el campo del motivo aparece «Escribe el motivo de la decisión.»
 
 #### Scenario: Aviso al cerrar
 - **WHEN** el moderador elige cerrar una oferta
-- **THEN** el formulario advierte que las postulaciones abiertas pasarán a «Oferta cerrada»
+- **THEN** la consecuencia del diálogo advierte que las postulaciones abiertas pasarán a «Oferta cerrada» y que la acción no se puede deshacer, y el botón de confirmar es de tono destructivo
 
 #### Scenario: Acción aplicada
 - **WHEN** el servidor confirma la acción
-- **THEN** la tarjeta se actualiza con la oferta devuelta y, si su nuevo estado ya no coincide con el filtro, la oferta sale de la lista
+- **THEN** el diálogo se cierra, se muestra un toast con el resultado (por ejemplo «Se rechazó la oferta «Cajero de tienda».»), la tarjeta se actualiza con la oferta devuelta y, si su nuevo estado ya no coincide con el filtro, la oferta sale de la lista
 
 #### Scenario: Acción en curso
 - **WHEN** la solicitud de una acción está en curso
-- **THEN** los botones de la pantalla quedan deshabilitados y la tarjeta muestra un estado de carga con texto contextual
+- **THEN** el diálogo muestra «Enviando…», sus botones quedan deshabilitados y no se puede cerrar, y los botones de la pantalla quedan deshabilitados
 
 #### Scenario: El servidor rechaza la acción
 - **WHEN** el servidor responde un error a la acción, por ejemplo `OFFER_STATE_INVALID` porque otro moderador ya actuó
-- **THEN** la pantalla muestra el mensaje del servidor sin bloquearse y la oferta conserva el estado que tenía en la lista
+- **THEN** el diálogo sigue abierto con el mensaje del servidor junto a sus botones y el motivo escrito, y la oferta conserva el estado que tenía en la lista
 
 ### Requirement: Enlace de moderación desde el detalle de la oferta
 El detalle público de una oferta SHALL mostrar un enlace «Moderar» solo a cuentas con rol `MODERATOR` o `ADMIN`, que abre esa oferta en la pantalla de moderación.
@@ -454,26 +458,30 @@ Resolver un reporte con o sin acción SHALL afectar solo a ese reporte; los dem�
 - **THEN** el otro reporte sigue `OPEN` y su resumen muestra `offerStatus` `HIDDEN`
 
 ### Requirement: Panel de reportes con contexto y acciones
-El panel de reportes SHALL mostrar por cada reporte el resumen de su objetivo, un enlace a la oferta en el panel de moderación, el botón para abrir el contacto con el aviso de que queda registrado y la opción de resolver con una acción, mostrando solo las acciones que el estado del objetivo admite.
+El panel de reportes SHALL mostrar por cada reporte el resumen de su objetivo, un enlace a la oferta en el panel de moderación, el botón para abrir el contacto con el aviso de que queda registrado y las acciones «Resolver» y «Descartar», que se ejecutan en el diálogo de acción. «Resolver» SHALL ofrecer en el diálogo solo las acciones sobre el objetivo que su estado admite.
 
 #### Scenario: Reporte de oferta en el panel
 - **WHEN** un moderador abre `/admin/reports` y hay un reporte de una oferta `ACTIVE`
 - **THEN** la fila muestra el título, el estado de la oferta y el nombre del autor, y un enlace «Ver oferta» que abre `/admin/offers` con esa oferta y su estado
-- **AND** ofrece resolver con «Ocultar la oferta» y «Cerrar la oferta», y no con «Rechazar»
+- **AND** al elegir «Resolver», el diálogo ofrece «Ocultar la oferta» y «Cerrar la oferta», y no «Rechazar»
 
 #### Scenario: Abrir el contacto
 - **WHEN** el moderador pulsa «Contactar al autor»
 - **THEN** la fila muestra el teléfono y abre el enlace de WhatsApp, e indica que el acceso quedó registrado
 - **AND** si la llamada falla, la fila muestra el error junto al botón y el botón vuelve a estar disponible
 
-#### Scenario: Resolver con acción en el panel
-- **WHEN** el moderador escribe el motivo, elige «Ocultar la oferta» y pulsa resolver
-- **THEN** el reporte sale de la lista de abiertos y se muestra la confirmación
-- **AND** si el servidor responde un error como `OFFER_STATE_INVALID`, la fila muestra el motivo del error y el reporte sigue en la lista
-
 #### Scenario: Reporte de una cuenta en el panel
 - **WHEN** hay un reporte de una cuenta
-- **THEN** la fila muestra su nombre y estado, ofrece «Suspender la cuenta» con fecha de fin opcional (sin fecha es permanente) y no ofrece acciones de oferta
+- **THEN** la fila muestra su nombre y estado, y al elegir «Resolver» el diálogo ofrece «Suspender la cuenta» con fecha de fin opcional (sin fecha es permanente) y no ofrece acciones de oferta
+
+#### Scenario: Resolver con acción en el panel
+- **WHEN** el moderador elige «Resolver», elige «Ocultar la oferta» en el diálogo, escribe el motivo y confirma
+- **THEN** el reporte sale de la lista de abiertos y se muestra el toast de confirmación
+- **AND** si el servidor responde un error como `OFFER_STATE_INVALID`, el diálogo muestra el motivo del error junto a sus botones y el reporte sigue en la lista
+
+#### Scenario: Sin motivo compartido
+- **WHEN** el moderador abre `/admin/reports`
+- **THEN** la pantalla no muestra ningún campo de motivo fuera de un diálogo
 
 ### Requirement: Datos de verificación de la oferta en el panel de moderación
 La tarjeta de una oferta en el panel de moderación SHALL mostrar siempre, sin abrir el detalle, el rango salarial, la dirección, el correo de contacto y las fechas de publicación y de última actualización, cada dato solo si existe, y SHALL abrir el detalle (descripción y responsabilidades) cuando se llega desde un enlace a una oferta concreta. La tarjeta SHALL NOT mostrar el teléfono del autor.
@@ -931,3 +939,81 @@ La pantalla de cuentas (`/admin/users`) SHALL mostrar el número de advertencias
 #### Scenario: Sin campo ni mensaje fijos
 - **WHEN** un moderador abre la pantalla de cuentas
 - **THEN** la página no muestra un campo de motivo compartido ni deja un mensaje fijo tras una acción
+
+### Requirement: Resolver y descartar un reporte desde el diálogo
+«Resolver» y «Descartar» SHALL abrir el diálogo de acción con el motivo obligatorio, nombrando el reporte y su objetivo, y SHALL informar su resultado con un toast. El motivo escrito para un reporte NO SHALL aplicarse a otro.
+
+#### Scenario: Resolver sin acción sobre el objetivo
+- **WHEN** el moderador elige «Resolver» en el reporte de la oferta «Cajero de tienda», deja «Solo resolver», escribe un motivo y confirma
+- **THEN** la interfaz envía `PATCH /api/admin/reports/{id}/resolution` con `decision` `RESOLVE`, sin `action` y con el motivo recortado, y al recibir 200 cierra el diálogo, retira el reporte de la lista y muestra el toast «Reporte resuelto.»
+
+#### Scenario: Resolver con acción sobre la oferta
+- **WHEN** el moderador elige «Resolver», elige «Ocultar la oferta» en el diálogo, escribe un motivo y confirma
+- **THEN** la interfaz envía `decision` `RESOLVE`, `action` `HIDE` y el motivo recortado, y al recibir 200 cierra el diálogo, retira el reporte de la lista y muestra el toast
+
+#### Scenario: Suspender la cuenta al resolver
+- **WHEN** el moderador resuelve el reporte de una cuenta con «Suspender la cuenta» y una fecha de fin
+- **THEN** el diálogo muestra el campo de la fecha, que se envía como `suspendedUntil` en formato ISO-8601 UTC, y sin fecha se envía nulo
+
+#### Scenario: Acción sobre el objetivo no válida
+- **WHEN** el diálogo de resolver tiene «Suspender la cuenta» elegida con una fecha de fin que ya pasó
+- **THEN** el botón «Resolver» queda deshabilitado hasta que la fecha sea válida
+
+#### Scenario: Descartar
+- **WHEN** el moderador elige «Descartar», escribe un motivo y confirma
+- **THEN** la interfaz envía `decision` `DISMISS` sin `action`, y al recibir 200 cierra el diálogo, retira el reporte de la lista y muestra el toast «Reporte descartado.»
+
+#### Scenario: El diálogo nombra el reporte
+- **WHEN** se abre el diálogo de un reporte
+- **THEN** el título nombra la acción y el objetivo («Resolver el reporte de «Cajero de tienda»», «Descartar el reporte de Ana Torres») y, si el reporte no trae resumen del objetivo, su número
+
+#### Scenario: Motivo vacío
+- **WHEN** el moderador confirma con el motivo vacío o solo de espacios
+- **THEN** no se envía nada y bajo el campo aparece «Escribe el motivo de la resolución.»
+
+#### Scenario: El motivo no pasa a otro reporte
+- **WHEN** el moderador escribe un motivo en el diálogo de un reporte, cancela y abre el diálogo de otro
+- **THEN** el campo del motivo está vacío
+
+#### Scenario: El servidor rechaza la resolución
+- **WHEN** el servidor responde un error como `OFFER_STATE_INVALID`
+- **THEN** el diálogo sigue abierto con el mensaje del servidor junto a sus botones, el motivo y los campos propios conservados, y el reporte sigue en la lista
+
+### Requirement: Categorías en la interfaz de administración
+La pantalla `/admin/categories` SHALL informar con un toast el resultado de crear, renombrar y desactivar una categoría, y SHALL ejecutar renombrar y desactivar en el diálogo de acción. El error de carga del listado SHALL quedarse en la pantalla, separado del resultado de una acción.
+
+#### Scenario: Crear una categoría
+- **WHEN** la persona escribe un nombre y pulsa «Crear categoría» y el servidor responde 201
+- **THEN** la categoría aparece en la lista ordenada, el campo se vacía y se muestra el toast «Se creó la categoría «<nombre>».»
+
+#### Scenario: Falla la creación
+- **WHEN** el servidor rechaza la creación o no responde
+- **THEN** el error aparece junto al botón «Crear categoría», el nombre escrito se conserva, el indicador «Creando…» se apaga y la persona puede reintentar
+
+#### Scenario: Renombrar en el diálogo
+- **WHEN** la persona elige «Renombrar» en la categoría «Ventas», escribe un nombre nuevo en el campo del diálogo «Renombrar la categoría «Ventas»» y confirma
+- **THEN** la interfaz envía el nombre recortado, y al recibir 200 cierra el diálogo, reemplaza la categoría por la de la respuesta y muestra el toast «Se renombró la categoría «<nombre nuevo>».»
+
+#### Scenario: Nombre vacío o sin cambios
+- **WHEN** el campo del nombre del diálogo está vacío, solo tiene espacios o es igual al nombre actual
+- **THEN** el botón de confirmar queda deshabilitado
+
+#### Scenario: Falla el renombrado
+- **WHEN** el servidor rechaza el renombrado
+- **THEN** el diálogo sigue abierto con el mensaje junto a sus botones y el nombre escrito, y la categoría no cambia
+
+#### Scenario: Desactivar con confirmación
+- **WHEN** la persona elige «Desactivar» en una categoría activa
+- **THEN** se abre el diálogo «Desactivar la categoría «<nombre>»» sin campo de motivo, con la consecuencia («Dejará de estar disponible para nuevas ofertas y no se puede reactivar desde aquí.»), el foco en «Cancelar» y el botón «Desactivar» de tono destructivo, y no se envía nada hasta que confirme
+
+#### Scenario: Categoría desactivada
+- **WHEN** la persona confirma y el servidor responde 200
+- **THEN** el diálogo se cierra, la categoría se muestra «Inactiva», sin los botones de desactivar, y se muestra el toast «Se desactivó la categoría «<nombre>».»
+
+#### Scenario: Error de carga del listado
+- **WHEN** falla la carga de las categorías
+- **THEN** el error se muestra en la pantalla junto al listado, con la opción de reintentar, y no en un toast, y no se mezcla con el resultado de ninguna acción
+
+#### Scenario: Sin ventana del navegador
+- **WHEN** la persona renombra o desactiva una categoría
+- **THEN** la interfaz no usa `window.prompt` ni `window.confirm`
