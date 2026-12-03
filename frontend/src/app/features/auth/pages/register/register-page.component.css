@@ -96,7 +96,7 @@ input:focus {
   color: var(--color-primary-dark);
   font-weight: 700;
 }
-.success-message {
+.resend-notice {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: #e7f3ec;

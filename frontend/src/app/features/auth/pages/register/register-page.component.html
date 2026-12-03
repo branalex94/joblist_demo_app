@@ -82,8 +82,13 @@
       @if (errorMessage()) {
         <app-error-state [message]="errorMessage()!" />
       }
-      @if (successMessage()) {
-        <p class="success-message">{{ successMessage() }}</p>
+      @if (resendNotice()) {
+        <p
+          class="resend-notice"
+          role="status"
+        >
+          {{ resendNotice() }}
+        </p>
       }
       <form
         [formGroup]="codeForm"

@@ -38,8 +38,8 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 6. Registro
 
-- [ ] 6.1 En `features/auth/pages/register/register-page.component.ts`, `verify` muestra `toasts.success('Teléfono verificado. Ya puedes iniciar sesión.')` y navega a `/login` en el mismo `next`; el aviso de reenvío pasa a `resendNotice` con `role="status"`; se quita `successMessage`. Verificar con el spec: navega a `/login` y el toast sigue en `ToastService` tras navegar, el reenvío deja el aviso en la pantalla sin toast, y un error de verificación o reenvío queda en la pantalla con el indicador apagado.
-- [ ] 6.2 Ejecutar `npm run format` y verificar con `npm run format:check`.
+- [x] 6.1 En `features/auth/pages/register/register-page.component.ts`, `verify` muestra `toasts.success('Teléfono verificado. Ya puedes iniciar sesión.')` y navega a `/login` en el mismo `next`; el aviso de reenvío pasa a `resendNotice` con `role="status"`; se quita `successMessage`. Verificar con el spec: navega a `/login` y el toast sigue en `ToastService` tras navegar, el reenvío deja el aviso en la pantalla sin toast, y un error de verificación o reenvío queda en la pantalla con el indicador apagado.
+- [x] 6.2 Ejecutar `npm run format` y verificar con `npm run format:check`.
 
 ## 7. Ampliar la comprobación
 
