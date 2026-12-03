@@ -100,15 +100,9 @@ input:focus {
 .review-note p {
   margin: 6px 0 0;
 }
-.success-copy,
-.success-message {
+.success-copy {
   color: var(--color-success);
   font-size: 0.9rem;
-}
-.success-message {
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: #e7f3ec;
 }
 @media (max-width: 560px) {
   .page-shell {

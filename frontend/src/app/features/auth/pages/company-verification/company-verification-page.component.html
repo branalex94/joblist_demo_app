@@ -7,8 +7,8 @@
   @if (loading()) {
     <app-loading-state message="Consultando el estado de verificación…" />
   }
-  @if (errorMessage()) {
-    <app-error-state [message]="errorMessage()!" />
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" />
   }
   @if (!loading() && account(); as currentAccount) {
     <app-card>
@@ -62,9 +62,6 @@
           verification()?.status === 'REJECTED' ||
           verification()?.status === 'REVOKED')
       ) {
-        @if (successMessage()) {
-          <p class="success-message">{{ successMessage() }}</p>
-        }
         <form
           [formGroup]="form"
           (ngSubmit)="submit()"
@@ -123,6 +120,13 @@
             [disabled]="form.invalid || submitting()"
             >{{ verification() ? 'Enviar nuevamente' : 'Enviar solicitud' }}</app-button
           >
+          @if (submitError()) {
+            <span
+              class="field-error"
+              role="alert"
+              >{{ submitError() }}</span
+            >
+          }
           @if (submitting()) {
             <app-loading-state message="Enviando solicitud…" />
           }

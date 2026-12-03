@@ -30,11 +30,11 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 5. Formularios de página completa
 
-- [ ] 5.1 `/account`: el éxito pasa a `toasts.success('Tus cambios se guardaron.')`, se quita `successMessage` y el error del guardado queda junto al botón. Verificar con el spec de `features/auth/pages/account`: éxito con toast y sin mensaje fijo, error junto al botón con lo escrito conservado, y el indicador apagado tras el error.
-- [ ] 5.2 `/company-verification`: el éxito pasa a `toasts.success('La solicitud quedó pendiente de revisión.')`, el estado «En revisión» se conserva en la pantalla y se quita `successMessage`. Verificar con el spec de `features/auth/pages/company-verification`: éxito, error de campo bajo su campo y general junto al botón.
-- [ ] 5.3 `/publish-offer` y edición: el éxito pasa a `toasts.success('La oferta quedó en estado …')`, se quita `success` y aparece el enlace persistente «Ver mis ofertas» tras el primer guardado exitoso (señal `saved`). Verificar con el spec de `features/offers/pages/publish-offer`: toast tras publicar y tras editar, el enlace aparece solo después de guardar, y los errores no cambian.
-- [ ] 5.4 `/job-profile`: el éxito pasa a `toasts.success('Tu perfil laboral se guardó correctamente.')` y se quita `success`. Verificar con el spec de `features/profiles/pages/job-seeker-profile`: toast, sin mensaje fijo y error general encima del botón.
-- [ ] 5.5 Quitar los estilos que solo usaban los mensajes de éxito, ejecutar `npm run format` y verificar con `npm run format:check`.
+- [x] 5.1 `/account`: el éxito pasa a `toasts.success('Tus cambios se guardaron.')`, se quita `successMessage` y el error del guardado queda junto al botón. Verificar con el spec de `features/auth/pages/account`: éxito con toast y sin mensaje fijo, error junto al botón con lo escrito conservado, y el indicador apagado tras el error.
+- [x] 5.2 `/company-verification`: el éxito pasa a `toasts.success('La solicitud quedó pendiente de revisión.')`, el estado «En revisión» se conserva en la pantalla y se quita `successMessage`. Verificar con el spec de `features/auth/pages/company-verification`: éxito, error de campo bajo su campo y general junto al botón.
+- [x] 5.3 `/publish-offer` y edición: el éxito pasa a `toasts.success('La oferta quedó en estado …')`, se quita `success` y aparece el enlace persistente «Ver mis ofertas» tras el primer guardado exitoso (señal `saved`). Verificar con el spec de `features/offers/pages/publish-offer`: toast tras publicar y tras editar, el enlace aparece solo después de guardar, y los errores no cambian.
+- [x] 5.4 `/job-profile`: el éxito pasa a `toasts.success('Tu perfil laboral se guardó correctamente.')` y se quita `success`. Verificar con el spec de `features/profiles/pages/job-seeker-profile`: toast, sin mensaje fijo y error general encima del botón.
+- [x] 5.5 Quitar los estilos que solo usaban los mensajes de éxito, ejecutar `npm run format` y verificar con `npm run format:check`.
 
 ## 6. Registro
 

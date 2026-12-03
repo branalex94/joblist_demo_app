@@ -4,6 +4,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AccountApiService } from '../../../../core/auth/account-api.service';
 import { AccountStatusResponse, CompanyVerificationResponse } from '../../../../core/auth/auth-api.service';
 import { CompanyVerificationApiService } from '../../../../core/auth/company-verification-api.service';
+import { ToastService } from '../../../../core/feedback/toast.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { formatTaxId, splitTaxId } from '../../../../core/auth/tax-id';
 import { BadgeComponent, BadgeVariant } from '../../../../shared/ui/badge/badge.component';
@@ -23,12 +24,14 @@ export class CompanyVerificationPageComponent implements OnInit {
   private readonly accountApi = inject(AccountApiService);
   private readonly verificationApi = inject(CompanyVerificationApiService);
   private readonly fb = inject(FormBuilder).nonNullable;
+  private readonly toasts = inject(ToastService);
   readonly account = signal<AccountStatusResponse | null>(null);
   readonly verification = signal<CompanyVerificationResponse | null>(null);
   readonly loading = signal(true);
   readonly submitting = signal(false);
-  readonly errorMessage = signal<string | null>(null);
-  readonly successMessage = signal<string | null>(null);
+  /** El error de carga se queda arriba; el del envío va junto al botón (punto 13) y el éxito lo informa un toast. */
+  readonly loadError = signal<string | null>(null);
+  readonly submitError = signal<string | null>(null);
   readonly form = this.fb.group({
     companyName: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(160)]],
     taxId: ['', [Validators.required, Validators.pattern(/^[0-9]{5,15}$/)]],
@@ -57,26 +60,26 @@ export class CompanyVerificationPageComponent implements OnInit {
           },
           error: (error: unknown) => {
             if (error instanceof ApiFailure && error.code === 'VERIFICATION_REQUEST_NOT_FOUND') { this.loading.set(false); return; }
-            this.showError(error, 'No fue posible cargar la verificación.');
+            this.showLoadError(error, 'No fue posible cargar la verificación.');
           },
           complete: () => this.loading.set(false),
         });
       },
-      error: (error: unknown) => this.showError(error, 'No fue posible cargar tu cuenta.'),
+      error: (error: unknown) => this.showLoadError(error, 'No fue posible cargar tu cuenta.'),
     });
   }
 
   submit(): void {
-    this.errorMessage.set(null);
-    this.successMessage.set(null);
+    this.submitError.set(null);
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.submitting.set(true);
     this.verificationApi.requestVerification(this.form.getRawValue()).pipe(finalize(() => this.submitting.set(false))).subscribe({
       next: (verification) => {
         this.verification.set(verification);
-        this.successMessage.set('La solicitud quedó pendiente de revisión.');
+        this.toasts.success('La solicitud quedó pendiente de revisión.');
       },
-      error: (error: unknown) => this.showError(error, 'No fue posible enviar la solicitud.'),
+      error: (error: unknown) =>
+        this.submitError.set(error instanceof ApiFailure ? error.message : 'No fue posible enviar la solicitud.'),
     });
   }
 
@@ -91,9 +94,8 @@ export class CompanyVerificationPageComponent implements OnInit {
     return variants[status];
   }
 
-  private showError(error: unknown, fallback: string): void {
-    this.errorMessage.set(error instanceof ApiFailure ? error.message : fallback);
+  private showLoadError(error: unknown, fallback: string): void {
+    this.loadError.set(error instanceof ApiFailure ? error.message : fallback);
     this.loading.set(false);
-    this.submitting.set(false);
   }
 }

@@ -2,12 +2,14 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { ToastService } from '../../../../core/feedback/toast.service';
 import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
 import { apiError, apiOk } from '../../../../core/http/api-envelope.testing';
 import { CompanyVerificationPageComponent } from './company-verification-page.component';
 
 describe('CompanyVerificationPageComponent', () => {
   let controller: HttpTestingController;
+  let toasts: ToastService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -15,9 +17,13 @@ describe('CompanyVerificationPageComponent', () => {
       providers: [provideRouter([]), provideHttpClient(withInterceptors([apiErrorInterceptor])), provideHttpClientTesting()],
     });
     controller = TestBed.inject(HttpTestingController);
+    toasts = TestBed.inject(ToastService);
   });
 
-  afterEach(() => controller.verify());
+  afterEach(() => {
+    toasts.toasts().forEach((toast) => toasts.dismiss(toast.id));
+    controller.verify();
+  });
 
   it('shows API review status and rejection reasons', () => {
     const fixture = TestBed.createComponent(CompanyVerificationPageComponent);
@@ -84,6 +90,8 @@ describe('CompanyVerificationPageComponent', () => {
     expect(page.submitting()).toBeFalse();
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('En revisión');
     expect((fixture.nativeElement as HTMLElement).querySelector('form')).toBeNull();
+    expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([['success', 'La solicitud quedó pendiente de revisión.']]);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.success-message')).toBeNull();
   });
 
   it('turns the submitting indicator off after a failed request so the person can try again', () => {
@@ -94,8 +102,26 @@ describe('CompanyVerificationPageComponent', () => {
     controller.expectOne('http://localhost:8080/api/me/company-verification')
       .flush(apiError('INTERNAL_ERROR', 'Falló el envío.'), { status: 500, statusText: 'Error' });
 
+    fixture.detectChanges();
+
     expect(page.submitting()).toBeFalse();
-    expect(page.errorMessage()).toBe('Falló el envío.');
+    expect(page.submitError()).toBe('Falló el envío.');
+    const error = (fixture.nativeElement as HTMLElement).querySelector('form .field-error');
+    expect(error?.textContent).toContain('Falló el envío.');
+    expect(error?.getAttribute('role')).toBe('alert');
+    expect(toasts.toasts()).toEqual([]);
+  });
+
+  it('shows a load failure on the page and stops the loading, without a toast', () => {
+    const fixture = TestBed.createComponent(CompanyVerificationPageComponent);
+    fixture.detectChanges();
+    controller.expectOne('http://localhost:8080/api/me')
+      .flush(apiError('INTERNAL_ERROR', 'No fue posible cargar.'), { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loading()).toBeFalse();
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-error-state')?.textContent).toContain('No fue posible cargar.');
+    expect(toasts.toasts()).toEqual([]);
   });
 
   it('does not show the form for a current verification', () => {

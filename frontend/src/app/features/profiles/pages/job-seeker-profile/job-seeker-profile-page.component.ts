@@ -3,6 +3,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize } from 'rxjs';
 import { ApiHttpService } from '../../../../core/http/api-http.service';
+import { ToastService } from '../../../../core/feedback/toast.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import {
   EXPERIENCE_RANGE_OPTIONS, ExperienceRange, MAX_SKILL_TYPES, NO_SKILLS, SKILL_TYPE_OPTIONS, SkillType,
@@ -42,6 +43,7 @@ const FIELD_MESSAGES: Partial<Record<string, string>> = {
 })
 export class JobSeekerProfilePageComponent implements OnInit {
   private readonly api = inject(ApiHttpService);
+  private readonly toasts = inject(ToastService);
   private readonly fb = inject(FormBuilder).nonNullable;
   readonly rangeOptions = EXPERIENCE_RANGE_OPTIONS;
   readonly skillOptions = SKILL_TYPE_OPTIONS;
@@ -51,7 +53,7 @@ export class JobSeekerProfilePageComponent implements OnInit {
   /** Error al cargar el perfil propio: se muestra arriba. */
   readonly loadError = signal<string | null>(null);
   /** Error general del guardado y mensaje de éxito: se muestran junto al botón de guardado. */
-  readonly formError = signal<string | null>(null); readonly success = signal<string | null>(null);
+  readonly formError = signal<string | null>(null); 
   /** Errores del servidor por campo (`details` de un 400): se muestran bajo el campo. */
   readonly fieldErrors = signal<Record<string, string>>({});
   /** Perfil anterior a las etiquetas: existe pero no tiene ningún tipo de habilidad guardado. */
@@ -96,13 +98,13 @@ export class JobSeekerProfilePageComponent implements OnInit {
   }
 
   save(): void {
-    this.formError.set(null); this.fieldErrors.set({}); this.success.set(null);
+    this.formError.set(null); this.fieldErrors.set({});
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.saving.set(true);
     const { experienceRange, ...rest } = this.form.getRawValue();
     const body: SaveProfileBody = { ...rest, experienceRange: experienceRange || null };
     this.api.put<JobProfile, SaveProfileBody>('/profiles/me', body).pipe(finalize(() => this.saving.set(false))).subscribe({
-      next: () => { this.legacyProfile.set(false); this.success.set('Tu perfil laboral se guardó correctamente.'); },
+      next: () => { this.legacyProfile.set(false); this.toasts.success('Tu perfil laboral se guardó correctamente.'); },
       error: (failure: unknown) => this.showSaveError(failure),
     });
   }

@@ -73,7 +73,7 @@ textarea {
   font-size: 0.86rem;
   font-weight: 700;
 }
-.success {
+.saved-link {
   padding: 12px;
   background: #e7f3ec;
   color: var(--color-success);

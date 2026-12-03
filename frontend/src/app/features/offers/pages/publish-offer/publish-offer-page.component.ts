@@ -5,6 +5,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { OffersApiService, OfferCategory, OfferRequest, OwnOffer, OfferType } from '../../../../core/offers/offers-api.service';
 import { AccountApiService } from '../../../../core/auth/account-api.service';
+import { ToastService } from '../../../../core/feedback/toast.service';
 import { ApiFailure } from '../../../../core/http/api-failure';
 import { ButtonComponent } from '../../../../shared/ui/button/button.component';
 import { CardComponent } from '../../../../shared/ui/card/card.component';
@@ -31,6 +32,7 @@ const FIELD_MESSAGES: Partial<Record<string, string>> = {
 })
 export class PublishOfferPageComponent implements OnInit {
   private readonly api = inject(OffersApiService);
+  private readonly toasts = inject(ToastService);
   private readonly account = inject(AccountApiService);
   private readonly fb = inject(FormBuilder).nonNullable;
   private readonly route = inject(ActivatedRoute);
@@ -40,7 +42,8 @@ export class PublishOfferPageComponent implements OnInit {
   /** Error al cargar la pantalla (categorías u oferta en edición): se muestra arriba. */
   readonly loadError = signal<string | null>(null);
   /** Error general del envío y mensaje de éxito: se muestran junto al botón de envío. */
-  readonly formError = signal<string | null>(null); readonly success = signal<string | null>(null);
+  readonly formError = signal<string | null>(null); /** Tras el primer guardado exitoso: el toast no lleva enlaces, así que «Ver mis ofertas» queda en la pantalla. */
+  readonly saved = signal(false);
   /** Errores del servidor por campo (`details`, y `SALARY_RANGE_INVALID` bajo la clave `salaryRange`): se muestran bajo el campo. */
   readonly fieldErrors = signal<Record<string, string>>({});
   readonly form = this.fb.group({ type: ['SERVICE' as OfferType, Validators.required], categoryId: ['', Validators.required], title: ['', [Validators.required, Validators.maxLength(120)]], description: ['', [Validators.required, Validators.maxLength(5000)]], responsibilities: ['', [Validators.required, Validators.maxLength(10000)]], municipality: ['', [Validators.required, Validators.maxLength(80)]], salaryMin: [''], salaryMax: [''], address: [''], contactEmail: ['', [Validators.email, Validators.maxLength(254)]] }, { validators: salaryRangeValidator() });
@@ -83,13 +86,13 @@ export class PublishOfferPageComponent implements OnInit {
     if (this.editId !== null) this.loadOffer(this.editId); else this.loading.set(false);
   }
   save(): void {
-    this.formError.set(null); this.fieldErrors.set({}); this.success.set(null); this.companyRequired.set(false);
+    this.formError.set(null); this.fieldErrors.set({}); this.companyRequired.set(false);
     if (this.form.invalid) { this.form.markAllAsTouched(); return; }
     this.saving.set(true);
     const raw = this.form.getRawValue();
     const payload: OfferRequest = { ...raw, categoryId: Number(raw.categoryId), salaryMin: raw.salaryMin === '' ? null : Number(raw.salaryMin), salaryMax: raw.salaryMax === '' ? null : Number(raw.salaryMax), address: raw.address.trim() || null, contactEmail: raw.type === 'JOB' ? raw.contactEmail.trim() || null : null };
     const request = this.editId === null ? this.api.create(payload) : this.api.update(this.editId, payload);
-    request.pipe(finalize(() => this.saving.set(false))).subscribe({ next: (offer) => { this.success.set(`La oferta quedó en estado ${this.statusLabel(offer)}.`); if (this.editId === null) this.form.reset({ type: this.canPublishJobs() ? 'JOB' : 'SERVICE', categoryId: '', title: '', description: '', responsibilities: '', municipality: '', salaryMin: '', salaryMax: '', address: '', contactEmail: '' }); }, error: (failure: unknown) => this.showSaveError(failure) });
+    request.pipe(finalize(() => this.saving.set(false))).subscribe({ next: (offer) => { this.saved.set(true); this.toasts.success(`La oferta quedó en estado ${this.statusLabel(offer)}.`); if (this.editId === null) this.form.reset({ type: this.canPublishJobs() ? 'JOB' : 'SERVICE', categoryId: '', title: '', description: '', responsibilities: '', municipality: '', salaryMin: '', salaryMax: '', address: '', contactEmail: '' }); }, error: (failure: unknown) => this.showSaveError(failure) });
   }
   private loadOffer(id: number): void {
     this.api.mine().pipe(finalize(() => this.loading.set(false))).subscribe({ next: (offers) => { const offer = offers.find((item) => item.id === id); if (!offer) { this.loadError.set('No se encontró una oferta propia con ese identificador.'); return; } this.editingJob.set(offer.type === 'JOB'); this.form.patchValue({ type: offer.type, categoryId: String(offer.categoryId), title: offer.title, description: offer.description, responsibilities: offer.responsibilities, municipality: offer.municipality, salaryMin: offer.salaryMin === null ? '' : String(offer.salaryMin), salaryMax: offer.salaryMax === null ? '' : String(offer.salaryMax), address: offer.address ?? '', contactEmail: offer.contactEmail ?? '' }); this.form.markAllAsTouched(); }, error: (failure: unknown) => this.loadError.set(failure instanceof ApiFailure ? failure.message : 'No se pudo cargar la oferta.') });

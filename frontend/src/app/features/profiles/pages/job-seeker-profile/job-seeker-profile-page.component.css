@@ -57,12 +57,6 @@ textarea {
 .hint {
   font-size: 0.8rem;
 }
-.success {
-  padding: 12px;
-  border-radius: var(--radius-sm);
-  background: #e7f3ec;
-  color: var(--color-success);
-}
 select {
   height: 42px;
   width: 100%;

@@ -135,14 +135,6 @@
         @if (formError()) {
           <app-error-state [message]="formError()!" />
         }
-        @if (success()) {
-          <p
-            class="success"
-            role="status"
-          >
-            {{ success() }}
-          </p>
-        }
       </div>
       <app-button
         type="submit"

@@ -186,13 +186,8 @@
             >Verificar mi empresa</a
           >
         }
-        @if (success()) {
-          <p
-            class="success"
-            role="status"
-          >
-            {{ success() }} <a routerLink="/my-offers">Ver mis ofertas</a>
-          </p>
+        @if (saved()) {
+          <p class="saved-link"><a routerLink="/my-offers">Ver mis ofertas</a></p>
         }
       </div>
       <app-button

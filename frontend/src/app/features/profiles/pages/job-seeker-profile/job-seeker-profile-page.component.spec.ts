@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { ToastService } from '../../../../core/feedback/toast.service';
 import { apiError, apiOk } from '../../../../core/http/api-envelope.testing';
 import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
 import { JobSeekerProfilePageComponent } from './job-seeker-profile-page.component';
@@ -14,6 +15,7 @@ const SAVED = {
 
 describe('JobSeekerProfilePageComponent', () => {
   let controller: HttpTestingController;
+  let toasts: ToastService;
   const url = (r: { url: string }) => r.url === 'http://localhost:8080/api/profiles/me';
 
   beforeEach(() => {
@@ -22,9 +24,13 @@ describe('JobSeekerProfilePageComponent', () => {
       providers: [provideRouter([]), provideHttpClient(withInterceptors([apiErrorInterceptor])), provideHttpClientTesting()],
     });
     controller = TestBed.inject(HttpTestingController);
+    toasts = TestBed.inject(ToastService);
   });
 
-  afterEach(() => controller.verify());
+  afterEach(() => {
+    toasts.toasts().forEach((toast) => toasts.dismiss(toast.id));
+    controller.verify();
+  });
 
   function open(profile: unknown) {
     const fixture = TestBed.createComponent(JobSeekerProfilePageComponent);
@@ -115,7 +121,7 @@ describe('JobSeekerProfilePageComponent', () => {
     expect(put.request.body.skillTypes).toEqual(['CONSTRUCTION']);
     put.flush(apiOk({ ...SAVED, experienceRange: null, skillTypes: ['CONSTRUCTION'] }));
     fixture.detectChanges();
-    expect(component.success()).toContain('se guardó correctamente');
+    expect(toasts.toasts().map((toast) => toast.text)).toEqual(['Tu perfil laboral se guardó correctamente.']);
   });
 
   it('sends the chosen range and types in the PUT and shows the confirmation', () => {
@@ -131,7 +137,7 @@ describe('JobSeekerProfilePageComponent', () => {
     }));
     put.flush(apiOk({ ...SAVED, experienceRange: 'ONE_TO_THREE', skillTypes: ['BEAUTY', 'SECURITY'] }));
     fixture.detectChanges();
-    expect(fixture.componentInstance.success()).toBe('Tu perfil laboral se guardó correctamente.');
+    expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([['success', 'Tu perfil laboral se guardó correctamente.']]);
     expect(fixture.componentInstance.saving()).toBe(false);
   });
 
@@ -227,16 +233,15 @@ describe('JobSeekerProfilePageComponent', () => {
       expect(submit().disabled).toBe(false);
     });
 
-    it('shows the success message next to the save button', () => {
+    it('tells the success with a toast and leaves no fixed message in the form', () => {
       const { fixture, component, root } = open(SAVED);
       component.save();
       controller.expectOne((r) => url(r) && r.method === 'PUT').flush(apiOk(SAVED));
       fixture.detectChanges();
 
-      const success = feedback(root).querySelector('.success') as HTMLElement;
-      expect(success.textContent).toContain('Tu perfil laboral se guardó correctamente.');
-      expect(success.getAttribute('role')).toBe('status');
-      expect(topOfPage(root)).not.toContain('se guardó correctamente');
+      expect(toasts.toasts().map((toast) => toast.text)).toEqual(['Tu perfil laboral se guardó correctamente.']);
+      expect(feedback(root).querySelector('.success')).toBeNull();
+      expect(root.textContent).not.toContain('se guardó correctamente');
     });
 
     it('shows a message below a text field that was touched and left empty', () => {

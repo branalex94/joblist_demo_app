@@ -75,13 +75,6 @@ input[readonly] {
   color: var(--color-danger);
   font-size: 0.77rem;
 }
-.success-message {
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: #e7f3ec;
-  color: var(--color-success);
-  font-size: 0.85rem;
-}
 .text-link {
   display: inline-block;
   margin-top: 8px;

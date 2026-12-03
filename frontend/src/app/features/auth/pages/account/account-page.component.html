@@ -7,8 +7,8 @@
   @if (loading()) {
     <app-loading-state message="Cargando tu perfil…" />
   }
-  @if (errorMessage()) {
-    <app-error-state [message]="errorMessage()!" />
+  @if (loadError()) {
+    <app-error-state [message]="loadError()!" />
   }
   @if (account(); as current) {
     <div class="layout-grid">
@@ -22,9 +22,6 @@
             current.phoneVerified ? 'Teléfono verificado' : 'Pendiente de verificación'
           }}</app-badge>
         </div>
-        @if (successMessage()) {
-          <p class="success-message">{{ successMessage() }}</p>
-        }
         <form
           [formGroup]="form"
           (ngSubmit)="save()"
@@ -59,6 +56,14 @@
             [disabled]="form.invalid || saving()"
             >Guardar cambios</app-button
           >
+          @if (saveError()) {
+            <p
+              class="field-error"
+              role="alert"
+            >
+              {{ saveError() }}
+            </p>
+          }
           @if (saving()) {
             <app-loading-state message="Guardando…" />
           }

@@ -3,6 +3,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { apiErrorInterceptor } from '../../../../core/http/api-error.interceptor';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ToastService } from '../../../../core/feedback/toast.service';
 import { apiError, apiOk, apiPage } from '../../../../core/http/api-envelope.testing';
 import { PublishOfferPageComponent } from './publish-offer-page.component';
 
@@ -10,6 +11,7 @@ const API = 'http://localhost:8080/api';
 
 describe('PublishOfferPageComponent', () => {
   let controller: HttpTestingController;
+  let toasts: ToastService;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
@@ -17,9 +19,13 @@ describe('PublishOfferPageComponent', () => {
       providers: [provideRouter([]), provideHttpClient(withInterceptors([apiErrorInterceptor])), provideHttpClientTesting()],
     });
     controller = TestBed.inject(HttpTestingController);
+    toasts = TestBed.inject(ToastService);
   });
 
-  afterEach(() => controller.verify());
+  afterEach(() => {
+    toasts.toasts().forEach((toast) => toasts.dismiss(toast.id));
+    controller.verify();
+  });
 
   function open(roles: string[]) {
     const fixture = TestBed.createComponent(PublishOfferPageComponent);
@@ -151,17 +157,16 @@ describe('PublishOfferPageComponent', () => {
       expect(feedback(fixture).querySelector('a.company-link')?.getAttribute('href')).toBe('/company-verification');
     });
 
-    it('shows the success message next to the submit button', () => {
+    it('tells the success with a toast and leaves no fixed message in the form', () => {
       const fixture = open(['USER', 'EMPLOYER']);
       fixture.componentInstance.form.patchValue(VALID);
       fixture.componentInstance.save();
       controller.expectOne(`${API}/offers`).flush(apiOk({ ...VALID, id: 3, status: 'PENDING_REVIEW' }));
       fixture.detectChanges();
 
-      const success = feedback(fixture).querySelector('.success') as HTMLElement;
-      expect(success.textContent).toContain('pendiente de revisión');
-      expect(success.getAttribute('role')).toBe('status');
-      expect(topOfPage(fixture)).not.toContain('pendiente de revisión');
+      expect(toasts.toasts().map((toast) => [toast.kind, toast.text])).toEqual([['success', 'La oferta quedó en estado pendiente de revisión.']]);
+      expect(feedback(fixture).querySelector('.success')).toBeNull();
+      expect(fixture.nativeElement.textContent).not.toContain('La oferta quedó en estado');
     });
 
     it('clears the previous server errors when the form is sent again', () => {
@@ -400,17 +405,18 @@ describe('PublishOfferPageComponent', () => {
       expect(fixture.nativeElement.textContent).not.toContain('Tus ofertas');
     });
 
-    it('offers the "Ver mis ofertas" link in the success message', () => {
+    it('offers the "Ver mis ofertas" link only after a successful save, since the toast carries no links', () => {
       const fixture = open(['USER']);
       fixture.componentInstance.form.patchValue({
         type: 'SERVICE', categoryId: '7', title: 'Plomería', description: 'Descripción', responsibilities: 'Arreglos',
         municipality: 'Puerto Asís',
       });
+      expect(fixture.nativeElement.querySelector('.saved-link a')).toBeNull();
       fixture.componentInstance.save();
       controller.expectOne(`${API}/offers`).flush(apiOk({ id: 3, status: 'PENDING_REVIEW' }));
       fixture.detectChanges();
 
-      const link = fixture.nativeElement.querySelector('.success a') as HTMLAnchorElement;
+      const link = fixture.nativeElement.querySelector('.saved-link a') as HTMLAnchorElement;
       expect(link.textContent).toContain('Ver mis ofertas');
       expect(link.getAttribute('href')).toBe('/my-offers');
     });
