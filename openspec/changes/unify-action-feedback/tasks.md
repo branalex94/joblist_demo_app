@@ -43,9 +43,9 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 6. Verificación e integración
 
-- [ ] 6.1 Ejecutar la suite del frontend (`npm test` con la comprobación, y `ng build`) sin pruebas omitidas y `npm run format:check` sin archivos pendientes. Verificar que los tres comandos terminan en verde.
+- [x] 6.1 Ejecutar la suite del frontend (`npm test` con la comprobación, y `ng build`) sin pruebas omitidas y `npm run format:check` sin archivos pendientes. Verificar que los tres comandos terminan en verde.
 - [ ] 6.2 Recorrido en el navegador de cada pantalla: ofertas (aprobar y cerrar), reportes (resolver con acción, con fecha y descartar), verificaciones (aprobar, rechazar y revocar) y categorías (crear, renombrar y desactivar). Verificar en cada una el diálogo con teclado (foco atrapado, Escape, foco devuelto), el toast anunciado y que ningún mensaje fijo queda en la página.
-- [ ] 6.3 Actualizar `docs/orden-de-implementacion.md` (#41 pasa a dos changes: este queda hecho y `unify-personal-action-feedback` es el siguiente, antes de #16, #26 y #38) y el bloque «Acciones sobre un registro» de `openspec/config.yaml` (el patrón anterior sigue vigente solo en las pantallas personales). Verificar leyendo los dos archivos.
+- [x] 6.3 Actualizar `docs/orden-de-implementacion.md` (#41 pasa a dos changes: este queda hecho y `unify-personal-action-feedback` es el siguiente, antes de #16, #26 y #38) y el bloque «Acciones sobre un registro» de `openspec/config.yaml` (el patrón anterior sigue vigente solo en las pantallas personales). Verificar leyendo los dos archivos.
 
 ## Workflow follow-up
 
