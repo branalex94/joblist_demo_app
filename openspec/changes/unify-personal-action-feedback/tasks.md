@@ -49,9 +49,9 @@ Cada grupo deja su pantalla con las pruebas y el formato listos y el build en ve
 
 ## 8. Verificación e integración
 
-- [ ] 8.1 Ejecutar la suite del frontend (`npm test`, que incluye la comprobación, y `ng build`) sin pruebas omitidas y `npm run format:check` sin archivos pendientes. Verificar que los tres terminan en verde.
+- [x] 8.1 Ejecutar la suite del frontend (`npm test`, que incluye la comprobación, y `ng build`) sin pruebas omitidas y `npm run format:check` sin archivos pendientes. Verificar que los tres terminan en verde.
 - [ ] 8.2 Recorrido en el navegador con el backend: reportar una oferta y a su autor (con «Otro» y sin explicación), cerrar una oferta propia, aceptar y no seleccionar una postulación, guardar la cuenta, enviar la solicitud de verificación, publicar y editar una oferta (enlace «Ver mis ofertas»), guardar el perfil y registrarse hasta ver el toast en `/login`. Verificar en cada una el diálogo con teclado (foco atrapado, Escape, foco devuelto), el toast anunciado y que ningún mensaje fijo queda en la página.
-- [ ] 8.3 Actualizar `docs/orden-de-implementacion.md` (#42 hecho y el siguiente cambio) y el bloque «Acciones sobre un registro» de `openspec/config.yaml` (el patrón anterior ya no sobrevive en ninguna pantalla). Verificar leyendo los dos archivos.
+- [x] 8.3 Actualizar `docs/orden-de-implementacion.md` (#42 hecho y el siguiente cambio) y el bloque «Acciones sobre un registro» de `openspec/config.yaml` (el patrón anterior ya no sobrevive en ninguna pantalla). Verificar leyendo los dos archivos.
 
 ## Workflow follow-up
 
