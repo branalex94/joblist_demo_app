@@ -9,6 +9,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
+    "check:feedback": "node scripts/check-action-feedback.mjs && node --test scripts/check-action-feedback.test.mjs",
+    "pretest": "npm run check:feedback",
     "test": "ng test",
     "format": "prettier --write \"src/**/*.{html,css,scss}\"",
     "format:check": "prettier --check \"src/**/*.{html,css,scss}\""
